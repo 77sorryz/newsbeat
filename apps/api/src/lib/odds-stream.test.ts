@@ -30,6 +30,22 @@ test("Kalshi signs the exact websocket handshake server side with either support
   assert.equal(kalshiHeaders(start, { KALSHI_API_KEY_ID: "a", KALSHI_PRIVATE_KEY: "invalid" }), null);
 });
 
+test("pasting quoted, wrapped, or flattened PEM values preserves Kalshi authentication", () => {
+  const keys = generateKeyPairSync("ed25519");
+  const pem = keys.privateKey.export({ type: "pkcs8", format: "pem" }).toString();
+  for (const value of [JSON.stringify(pem), pem.replaceAll("\n", "\\r\\n"),
+    pem.replaceAll("\n", " "), pem.replaceAll("\n", "\n  "), "'" + pem.trim() + "'"]) {
+    const headers = kalshiHeaders(start, { KALSHI_API_KEY_ID: '"test-id"', KALSHI_PRIVATE_KEY: value });
+    assert.equal(headers?.["KALSHI-ACCESS-KEY"], "test-id");
+    assert.ok(verify(null, Buffer.from(start + "GET/trade-api/ws/v2"), keys.publicKey,
+      Buffer.from(headers["KALSHI-ACCESS-SIGNATURE"], "base64")));
+  }
+  for (const bad of [pem + pem, pem.replace("END PRIVATE", "END RSA PRIVATE"), "key.txt", ""]) {
+    assert.equal(kalshiHeaders(start, { KALSHI_API_KEY_ID: "test-id", KALSHI_PRIVATE_KEY: bad }), null);
+  }
+  assert.equal(kalshiHeaders(start, { KALSHI_API_KEY_ID: "test\r\nother: value", KALSHI_PRIVATE_KEY: pem }), null);
+});
+
 class Store implements ObjectStore {
   row: { text: string; etag: string } | null = null;
   writes = 0;

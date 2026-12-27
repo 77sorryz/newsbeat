@@ -26,11 +26,28 @@ export type StreamFrame = { start: number; at: number; kalshi: boolean;
 type Listener = (frame: StreamFrame | "disconnect" | "rotate") => void;
 type Window = NonNullable<Awaited<ReturnType<typeof readStreamWindow>>>;
 
+// Dashboard pastes can preserve enclosing quotes or collapse the PEM line breaks.
+function pastedValue(raw = "") {
+  const value = raw.trim();
+  return value.length >= 2 && (value[0] === '"' || value[0] === "'") && value.at(-1) === value[0]
+    ? value.slice(1, -1).trim() : value;
+}
+
+function kalshiPem(raw?: string) {
+  const value = pastedValue(raw).replace(/\\r\\n|\\n|\\r/g, "\n").trim();
+  const match = /^-----BEGIN ((?:RSA )?PRIVATE KEY)-----([A-Za-z0-9+/=\s]+)-----END \1-----$/.exec(value);
+  if (!match) return null;
+  const body = match[2]!.replace(/\s/g, "");
+  const lines = body.match(/.{1,64}/g);
+  if (!lines) return null;
+  return "-----BEGIN " + match[1] + "-----\n" + lines.join("\n") + "\n-----END " + match[1] + "-----\n";
+}
+
 export function kalshiHeaders(now: number, env: NodeJS.ProcessEnv = process.env) {
-  const id = env.KALSHI_API_KEY_ID?.trim(), pem = env.KALSHI_PRIVATE_KEY;
+  const id = pastedValue(env.KALSHI_API_KEY_ID), pem = kalshiPem(env.KALSHI_PRIVATE_KEY);
   if (!id || !pem || !/^[\w-]{1,128}$/.test(id)) return null;
   try {
-    const key = createPrivateKey(pem.replaceAll("\\n", "\n"));
+    const key = createPrivateKey(pem);
     const bytes = Buffer.from(now + "GET" + path);
     if (key.asymmetricKeyType !== "ed25519" && key.asymmetricKeyType !== "rsa") return null;
     const signature = key.asymmetricKeyType === "ed25519" ? sign(null, bytes, key)
