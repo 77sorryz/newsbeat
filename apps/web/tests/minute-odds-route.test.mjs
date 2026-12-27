@@ -106,3 +106,35 @@ test("live odds admit only same-site streams, never cache a tick, and detach on 
   admitted = false;
   assert.equal((await call()).status, 503);
 });
+
+test("live odds preserve venue health through fallback and skip queued quotes for a slow viewer", async () => {
+  let send;
+  const { GET } = load("markets/crypto/live/route", {
+    "@rarebird/api": { streamEnabled: () => true, OddsRelay: class {
+      async join(_signal, emit) { send = emit; return true; }
+    } },
+  });
+  const response = await GET(new Request("https://www.rarebird.network/api/markets/crypto/live", {
+    headers: { "sec-fetch-site": "same-origin", accept: "text/event-stream" },
+  }));
+  const reader = response.body.getReader();
+  const next = async () => {
+    const event = new TextDecoder().decode((await reader.read()).value);
+    assert.match(event, /^data: [^\n]+\n\n$/);
+    return JSON.parse(event.slice(6));
+  };
+  const frame = (at, sampled) => ({
+    start: 0, at, kalshi: true, polySocket: "streaming", kalshiSocket: sampled ? "waiting" : "streaming",
+    polySampled: false, kalshiSampled: sampled,
+    quotes: [{ symbol: "ETH", poly: { at, bid: 51, ask: 52 }, kalshi: { at, bid: 55, ask: 56 } }],
+  });
+  try {
+    send(frame(1000, true));
+    send(frame(2000, true)); // Reader hasn't consumed the first frame yet.
+    assert.deepEqual(await next(), frame(1000, true));
+    send(frame(3000, false));
+    assert.deepEqual(await next(), frame(3000, false));
+  } finally {
+    await reader.cancel();
+  }
+});
