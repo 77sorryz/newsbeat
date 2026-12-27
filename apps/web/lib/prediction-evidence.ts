@@ -231,3 +231,25 @@ export function predictionCandidates(market: Pick<PredictionMarket, "question" |
     return true;
   }).sort(compare).slice(0, 6);
 }
+
+// The desk can spend one brief on the exact contract. Don't recommend a
+// market just because an asset is named in the settlement instructions.
+// Price markets can use general news on the underlying. For anything more
+// specific, also require a topic or actor beyond a shared asset and dates.
+const PRICE_QUESTION = /\b(?:price|up or down|all[- ]time high)\b|\b(?:above|below|between|reach|hit|trade|close|exceed|dip to|over|under)\s+(?:at\s+)?\$\s*\d/i;
+const BOILERPLATE = new Set(("before after above below until any more most than first last next best top over another today during move moves moved reach hit happen reported update announce announces january february march april may june july august september october november december jan feb mar apr jun jul aug sep sept oct nov dec").split(" "));
+
+export function deskCandidates({question}: Pick<PredictionMarket,"question">, rows: PredictionEvidence[]) {
+  const subjects = predictionCandidates({question,description:null},rows);
+  if (!subjects.length || PRICE_QUESTION.test(question)) return subjects;
+  const terms = normalize(question).split(" ").filter(t => (t.length >= 3 || t === "ai")
+    && !GENERIC.has(t) && !BOILERPLATE.has(t) && /[a-z]/.test(t));
+  return subjects.filter(row => {
+    const ticker = normalize(row.ticker);
+    const names = row.asset === "equity" ? EQUITY_ALIASES[ticker]
+      : CRYPTO_ALIASES.find(group => group.some(alias => normalize(alias) === ticker));
+    const identity = new Set(normalize([row.label,ticker,...(names ?? [])].join(" ")).split(" "));
+    const title = normalize(row.title);
+    return terms.some(t => !identity.has(t) && phrase(title,t));
+  });
+}

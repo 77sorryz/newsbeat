@@ -159,10 +159,11 @@ export function currentPolymarket(markets: OpeningMarketsInput, now: number) {
   return { open, timestamp };
 }
 
-export function addPolymarketCandidates(candidates: OpeningCandidate[], evidence: PredictionEvidence[], markets: PredictionMarket[], observedAt: string) {
+export function addPolymarketCandidates(candidates: OpeningCandidate[], evidence: PredictionEvidence[], markets: PredictionMarket[], observedAt: string,
+  retrieve = predictionCandidates) {
   const quoteExpiry = new Date(parse(observedAt) + POLYMARKET_SNAPSHOT_MS).toISOString();
   for (const market of markets) {
-    const stories = dedupeEvidence(predictionCandidates(market, evidence)).slice(0, 3);
+    const stories = dedupeEvidence(retrieve(market, evidence)).slice(0, 3);
     if (!stories.length) continue;
     const outcome = market.outcomes[0];
     if (!outcome || !Number.isFinite(outcome.price)) continue;

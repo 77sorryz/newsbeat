@@ -147,3 +147,26 @@ test("inbox Retry-After stops future sends before spending an X search", async t
     {ran:false, reason:"inbox-rate-limited", retryAt:iso(now+1200000)});
   assert.equal(calls,1);
 });
+
+test("only Agent Reach's exact empty X search response is neutral, with no upload or immediate retry", async t => {
+  const HOME = mkdtempSync(join(tmpdir(), "rb-quiet-"));
+  t.after(() => rmSync(HOME, {recursive:true, force:true}));
+  let calls = 0;
+  let fields = {};
+  const exec = async (_, args) => {
+    calls++;
+    throw reply(args, [], {ok:false, backend:null,
+      error:{code:"UPSTREAM_BROKEN",message:"OpenCLI finished but returned no items"},...fields});
+  };
+  const options = {...fixture,env:{...env,HOME},exec};
+  const result = await guardedCollection(["--x", "--send"], options);
+  assert.deepEqual(result, {ran:false,reason:"no-rows",retryAt:iso(now+600000)});
+  assert.equal((await guardedCollection(["--x"], options)).reason, "cooldown");
+  assert.equal(calls,1);
+  let sample = now;
+  for (fields of [{channel:"unrelated"},{action:"user"}, {schema_version:2},{items:[{}]},
+    {error:{code:"UPSTREAM_BROKEN",message:"connection failed"}}]) {
+    sample+=610000;
+    await assert.rejects(guardedCollection(["--x","--send"], {...options, clock:()=>sample}), /UPSTREAM_BROKEN/);
+  }
+});

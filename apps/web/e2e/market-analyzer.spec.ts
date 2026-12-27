@@ -188,22 +188,31 @@ test("rate limits block manual retries across navigation while the other snapsho
   expect(api.blockedWrites).toEqual([]);
 });
 
-test("browser verification, provider throttling and the daily budget give distinct answers", async ({page}) => {
-  const cases = [
-    { status: 429, json: {error:{code:"challenge"}}, label:"browser verification" },
-    { status: 503, json: {error:"typesafe_rate_limited"}, label:"temporarily limited" },
-    { status: 429, json: {error:"opening_daily_cap_reached"}, label:"resets at 00:00 UTC" },
-  ];
-  let count = 0;
-  await page.route("**/api/predictions/open", async route => {
-    const {status,json} = cases[count++]!;
-    await route.fulfill({ status, json });
+for (const limit of [
+  { status: 503, error: "typesafe_rate_limited", label: "temporarily limited" },
+  { status: 429, error: "opening_daily_cap_reached", label: "resets at 00:00 UTC" },
+]) {
+  test(`browser verification allows another attempt, then ${limit.error} prevents more posts`, async ({page}) => {
+    let count = 0;
+    await page.route("**/api/predictions/open", async route => {
+      count++;
+      if (count === 1) return route.fulfill({ status:429, json:{error:{code:"challenge"}} });
+      await route.fulfill({ status:limit.status, json:{error:limit.error} });
+    });
+    const analyze = page.getByRole("button",{name:"Analyze this market"});
+    const alert = page.getByLabel("Selected market").getByRole("alert");
+    await page.goto("/dashboard");
+    await page.locator(".scan-pick").first().click();
+    await analyze.click();
+    await expect(alert).toContainText("browser verification");
+    await analyze.click();
+    await expect(alert).toContainText(limit.label);
+    await analyze.click();
+    await expect(alert).toContainText(limit.label);
+    await page.goto("/app/analyze#picks");
+    await page.locator(".scan-pick").first().click();
+    await analyze.click();
+    await expect(alert).toContainText(limit.label);
+    expect(count).toBe(2);
   });
-  await page.goto("/dashboard");
-  await page.locator(".scan-pick").first().click();
-  for (const {label} of cases) {
-    await page.getByRole("button",{name:"Analyze this market"}).click();
-    await expect(page.getByLabel("Selected market").getByRole("alert")).toContainText(label);
-  }
-  expect(count).toBe(cases.length);
-});
+}

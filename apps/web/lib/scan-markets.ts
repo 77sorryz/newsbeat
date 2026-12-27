@@ -3,7 +3,7 @@ import type { AttentionAssessmentFeedResponse } from "@rarebird/contracts/attent
 import { comparableMarket } from "./compare-odds";
 import { POLYMARKET_SNAPSHOT_MS } from "./home-polymarket";
 import { dedupeEvidence } from "./market-workspace";
-import { collectedPredictionEvidence, isXPost, predictionCandidates, type PredictionEvidence, predictionMarketHref, type KalshiFeed, type PredictionMarket } from "./prediction-evidence";
+import { collectedPredictionEvidence, isXPost, deskCandidates, type PredictionEvidence, predictionMarketHref, type KalshiFeed, type PredictionMarket } from "./prediction-evidence";
 import { currentPolymarket, addPolymarketCandidates, predictionEvidence, type OpeningCandidate } from "./prediction-openings";
 
 export type ScanMarket = {
@@ -51,13 +51,13 @@ export function scanDesk(attention: AttentionAssessmentFeedResponse | null, raw:
   // Match only the question or named outcome. The oracle in the rules
   // (e.g. Chainlink for a Bitcoin contract) is not the event being traded.
   const leadsFor = (question: string) => posts.length
-    ? dedupeEvidence(predictionCandidates({ question, description: null }, posts))
+    ? dedupeEvidence(deskCandidates({ question }, posts))
       .sort((a,b) => Date.parse(b.published_at) - Date.parse(a.published_at)) : [];
   const rows: ScanMarket[] = [];
   const { open, timestamp } = currentPolymarket(snapshot, now);
   if (open.length) {
     const candidates: OpeningCandidate[] = [];
-    if (evidence.length) addPolymarketCandidates(candidates, evidence, open, timestamp);
+    if (evidence.length) addPolymarketCandidates(candidates, evidence, open, timestamp, deskCandidates);
     const byId = new Map(candidates.map(row => [row.id, row]));
     const validUntil = Date.parse(timestamp) + POLYMARKET_SNAPSHOT_MS;
     for (const m of open) {
@@ -90,7 +90,7 @@ export function scanDesk(attention: AttentionAssessmentFeedResponse | null, raw:
         || !/^https:\/\/(?:www\.)?kalshi\.com\/markets\//i.test(m.href)) continue;
       const id = "kalshi:" + m.ticker, title = m.title + " · " + m.yes_sub_title;
       const rules = [m.rules_primary, m.rules_secondary].filter(Boolean).join("\n");
-      const reports = dedupeEvidence(predictionCandidates({ question: title, description: rules }, evidence)).slice(0, 3);
+      const reports = dedupeEvidence(deskCandidates({ question: title }, evidence)).slice(0, 3);
       const value = m.yes_ask + "¢";
       const opening: OpeningSubject | null = !reports.length || !rules ? null : {
         id, kind: "kalshi", title, subject: "Yes", subjectName: m.yes_sub_title, marketValue: value,
@@ -110,7 +110,12 @@ export function scanDesk(attention: AttentionAssessmentFeedResponse | null, raw:
   }
   const latest = (row: ScanMarket) => Math.max(0, ...[...(row.opening?.evidence ?? []), ...row.leads]
     .map(report => Date.parse(report.published_at)));
-  rows.sort((a,b) => latest(b) - latest(a));
+  // One card per report. Break ties with complete rules and a tighter book
+  // so venue input order doesn't decide which contract the user sees first.
+  const spread = (row: ScanMarket) => row.yesAsk != null && row.yesBid != null ? row.yesAsk - row.yesBid : 100;
+  rows.sort((a,b) => latest(b) - latest(a)
+    || Number(!!a.opening?.resolution?.truncated) - Number(!!b.opening?.resolution?.truncated)
+    || spread(a) - spread(b));
   const status = current ? attention.coverage.notes?.find(note => note.startsWith("Agent Reach · ")) : undefined;
   return { markets: rows, posts: dedupeEvidence(posts), status, validUntil: current ? Date.parse(attention.valid_until) : Infinity };
 }

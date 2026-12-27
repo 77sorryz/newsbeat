@@ -56,6 +56,8 @@ function diagnostic(error) {
   return code;
 }
 
+class EmptySearch extends Error {}
+
 async function readX(job, exec, env, limits) {
   const [channel, action] = job;
   const options = {
@@ -76,7 +78,14 @@ async function readX(job, exec, env, limits) {
   try { result = JSON.parse(stdout); } catch { throw new Error(channel + " returned no valid Agent Reach response"); }
   if (failed || result?.ok !== true || result.error) {
     if (result?.error?.code === "RATE_LIMITED") limits?.xRateLimited(result.error.retry_after_seconds);
-    throw new Error(channel + " stopped: " + diagnostic(result?.error));
+    // Agent Reach 1.6 reports a quiet search as an error. Never upload
+    // this as a verified empty inbox or count it as a collector outage.
+    const empty = result?.schema_version === 1 && result.ok === false &&
+      result.channel === channel && result.action === action &&
+      result.error?.code === "UPSTREAM_BROKEN" && result.error.message === "OpenCLI finished but returned no items" &&
+      Array.isArray(result.items) && result.items.length === 0;
+    const Failure = empty ? EmptySearch : Error;
+    throw new Failure(channel + " stopped: " + diagnostic(result?.error));
   }
   if (result.schema_version !== 1 || result.channel !== channel || result.action !== action ||
       result.backend !== "opencli" || !Array.isArray(result.items) || result.items.length > maxPosts) {
@@ -104,8 +113,16 @@ export async function guardedCollection(args, options = {}) {
   const { send } = checkOptions(args, env);
   const directory = join(env.HOME ?? homedir(), ".rarebird", "agent-reach");
   mkdirSync(directory, { recursive: true, mode: 0o700 });
-  return withCollectorGuard({directory, send, clock: options.clock}, limits =>
-    collectAgentReach(args, { ...options, limits }));
+  let nextSearchAt;
+  try {
+    return await withCollectorGuard({directory, send, clock: options.clock}, limits => {
+      nextSearchAt = limits.nextSearchAt;
+      return collectAgentReach(args, { ...options, limits });
+    });
+  } catch (error) {
+    if (!(error instanceof EmptySearch)) throw error;
+    return {ran:false, reason:"no-rows", retryAt:new Date(nextSearchAt).toISOString()};
+  }
 }
 
 export async function collectAgentReach(args, {

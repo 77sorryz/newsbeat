@@ -833,3 +833,32 @@ test("low confidence, wrong byline and unlabeled social URLs never count as a wi
     assert.ok(desk.markets.every(row => !row.opening));
   }
 });
+
+test("desk keeps settlement references and unrelated actors out of a market brief on both venues", () => {
+  const attention = feed();
+  attention.ranking[1].news[0].title = "Whale swaps 5,951 Bitcoin for Ethereum";
+  attention.ranking[0].news[0].title = "Nvidia data center revenue doubles";
+  const specific = { ...market(), id: "satoshi", question: "Will Satoshi move any Bitcoin in 2026?" };
+  const indirect = { ...market(), id: "exec", question: "Will the CEO step down?", description: "The CEO of Nvidia must resign." };
+  const kalshi = kalshiScan();
+  kalshi.markets[0].title = "Will Satoshi move any BTC this year?";
+  kalshi.markets[0].yes_sub_title = "One or more transfers";
+  const snapshot = { ...marketBody(), markets:[specific, indirect, market()], kalshi };
+  const rows = scanMarkets(attention, snapshot, NOW);
+  assert.equal(rows.length, 4);
+  assert.deepEqual(rows.filter(m=>m.opening).map(m=>m.id), ["polymarket:TEST_ONLY_PM"]);
+  assert.deepEqual(rows.find(m=>m.opening).opening.evidence.map(r=>r.report_id), ["TEST_ONLY_crypto_report"]);
+  attention.ranking[1].news[0].title = "Research identifies Satoshi wallets holding Bitcoin";
+  assert.equal(scanMarkets(attention,snapshot,NOW).filter(m=>m.opening).length, 3);
+  const x = scanDesk(xFeed(),snapshot,NOW);
+  assert.equal(x.posts.length, 1);
+  assert.deepEqual(x.markets.filter(m=>m.leads.length).map(m=>m.id), ["polymarket:TEST_ONLY_PM"]);
+});
+
+test("desk ranks a complete market with two-sided prices ahead of a wide or incomplete book for the same story", () => {
+  const narrow = {...market(), id:"narrow", best_bid:.49, best_ask:.50};
+  const wide = {...market(), id:"wide", best_bid:.3, best_ask:.7};
+  const partial = {...market(), id:"partial", description:"x".repeat(1201)};
+  const result = scanMarkets(feed(),{...marketBody(),markets:[partial,wide,narrow]},NOW);
+  assert.deepEqual(result.map(m=>m.id), ["polymarket:narrow","polymarket:wide","polymarket:partial"]);
+});

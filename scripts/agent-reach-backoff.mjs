@@ -80,6 +80,7 @@ export async function withCollectorGuard({ directory, send, clock = Date.now }, 
     state.search = now + spacing;
     save();
     const value = await run({
+      nextSearchAt: state.search,
       xRateLimited(seconds) {
         const at = clock();
         state.x = Math.max(state.x, at + 60 * minute, deadline(seconds, at, 60 * minute));
