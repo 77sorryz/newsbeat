@@ -974,6 +974,64 @@ test("Agent Reach requires dedicated credentials, a bounded fresh batch and allo
   assert.equal((await readAgentReach(store, later)).status, "current");
 });
 
+test("Agent Reach keeps a lead through a quiet poll without extending its receipt or spending twice", async () => {
+  const store = new TestStore();
+  let now = base;
+  const repo = new MemoryRepository(store, () => now);
+  const run = () => refreshMemory(repo, socialConfig, {
+    collect: async () => ({ reports: [], quotes: [], news_sources: 1, notes: [] }), evaluate,
+  });
+  const first = base - 60_000;
+  assert.equal((await receiveAgentReach(inbox([bitcoinPost], first), store, first, socialEnv)).status, 202);
+  assert.equal((await receiveAgentReach(inbox([], now), store, now, socialEnv)).status, 202);
+  assert.equal(store.writes, 2);
+  assert.equal(store.rows.size, 1);
+  const scored = await run();
+  assert.equal(scored.agent_reach?.accepted, 1);
+  assert.equal((await repo.read()).reports[0]?.first_seen_at, iso(first));
+  now += REFRESH_MS;
+  assert.equal((await receiveAgentReach(inbox([bitcoinPost], now), store, now, socialEnv)).status, 202);
+  assert.equal((await readAgentReach(store, now)).reports[0]?.first_seen_at, iso(first));
+  assert.equal((await run()).agent_reach?.selected, 0);
+  const expired = await readAgentReach(store, first + 2 * REFRESH_MS);
+  assert.equal(expired.status, "current");
+  assert.equal(expired.reports.length, 0);
+});
+
+test("Agent Reach protects server receipts, keeps original posts, and makes room for material updates", async () => {
+  const store = new TestStore();
+  const receipt = { collected_at: iso(base), received_at: iso(base) };
+  assert.equal((await receiveAgentReach(inbox([{ ...equityPost, receipt }]), store, base, socialEnv)).status, 400);
+  await receiveAgentReach(inbox([equityPost, equityPost]), store, base, socialEnv);
+  const later = base + REFRESH_MS;
+  const copy = socialX("BREAKING: " + equityPost.title.replace("billion", "bn"), base + 1000);
+  const changed = socialX(equityPost.title.replace("$20", "$30"), base + 2000);
+  await receiveAgentReach(inbox([copy, changed], later), store, later, socialEnv);
+  const posts = (await readAgentReach(store, later)).reports;
+  assert.deepEqual(posts.map(row => row.url).sort(), [equityPost.url, changed.url].sort());
+  assert.equal(posts.find(row => row.url === changed.url)?.first_seen_at, iso(later));
+  assert.equal(posts.find(row => row.url === equityPost.url)?.first_seen_at, iso(base));
+});
+
+test("Agent Reach drops off-topic rows before capping the merged private inbox", async () => {
+  const store = new TestStore();
+  await receiveAgentReach(inbox([bitcoinPost]), store, base, socialEnv);
+  const later = base + REFRESH_MS;
+  const offTopic = Array.from({ length: 16 }, (_, n) =>
+    socialX(`Join us for the community Q&A on day ${n + 1}`, base + n * 1000));
+  assert.equal((await receiveAgentReach(inbox(offTopic, later), store, later, socialEnv)).status, 202);
+  assert.deepEqual((await readAgentReach(store, later)).reports.map(r => r.url), [bitcoinPost.url]);
+  assert.doesNotMatch([...store.rows.values()][0]!.text, /community/);
+  const next = later + REFRESH_MS - 1000;
+  const fresh = Array.from({ length: 16 }, (_, n) =>
+    socialX(`Apple announces a $${n + 1} billion share buyback`, later + n * 1000));
+  assert.equal((await receiveAgentReach(inbox(fresh, next), store, next, socialEnv)).status, 429);
+  assert.equal((await receiveAgentReach(inbox(fresh, next + 1000), store, next + 1000, socialEnv)).status, 202);
+  const saved = [...store.rows.values()][0]!.text;
+  assert.equal(JSON.parse(saved).posts.length, 16);
+  assert.ok(Buffer.byteLength(saved) <= 24 * 1024);
+});
+
 test("exclude Reddit as a source even through news aggregators, while retaining independent coverage", () => {
   const story = (source: string, url: string) => makeReport("Apple announces an unexpected share buyback", url, source, iso(base), base, [apple.beat_id]);
   assert.equal(story("Reddit", "https://news.google.com/articles/sample"), null);

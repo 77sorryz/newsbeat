@@ -6,8 +6,8 @@ import FlightSky from "@/components/site/flight-sky";
 import HomeSignals from "@/components/site/home-signals";
 import "./rarebird-home.css";
 
-const home = pageMetadata("/", "Rarebird | News Signals for Prediction Markets",
-  "Find developing news and compare it with crypto prices and odds on Polymarket and Hyperliquid. Rarebird uses TypeSafe AI to check which stories matter.");
+const home = pageMetadata("/", "Rarebird | AI Analyzer for Prediction Markets",
+  "Scan a Polymarket or Kalshi screenshot, check recent news against the settlement rules with TypeSafe AI and try a paper trade.");
 
 const share = { url: "/brand/rarebird-signals.jpg", width: 1200, height: 630, alt: "Rarebird — News signals for prediction markets" };
 export const metadata = { ...home,
@@ -16,6 +16,9 @@ export const metadata = { ...home,
 };
 
 const questions = [
+  { question: "Can I paste a market link instead?", answer: "Yes. Paste a Polymarket or Kalshi link, type a question or choose a contract from the market browser. Rarebird can match contracts in the current feed. If the event has several outcomes, choose the exact one." },
+  { question: "Where does my screenshot go?", answer: "Rarebird reads the English text on your device. The image stays in your browser. When you ask for a brief, Rarebird sends the selected market and report IDs to its server to check the latest evidence." },
+  { question: "What happens if the evidence is weak?", answer: "Rarebird shows no clear lean. You can still read the settlement rules and look at the current quote. The app skips the AI call when it has no relevant reporting." },
   { question: "What makes a signal early?", answer: "Rarebird looks for a recent, relevant report with price and odds samples on both sides of publication. If the measured moves are small, it flags the story for a closer look. Odds are sampled periodically, so a move between checks can be missed." },
   { question: "Does 60¢ mean Rarebird gives it a 60% chance?", answer: "No. That price comes from the market. TypeSafe AI evaluates the evidence separately. A highly relevant story can still leave the outcome uncertain." },
   { question: "Can I trade on Rarebird?", answer: "Rarebird helps you research a trade. Check the original source, the contract rules and the latest quote on the trading venue before making a decision." },
@@ -32,10 +35,11 @@ export default function Home() {
           <a className="flight-powered" href="/docs/intelligence">
             <Sparkles size={16} aria-hidden="true" /> Powered by TypeSafe AI <ArrowUpRight size={14} aria-hidden="true" />
           </a>
-          <h1 id="home-title" tabIndex={-1}>Find your <em>edge</em> in<br /> prediction markets.</h1>
-          <p>Follow developing news and compare Polymarket and Kalshi odds side by side.</p>
-          <a className="flight-button" href="/app">Explore signals <ArrowRight size={21} strokeWidth={2.25} aria-hidden="true" /></a>
+          <h1 id="home-title" tabIndex={-1}>Your AI analyst for<br /> <em>prediction markets.</em></h1>
+          <p>Scan a Polymarket or Kalshi screenshot. See which side the news supports and what could change the call.</p>
+          <a className="flight-button" href="/app/analyze"><ScanLine size={21} aria-hidden="true" />Analyze a market <ArrowRight size={19} aria-hidden="true" /></a>
           <span className="flight-free">Free early access <i /> No wallet needed</span>
+          <div className="flight-explore"><a href="/app">Explore signals <ArrowUpRight size={15}/></a><a href="/dashboard#paper">Try paper trading <ArrowUpRight size={15}/></a></div>
         </div>
       </section>
 
@@ -45,13 +49,13 @@ export default function Home() {
       <section className="flight-width flight-method" id="prediction-engine" aria-labelledby="attention-process-title">
         <div id="how-attention-works" data-reveal>
           <span className="flight-kicker">How it works</span>
-          <h2 id="attention-process-title">Has the market <em>priced it in?</em></h2>
-          <p>Say an exchange announces a new listing. A Polymarket contract asks whether trading will start by Friday. Here’s what to check.</p>
+          <h2 id="attention-process-title">One question. <em>Three checks.</em></h2>
+          <p>A listing announcement lands today. Will trading actually start by Friday? The distinction can decide the outcome.</p>
         </div>
         <ol>
-          <li data-reveal><Newspaper aria-hidden="true" /><h3>Find the source</h3><p>Open the original announcement. Jev by TypeSafe AI checks which asset the story covers, what’s new and how much it matters.</p></li>
-          <li data-reveal><ChartNoAxesCombined aria-hidden="true" /><h3>Check the reaction</h3><p>Compare one-minute crypto prices and sampled odds around publication. When both stay quiet, Rarebird can flag an early signal.</p></li>
-          <li data-reveal><ScanLine aria-hidden="true" /><h3>Read the contract</h3><p>Does trading actually start by Friday? Choose “Check market fit” to see whether the reporting supports Yes, No or neither.</p></li>
+          <li data-reveal><ScanLine aria-hidden="true" /><h3>Find your market</h3><p>Upload a screenshot or paste a link. Confirm the outcome and deadline, especially if several questions look alike.</p></li>
+          <li data-reveal><Newspaper aria-hidden="true" /><h3>Check market fit</h3><p>Jev by TypeSafe AI checks the reporting against the rules. An exchange may have announced a listing without setting a start time.</p></li>
+          <li data-reveal><ChartNoAxesCombined aria-hidden="true" /><h3>Test your view</h3><p>See what supports Yes or No, what’s missing and what to watch. Try a virtual trade to see the potential gain and loss before fees.</p></li>
         </ol>
         <a className="flight-text" href="/app/markets?venue=polymarket">Explore Polymarket <ArrowUpRight size={17} aria-hidden="true" /></a>
       </section>

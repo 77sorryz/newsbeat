@@ -13,24 +13,13 @@ const normalize = (text: string) => text.normalize("NFKC").toLowerCase().replace
 const isRecap = (row: OpeningCandidate) => row.development?.phase === "moving" || isPriceRecap(row.evidence[0]?.title ?? "");
 export const isDeveloping = (row: OpeningCandidate) => !!row.development && !isRecap(row);
 
-/** The story index deduplicates headlines, but has no price-only findings.
- * Preserve the saved priority order in each stream. Only rotate ordinary
- * reports, after every active development has had its place. */
+/** Preserve the story index’s timing and deduplication. Keep price-only moves
+ * available in the movement filter without pushing fresh reporting below them. */
 export function marketAttention(rows: OpeningCandidate[], stories: OpeningCandidate[]) {
-  const accepted = new Set(stories);
-  const news = rows.filter(row => asset(row) && accepted.has(row));
+  const news = stories.filter(asset);
   const developing = news.filter(isDeveloping);
   const measured = rows.filter(row => asset(row) && row.change != null);
-  const reports = news.filter(row => !isDeveloping(row) && row.change == null && !isRecap(row));
-  const moves = measured.filter(row => !isDeveloping(row) && (!row.evidence.length || accepted.has(row)));
-  const firstKind = reports[0]?.kind;
-  const first = reports.filter(row => row.kind === firstKind);
-  const second = reports.filter(row => row.kind !== firstKind);
-  const ranked = [...developing];
-  for (let i = 0; i < Math.max(moves.length, first.length, second.length); i++) {
-    for (const stream of [moves, first, second]) if (stream[i]) ranked.push(stream[i]!);
-  }
-  ranked.push(...news.filter(row => row.change == null && isRecap(row)));
+  const ranked = [...news.filter(row => !isRecap(row)), ...measured.filter(row => !row.evidence.length), ...news.filter(isRecap)];
   return { ranked, developing, measured, news };
 }
 
@@ -116,9 +105,9 @@ export function storyIndex(rows: OpeningCandidate[], now = Date.now()) {
     if (/\.\.\.$|…$/.test(row.title.trim())) return 1;
     if (row.development) return 6;
     const report = row.evidence[0];
-    if (row.kind === "crypto" && report?.scores && freshHeadline(report.title, report.published_at, report.scores, now)) return 5;
+    if (asset(row) && row.change == null && report?.scores && freshHeadline(report.title, report.published_at, report.scores, now)) return 5;
     if (links.has(row.id)) return 4;
-    if (row.kind === "crypto" && (row.evidence[0]?.scores?.materiality ?? 0) >= .55) return 3;
+    if (asset(row) && (row.evidence[0]?.scores?.materiality ?? 0) >= .55) return 3;
     return asset(row) ? 2 : 1;
   };
   stories.sort((a, b) => tier(b) - tier(a) || Date.parse(b.evidence[0]!.published_at) - Date.parse(a.evidence[0]!.published_at)

@@ -8,7 +8,7 @@ export const SITE_DESCRIPTION = "Rarebird links Polymarket questions to news, pr
  * Keep filtered views, redirect aliases, private pages and APIs out of search. */
 export const SITE_DIRECTORY = [
   { title: "Markets", pages: [
-    ["/app", "Discover signals"], ["/app/markets", "Prediction markets"],
+    ["/dashboard", "Prediction desk"], ["/app", "Discover signals"], ["/app/analyze", "AI market analyzer"], ["/app/markets", "Prediction markets"],
     ["/app/crypto", "Crypto"], ["/app/stocks", "Stocks"],
   ] },
   { title: "Rarebird", pages: [

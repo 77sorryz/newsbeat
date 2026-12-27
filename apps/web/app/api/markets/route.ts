@@ -97,11 +97,24 @@ async function polymarketMarkets(home: boolean, bucket: string, ids?: string[]) 
   } catch { return null; }
 }
 
+// The scanner needs contract terms and top-of-book quotes only. Avoid
+// transferring raw vendor fields, venue pairs, token IDs and derivative history.
+function analyzerRows(markets: Array<{id:string}>) {
+  return markets.map(value => {
+    const m = value as PredictionMarket & {active: boolean; closed: boolean; archived: boolean; accepting_orders: boolean};
+    const { id, question, slug, event_slug, end_date, resolution_source, description, active, closed, archived,
+      accepting_orders, outcomes, best_bid, best_ask, price_change_1d, volume_24h, liquidity, category, updated_at, poly_observed_at } = m;
+    return { id, question, slug, event_slug, end_date, resolution_source, description, active, closed, archived,
+      accepting_orders, outcomes, best_bid, best_ask, price_change_1d, volume_24h, liquidity, category, updated_at, poly_observed_at };
+  });
+}
+
 export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
   const requested = params.get("include");
   const home = params.get("view") === "home";
-  const combined = requested === "hyperliquid" && process.env.RAREBIRD_HYPERLIQUID_UI === "true";
+  const analyzer = params.get("view") === "analyzer";
+  const combined = !analyzer && requested === "hyperliquid" && process.env.RAREBIRD_HYPERLIQUID_UI === "true";
   const bucket = String(Math.floor(Date.now() / 300_000));
   const gamma = polymarketMarkets(home, bucket);
   const venueApi = !home && deploymentMode.kalshi && process.env.VERCEL_ENV === "production"
@@ -111,10 +124,10 @@ export async function GET(request: Request) {
     const body = await gamma;
     if (!body) return NextResponse.json({ error: "polymarket_unavailable" }, { status: 502 });
     const { source_dated, ...baseline } = body;
-    return NextResponse.json(baseline, home ? { headers: { "Cache-Control": "public, max-age=0, s-maxage=60, must-revalidate" } } : undefined);
+    return NextResponse.json(analyzer ? {...baseline, markets: analyzerRows(baseline.markets)} : baseline, home || analyzer ? { headers: { "Cache-Control": "public, max-age=0, s-maxage=60, must-revalidate" } } : undefined);
   }
   let targeted: ReturnType<typeof polymarketMarkets> | null = null;
-  const minuteOn = kalshiOn && deploymentMode.minuteOdds && venueApi?.minuteOddsEnabled(deploymentMode);
+  const minuteOn = !analyzer && kalshiOn && deploymentMode.minuteOdds && venueApi?.minuteOddsEnabled(deploymentMode);
   const minute = minuteOn && venueApi ? venueApi.readMinuteOdds().catch(() => null) : null;
   let hyperliquid: unknown = null;
   let kalshi: KalshiFeed = { status: "unavailable", markets: [], generated_at: null, valid_until: null };
@@ -139,7 +152,7 @@ export async function GET(request: Request) {
     const crypto = odds?.crypto.filter(q => Date.parse(q.valid_until) > clock) ?? [];
     kalshi = { ...kalshi, crypto_minute: true, crypto_stream: venueApi?.streamEnabled(deploymentMode),
       crypto_generated_at: odds?.generated_at ?? null, crypto };
-  } else if (deploymentMode.minuteOdds && kalshi.crypto) {
+  } else if ((analyzer || deploymentMode.minuteOdds) && kalshi.crypto) {
     delete kalshi.crypto;
   }
   const fresh = (page: typeof main) => page?.source_dated && clock - Date.parse(page.generated_at) < 300_000;
@@ -180,7 +193,7 @@ export async function GET(request: Request) {
   const headers = { "Cache-Control": ttl ? `public, max-age=0, s-maxage=${ttl}, must-revalidate` : "no-store" };
   return NextResponse.json({
     generated_at: generated ?? now, source: polymarket?.source ?? "Polymarket gamma public feed",
-    source_url: polymarket?.source_url ?? GAMMA, count: markets.length, markets,
+    source_url: polymarket?.source_url ?? GAMMA, count: markets.length, markets: analyzer ? analyzerRows(markets) : markets,
     polymarket: sources.polymarket, ...(combined ? { hyperliquid } : {}), ...(kalshiOn ? { kalshi } : {}), sources,
   }, { headers });
 }

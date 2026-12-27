@@ -703,3 +703,133 @@ test("pulse uses only aligned, completed one-minute trades for its price line an
     assert.match(render(), /data-mode="bars"/);
   }
 });
+
+const { scanMarkets, confirmedOpening, evidenceVerdict } = load(path.join(root, "lib/scan-markets.ts"));
+const kalshiScan = () => ({ status: "partial", generated_at: AT, valid_until: "2026-11-30T15:02:00Z", markets: [{
+  ticker: "KXBTCD-26NOV30-T100000", title: "Bitcoin price on November 30?", yes_sub_title: "Above $100,000",
+  href: "https://kalshi.com/markets/kxbtcd/bitcoin/kxbtcd-26nov30?op_market_ticker=KXBTCD-26NOV30-T100000",
+  yes_bid: 54, yes_ask: 58, observed_at: AT, valid_until: "2026-11-30T15:02:00Z",
+  close_time: "2026-11-30T18:00:00Z", rules_primary: "The Bitcoin reference must exceed $100,000.", rules_secondary: ""
+}] });
+
+test("scanner uses exact contracts and venue rules, never markets a price as a pick", () => {
+  const sources = { ...marketBody(), kalshi: kalshiScan() };
+  const rows = scanMarkets(feed(), sources, NOW);
+  assert.equal(rows.length, 2);
+  const poly = rows.find(row => row.kind === 'polymarket'), k = rows.find(row => row.kind === 'kalshi');
+  assert.equal(poly.yesAsk, 54);
+  assert.equal(k.yesAsk, 58);
+  assert.match(k.title, /Above \$100,000/);
+  assert.equal(k.opening.resolution.rules, sources.kalshi.markets[0].rules_primary);
+  assert.deepEqual(k.opening.evidence.map(r => r.report_id), ["TEST_ONLY_crypto_report"]);
+  for (const m of rows) {
+    const ids = m.opening.evidence.map(r => r.report_id);
+    assert.equal(confirmedOpening(m, ids, NOW)?.id, m.id);
+    assert.equal(confirmedOpening(m, ["old-report"], NOW), null);
+    assert.equal(confirmedOpening(m, ids, m.deadline), null);
+  }
+  const empty = scanMarkets(null, sources, NOW);
+  assert.equal(empty.length, 2);
+  assert.ok(empty.every(m => !m.opening && !confirmedOpening(m, [], NOW)));
+  assert.equal(scanMarkets(feed(), sources, NOW+360000).length, 0);
+});
+
+test("scanner expires stale news independently from valid quotes on both venues", () => {
+  const sources = { ...marketBody(), kalshi: kalshiScan() };
+  const shortly = NOW + 1000;
+  const attention = { ...feed(), valid_until: new Date(shortly).toISOString() };
+  const rows = scanMarkets(attention, sources, NOW);
+  assert.equal(rows.length, 2);
+  for (const row of rows) {
+    assert.equal(Date.parse(row.opening.expiresAt), shortly);
+    assert.equal(confirmedOpening(row, row.opening.evidence.map(r => r.report_id), shortly), null);
+  }
+  const quotes = scanMarkets(attention, sources, shortly);
+  assert.equal(quotes.length, 2);
+  assert.ok(quotes.every(row => !row.opening && row.yesAsk != null));
+  sources.kalshi.valid_until = attention.valid_until;
+  assert.equal(scanMarkets(attention, sources, shortly).length, 1);
+});
+
+test("scanner drops invalid books, stale stories, expired contracts and unfamiliar venue links", () => {
+  const k = kalshiScan();
+  k.markets[0].href = 'https://kalshi.com.other.test/markets/X';
+  const venue = { generated_at:AT, markets:[{ ...market(), best_bid:.71 }, { ...market(), id:'closed', closed:true }], kalshi:k };
+  const rows = scanMarkets(feed(), venue, NOW+60000);
+  assert.equal(rows.length,1);
+  assert.equal(rows[0].yesAsk,null);
+  assert.equal(rows[0].opening,null);
+  assert.equal(scanMarkets(feed(), { ...venue, markets: [{ ...market(), poly_observed_at:"2026-11-30T14:15:00Z" }] }, NOW).length, 0);
+});
+
+test("analyzer withholds a side if Jev is indirect, the result is mixed or rules are incomplete", () => {
+  const reading = { jev:{ candidateFit:.8, strength:{index:2}, direction:{value:'supports'} },
+    evidence:[{report_id:'r'}], resolution:{rules:'Resolves on a verified close.',truncated:false}, synthesis:"astra", astra:{stance:'constructive'} };
+  assert.equal(evidenceVerdict(reading), "supports");
+  assert.equal(evidenceVerdict({...reading, astra:{stance:'cautious'}}), "unclear");
+  assert.equal(evidenceVerdict({...reading, resolution:{...reading.resolution, truncated:true}}), "unclear");
+  assert.equal(evidenceVerdict({...reading, jev:{...reading.jev, candidateFit:.5}}), "unclear");
+  assert.equal(evidenceVerdict({...reading, evidence:[]}), "unclear");
+});
+
+test("equity and crypto headlines keep their editorial rank above a bare move", () => {
+  const built = openings.buildOpeningFeed(feed(), marketBody(), NOW);
+  const stock = built.allCandidates.find(r => r.kind === "stock");
+  const crypto = built.allCandidates.find(r => r.kind === "crypto");
+  const early = {...stock, change:null, evidence:[{...stock.evidence[0], title:"NVIDIA files a new regulatory application"}]};
+  const rows = [{...crypto, evidence:[]}, early];
+  const { stories } = desk.storyIndex(rows,NOW);
+  const { ranked, measured } = desk.marketAttention(rows,stories);
+  assert.deepEqual(ranked, [early,rows[0]]);
+  assert.deepEqual(measured,[rows[0]]);
+});
+
+const { scanDesk } = load(path.join(root, "lib/scan-markets.ts"));
+function xFeed(options = {}) {
+  const attention = feed();
+  const post = { ...attention.ranking[1].news[0], title: "Bitcoin deposits resume after a node upgrade",
+    source:"X @binance · Unverified post", url:"https://x.com/binance/status/1234567890123456789",
+    report_id:"test-x", ...options };
+  attention.ranking[1].news = [post];
+  return attention;
+}
+test("a single X lead can point to both contracts without becoming AI evidence or using quota", () => {
+  const venue = { ...marketBody(), kalshi: kalshiScan() };
+  const desk = scanDesk(xFeed(), venue, NOW);
+  assert.equal(desk.posts.length, 1);
+  assert.equal(desk.markets.length, 2);
+  for (const m of desk.markets) {
+    assert.equal(m.leads[0].report_id, "test-x");
+    assert.equal(m.opening, null);
+    assert.equal(confirmedOpening(m, ["test-x"], NOW), null);
+  }
+  assert.ok(openings.buildOpeningFeed(xFeed(), venue, NOW, true).allCandidates
+    .every(row => row.evidence.every(report => report.report_id !== "test-x")));
+  assert.equal(scanDesk(xFeed(), null, NOW).posts.length, 1);
+  assert.equal(scanDesk(xFeed({published_at: new Date(NOW - 3600000).toISOString()}), venue, NOW).posts.length, 0);
+});
+test("independent reporting alone goes into a mixed brief, and an oracle is not the subject of an X post", () => {
+  const attention = xFeed();
+  const crypto = attention.ranking[1];
+  crypto.news.push(...feed().ranking[1].news);
+  const venue = { ...marketBody(), kalshi: kalshiScan() };
+  const desk = scanDesk(attention, venue, NOW);
+  for (const m of desk.markets) {
+    assert.equal(m.leads.length, 1);
+    assert.deepEqual(m.opening.evidence.map(r => r.report_id), ["TEST_ONLY_crypto_report"]);
+    assert.equal(confirmedOpening(m, ["test-x"], NOW), null);
+    assert.equal(confirmedOpening(m, ["TEST_ONLY_crypto_report"], NOW)?.id, m.id);
+    assert.doesNotMatch(JSON.stringify(m.opening), /Bitcoin deposits resume/);
+  }
+  crypto.ticker = "LINK"; crypto.label = "Chainlink";
+  const oracle = { ...venue, markets: [{ ...market(), description: "Bitcoin price is resolved by the Chainlink oracle." }] };
+  assert.ok(scanDesk(attention, oracle, NOW).markets.every(m => !m.leads.length));
+});
+test("low confidence, wrong byline and unlabeled social URLs never count as a wire source", () => {
+  for (const change of [{identity:.94},{relevance:.79},{novelty:.69},{materiality:.54},
+    {source:"Publisher"}, {url:"https://x.com/fake/status/1234567890"}, {url:"https://x.com.example.test/binance/status/1234"}]) {
+    const desk = scanDesk(xFeed(change), marketBody(), NOW);
+    assert.deepEqual(desk.posts, []);
+    assert.ok(desk.markets.every(row => !row.opening));
+  }
+});

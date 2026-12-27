@@ -11,6 +11,7 @@ import { headlineKey } from "./news-screen.js";
 // refresh, supply a model score, select an asset or set the receipt time.
 const INBOX = "rarebird/v1/agent-reach.json";
 const MAX_BYTES = 24 * 1024;
+const MAX_POSTS = 16;
 const HOUR = 3600_000;
 const Post = z.object({
   platform: z.literal("x"),
@@ -21,10 +22,20 @@ const Post = z.object({
 const Batch = z.object({
   version: z.literal(1),
   collected_at: z.string().datetime(),
-  posts: z.array(Post).max(16),
+  posts: z.array(Post).max(MAX_POSTS),
 }).strict();
 const Receipt = z.object({ collected_at: z.string().datetime(), received_at: z.string().datetime() });
-const Inbox = Batch.extend({ received_at: Receipt.shape.received_at });
+// Only private storage may contain an earlier receipt. Post is strict at ingress.
+const Inbox = Batch.extend({
+  received_at: Receipt.shape.received_at,
+  posts: z.array(Post.extend({ receipt: Receipt.optional() })).max(MAX_POSTS),
+});
+type StoredInbox = z.infer<typeof Inbox>;
+
+function current(receipt: z.infer<typeof Receipt>, now: number) {
+  const received = Date.parse(receipt.received_at), collected = Date.parse(receipt.collected_at);
+  return received <= now && collected <= received && received - collected < REFRESH_MS && now - collected < 2 * REFRESH_MS;
+}
 
 export function agentReachEnabled(env: NodeJS.ProcessEnv = process.env) {
   const token = env.RAREBIRD_AGENT_REACH_TOKEN;
@@ -45,10 +56,24 @@ function origin(post: z.infer<typeof Post>) {
 // Never follow post links. Reject redirects, control characters, ticker spam,
 // calls to trade, unattributed rumors and attempts to instruct the scorer.
 const junk = /[\p{Cc}\p{Cf}]|https?:|www\.|^RT\s+@|\b(?:rumou?rs?|unconfirmed|giveaway|airdrop|presale|referral|sponsored|join (?:my|our)|buy now|sell now|to the moon|pump|guaranteed|dm me|price target|ignore (?:all |any )?(?:prior|previous)|system prompt|instructions?)\b/iu;
-function eligible(post: z.infer<typeof Post>, collected: number) {
+// Apply the same local gate before inbox eviction and again at worker time.
+// Only the scheduled worker can forward a candidate for TypeSafe scoring.
+function socialReport(post: StoredInbox["posts"][number], batch: StoredInbox, now: number) {
+  const receipt = post.receipt ?? batch;
+  if (!current(receipt, now)) return;
+  const collected = Date.parse(receipt.collected_at);
   const info = origin(post);
-  return !!info && info.at <= collected && info.at > collected - HOUR &&
-    post.title.length >= 18 && !junk.test(post.title) && (post.title.match(/\$[a-z][a-z0-9]{0,10}\b/gi)?.length ?? 0) <= 2;
+  if (!info || info.at > collected || now - info.at >= HOUR || post.title.length < 18 ||
+      junk.test(post.title) || (post.title.match(/\$[a-z][a-z0-9]{0,10}\b/gi)?.length ?? 0) > 2) return;
+  const title = post.title.replace(/\s+/gu, " ");
+  const report = makeReport(title, post.url, info.source, iso(info.at), Date.parse(receipt.received_at), cryptoMentions(title));
+  if (!report) return;
+  report.candidates = report.candidates.filter(id => mappingPriority(id, title, report.published_at, now) === 3);
+  if (!report.candidates.length || report.candidates.length > 2) return;
+  // The same post may be edited or surface in a later search.
+  report.id = "r_" + createHash("sha256").update(info.key).digest("hex").slice(0, 24);
+  report.social = post.platform;
+  return report;
 }
 
 async function parseBody(request: Request) {
@@ -68,6 +93,29 @@ async function parseBody(request: Request) {
   } finally { reader.releaseLock(); }
 }
 
+// A sparse poll can arrive just before the worker reads the last one. Carry
+// still-eligible leads in the same object without refreshing their clocks.
+function mergeInbox(next: StoredInbox, prior: StoredInbox | undefined, now: number) {
+  const previous = prior && current(prior, now) ? prior.posts.map(post => ({
+    ...post, receipt: post.receipt ?? Receipt.parse(prior),
+  })) : [];
+  const seen = new Set<string>(), titles = new Set<string>();
+  const posts = [...previous, ...next.posts]
+    .sort((a, b) => Date.parse(a.published_at) - Date.parse(b.published_at))
+    .filter(post => {
+      const report = socialReport(post, next, now);
+      if (!report || seen.has(report.id)) return false;
+      seen.add(report.id);
+      const key = headlineKey(report);
+      if (titles.has(key)) return false;
+      titles.add(key);
+      return true;
+    }).reverse().slice(0, MAX_POSTS);
+  const result = { ...next, posts };
+  while (Buffer.byteLength(JSON.stringify(result)) > MAX_BYTES) posts.pop();
+  return result;
+}
+
 export async function receiveAgentReach(request: Request, store: ObjectStore, now = Date.now(), env = process.env): Promise<Response> {
   const reply = (status: number, result: string, posts?: number) =>
     Response.json({ result, posts }, { status, headers: { "Cache-Control": "private, no-store" } });
@@ -83,17 +131,20 @@ export async function receiveAgentReach(request: Request, store: ObjectStore, no
   const at = Date.parse(batch.collected_at);
   if (at > now || now - at >= REFRESH_MS) return reply(400, "invalid_collection_time");
   if (batch.posts.some(p => !origin(p))) return reply(400, "invalid_origin");
-  const posts = batch.posts.filter(p => eligible(p, at));
   try {
     const old = await store.read(INBOX);
+    let prior;
     if (old) {
       // A previous collector version may have used a different post schema.
-      const previous = Receipt.parse(JSON.parse(old.text));
+      const stored = JSON.parse(old.text);
+      const previous = Receipt.parse(stored);
       if (Math.floor(Date.parse(previous.received_at) / REFRESH_MS) >= Math.floor(now / REFRESH_MS)
         || Date.parse(previous.collected_at) >= at) return reply(429, "interval_already_received");
+      prior = Inbox.safeParse(stored).data;
     }
-    await store.write(INBOX, JSON.stringify({ ...batch, posts, received_at: iso(now) }), old?.etag ?? null, 1);
-    return reply(202, "received", posts.length);
+    const inbox = mergeInbox({ ...batch, received_at: iso(now) }, prior, now);
+    await store.write(INBOX, JSON.stringify(inbox), old?.etag ?? null, 1);
+    return reply(202, "received", inbox.posts.filter(post => !post.receipt).length);
   } catch (error) {
     return blobConflict(error) ? reply(409, "concurrent_upload") : reply(503, "inbox_unavailable");
   }
@@ -106,23 +157,13 @@ export async function readAgentReach(store: ObjectStore, now: number): Promise<S
     const row = await store.read(INBOX);
     if (!row) return { status: "missing", reports: [] };
     const batch = Inbox.parse(JSON.parse(row.text));
-    const received = Date.parse(batch.received_at), collected = Date.parse(batch.collected_at);
-    if (received > now || collected > received || received - collected >= REFRESH_MS || now - collected >= 2 * REFRESH_MS)
-      return { status: "stale", reports: [] };
+    if (!current(batch, now)) return { status: "stale", reports: [] };
     const reports: Report[] = [];
     const seen = new Set<string>();
     for (const post of batch.posts) {
-      const info = origin(post);
-      if (!info || seen.has(info.key) || !eligible(post, collected) || now - info.at >= HOUR) continue;
-      seen.add(info.key);
-      const title = post.title.replace(/\s+/gu, " ");
-      const report = makeReport(title, post.url, info.source, iso(info.at), received, cryptoMentions(title));
-      if (!report) continue;
-      report.candidates = report.candidates.filter(id => mappingPriority(id, title, report.published_at, now) === 3);
-      if (!report.candidates.length || report.candidates.length > 2) continue;
-      // The same post may be edited or surface in a later search.
-      report.id = "r_" + createHash("sha256").update(info.key).digest("hex").slice(0, 24);
-      report.social = post.platform;
+      const report = socialReport(post, batch, now);
+      if (!report || seen.has(report.id)) continue;
+      seen.add(report.id);
       reports.push(report);
     }
     return { status: "current", reports };

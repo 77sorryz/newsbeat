@@ -37,8 +37,9 @@ function measure(points: Sample[], published: number, now: number, odds = false)
   const relevant = points.filter(p => p.at >= published - maxGap && p.at <= now && p.value > 0 && Number.isFinite(p.value));
   const anchor = relevant.filter(p => p.at <= published).at(-1) ?? relevant[0];
   const last = relevant.at(-1);
-  if (!anchor || !last || last.at <= published || last.at - anchor.at < minute) return "unknown";
+  if (!anchor || !last || last.at <= published) return "unknown";
   let min = anchor.value, max = anchor.value, previous = anchor.at, count = 1, excursion = 0;
+  // A full minute is required to certify calm. A measured swing can occur sooner.
   let complete = anchor.at <= published && last.at - published >= minute && now - last.at < maxGap;
   for (const point of relevant) {
     if (point.at <= anchor.at) continue;

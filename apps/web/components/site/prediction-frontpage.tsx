@@ -1,5 +1,8 @@
 "use client";
 
+import { requestOpening } from "@/lib/request-opening";
+
+import { isXPost } from "@/lib/prediction-evidence";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
   Activity, ArrowUpRight, Bitcoin, ChartNoAxesCombined, Flame, Landmark, LayoutGrid, List, Newspaper, Check, ChevronDown, Clock3, ExternalLink, RefreshCw, Search, ShieldCheck, Sparkles, Star, X,
@@ -34,6 +37,9 @@ const count = (value: number) => new Intl.NumberFormat("en-US", { notation: "com
 const time = (value: string | null | undefined) => !value || !Number.isFinite(Date.parse(value)) ? "time unavailable"
   : new Date(value).toISOString().slice(11, 16) + " UTC";
 const errorText = (code: string | undefined) => code === "opening_daily_cap_reached" ? "Today's opening allowance is full. The feed stays free and resets at 00:00 UTC."
+  : code === "opening_browser_check" ? "Reload the page to complete browser verification."
+  : code === "opening_rate_limited" || code === "typesafe_rate_limited" ? "AI requests are temporarily limited. Try again later."
+  : code === "opening_sources_unavailable" ? "A feed is unavailable. No AI request was made. Refresh the feed later."
   : code === "opening_not_found" ? "That opening moved with a newer snapshot. Refresh the feed and choose again."
     : code === "opening_disabled" || code === "typesafe_not_configured" || code === "opening_gateway_not_configured" ? "AI briefs are unavailable right now. The evidence feed remains available."
       : code === "opening_gateway_credit_required" ? "The writing model is unavailable. You can still read the source and TypeSafe AI scores in the feed."
@@ -87,23 +93,13 @@ function DevelopmentSummary({ rows, now }: { rows: OpeningCandidate[]; now: numb
 
 type CachedRead = { until: number; promise: Promise<OpenedPrediction> };
 
-async function requestOpening(id: string): Promise<OpenedPrediction> {
-  const response = await fetch("/api/predictions/open", { method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ id }) });
-  const body = await response.json() as { error?: string } & Partial<OpenedPrediction>;
-  if (!response.ok) throw new Error(body.error);
-  const brief = body.synthesis === "astra" ? body.astra : body.synthesis === "jev_only" ? body.jev_only_brief : null;
-  if (!brief || !body.jev || body.candidate?.id !== id) throw new Error("opening_unavailable");
-  return body as OpenedPrediction;
-}
-
 function LoadingSketch() {
   return <div className="of-skeletons" aria-hidden="true">{[0, 1, 2, 3, 4, 5].map(index => <div className="of-skeleton" key={index}><span /><span /><span /><span /></div>)}</div>;
 }
 
 export default function PredictionFrontpage() {
   const [revision, setRevision] = useState(0);
-  const { sources, loading, failed, now, setNow } = useOpeningSnapshot(revision);
+  const { sources, loading, failed, now, setNow, cooldown } = useOpeningSnapshot(revision);
   const [opening, setOpening] = useState<{ id: string; status: "loading" | "ready" | "error"; result?: OpenedPrediction;
     until: number; error?: string; question?: string | null } | null>(null);
   const [question, setQuestion] = useState("");
@@ -228,8 +224,9 @@ export default function PredictionFrontpage() {
   const index = Math.max(0, spotlight.findIndex(c => c.id === spotlightId));
   const lead = spotlight[index];
   // Prefer a question with the exact same report as the spotlight, when available.
-  const paired = lead?.evidence[0]?.report_id;
-  const linkedPick = paired ? picks.find(pick => (!picks[0]?.pair || pick.pair) && pick.report?.report_id === paired) : undefined;
+  const related = lead && links.get(lead.id);
+  const linkedPick = related && picks.find(pick => related.some(row => row.id === "polymarket:" + pick.market.id)
+    && pick.report?.report_id === lead?.evidence[0]?.report_id);
   const orderedPicks = linkedPick ? [linkedPick, ...picks.filter(pick => pick !== linkedPick)] : picks;
   const tiles = visible.filter(c => c !== lead);
   const inspected = allCandidates.find(c => c.id === inspectId);
@@ -243,7 +240,7 @@ export default function PredictionFrontpage() {
   // The reactions desk should add market context, never repeat a visible news card.
   const pulse = pulseEntries(reactions, stories.filter(row => !visible.includes(row)), now);
   const venueView = active.key === "hyperliquid" || active.key === "polymarket";
-  const feedLabel = loading ? "Reading all four markets…" : failed ? "Live sources unavailable"
+  const feedLabel = cooldown ? cooldown : loading ? "Reading all four markets…" : failed ? "Live sources unavailable"
     : !candidates.length ? "No current findings"
     : developments.length ? `${count(developments.length)} developing ${developments.length === 1 ? "story" : "stories"} in the last hour`
     : latestPublication ? `Latest lead · ${time(latestPublication)}`
@@ -274,6 +271,7 @@ export default function PredictionFrontpage() {
   }, [sources, feed?.attentionAvailable]);
   const matches = useMemo(() => searchOpeningCandidates(allCandidates, question, 5), [allCandidates, question]);
   const refresh = () => {
+    if (cooldown) return;
     requestRef.current += 1;
     reads.current.clear();
     setOpening(null);
@@ -316,7 +314,7 @@ export default function PredictionFrontpage() {
   }, [nextExpiry, opening, now, setNow]);
 
   async function open(candidate: OpeningCandidate, askedQuestion: string | null = null) {
-    if (loading) return;
+    if (loading || !candidate.evidence.length || isXPost(candidate.evidence[0]!)) return;
     const until = Date.parse(candidate.expiresAt ?? "");
     const current = Date.now();
     if (!(until > current)) { setNow(current); close(); return; }
@@ -417,7 +415,7 @@ export default function PredictionFrontpage() {
       <small>Preview any signal for free. AI briefs use the daily allowance.</small>
     </div>}
   </form>;
-  const refreshControl = <button className="desk-refresh" type="button" aria-label="Refresh prediction feed" disabled={loading} onClick={refresh}><RefreshCw size={16}/></button>;
+  const refreshControl = <button className="desk-refresh" type="button" aria-label="Refresh prediction feed" disabled={loading || !!cooldown} onClick={refresh}><RefreshCw size={16}/></button>;
   const tools=board && <SignalRadar onChart={ticker => { setShowCharts(true); setChartTarget({ticker}); }} body={sources?.markets} desk={desk} now={now}/>;
   return <>
     {searchHost ? createPortal(search,searchHost) : <div className="desk-hidden">{search}</div>}
@@ -564,7 +562,7 @@ export default function PredictionFrontpage() {
     {loading && !feed ? <LoadingSketch /> : failed ? <div className="of-empty" role="status">
       <strong>The signal feed is temporarily unavailable.</strong>
       <p>We could not read the live sources. No substitute prices or findings are shown. Refresh to try again.</p>
-      <button type="button" className="of-empty-action" onClick={refresh}>Refresh the feed</button>
+      <button type="button" className="of-empty-action" disabled={!!cooldown} onClick={refresh}>Refresh the feed</button>
     </div> : filter === "watching" && !watching.length ? <div className="of-empty" role="status">
       <strong>{watchlist.length ? "Your saved signals have expired." : "Your watchlist is empty."}</strong>
       <p>Star a signal to follow its price and reporting in this browser.</p>
@@ -572,7 +570,7 @@ export default function PredictionFrontpage() {
     </div> : !candidates.length ? <div className="of-empty" role="status">
       <strong>No current attention findings</strong>
       <p>{feed?.attentionAvailable ? "No stock or crypto signal passed the current evidence checks." : "Waiting for a fresh news and price assessment."} {board && "You can still explore venue data below."}</p>
-      <button type="button" className="of-empty-action" onClick={refresh}>Refresh the feed</button>
+      <button type="button" className="of-empty-action" disabled={!!cooldown} onClick={refresh}>Refresh the feed</button>
     </div> : <>
       {venueView && <p className="attention-venue-note">These are venue quotes. TypeSafe AI scores the supporting reports where available.</p>}
       {!!tiles.length && <ol className="signal-deck" data-layout={layout} aria-label={venueView ? "Venue quotes" : "Current attention findings"}>

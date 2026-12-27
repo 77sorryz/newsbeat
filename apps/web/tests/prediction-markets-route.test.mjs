@@ -283,3 +283,25 @@ test("three reviewed events use one shared batch, independent quote clocks and n
     if (prior.env === undefined) delete process.env.VERCEL_ENV; else process.env.VERCEL_ENV = prior.env;
   }
 });
+
+test("analyzer keeps the book and settlement rules without raw data, tokens or history", async () => {
+  const prior = global.fetch;
+  try {
+    let calls = 0;
+    global.fetch = async () => {
+      calls++;
+      return { ok:true, json:async () => [{ id:"m1", slug:"one", question:"A question?",
+        description:"Settlement rules", bestBid:"0.51", bestAsk:"0.52", clobTokenIds:'["token"]',
+        outcomes:'["Yes","No"]', outcomePrices:'["0.52","0.48"]', oneMonthPriceChange:0.1 }] };
+    };
+    const response = await component.exports.GET(new Request("https://example.test/api/markets?view=analyzer"));
+    assert.equal(response.status,200);
+    assert.equal(calls,1);
+    const m = response.body.markets[0];
+    assert.equal(m.best_bid,.51);
+    assert.equal(m.best_ask,.52);
+    assert.equal(m.description,"Settlement rules");
+    for (const key of ["clob_token_ids","price_change_1mo","raw_outcomes","raw_outcome_prices"]) assert.ok(!(key in m));
+    assert.ok(!response.body.hyperliquid);
+  } finally { global.fetch = prior; }
+});

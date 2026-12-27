@@ -17,6 +17,16 @@ Choose **Watch live** for streaming quotes while the tab is visible. A live gap 
 
 Open a finding to check the source, when the story broke, what moved and what to verify next. Agents can read the same evidence, scores and expiry times through MCP or REST.
 
+## Prediction desk
+
+Open `/dashboard` for news picks and paper trading, or go straight to `/app/analyze`. Paste a Polymarket or Kalshi link, type the question, or drop in an English screenshot. The scanner reads the image on your device. It downloads the OCR files on first use and searches contracts in the current snapshot. If a contract is missing, try browsing by topic.
+
+Check the outcome, deadline, rules and sources before selecting **Analyze this market**. Only the contract ID and report IDs go to Rarebird. The server verifies the match again before using the shared AI allowance. Missing news or incomplete rules leave the question open. A direction describes how the evidence bears on the selected outcome and does not estimate its probability.
+
+**X leads** in `/dashboard#picks` shows recent public posts that passed the stock or crypto relevance checks. Open the original, compare related Polymarket and Kalshi questions, and check the settlement terms. A match means the question mentions the same asset. Rarebird keeps each post separate from the publisher evidence used for an AI brief. See [Agent Reach setup, limits and troubleshooting](docs/AGENT_REACH.md).
+
+**Paper trading** uses virtual funds and saves positions in this browser. It opens at the displayed ask and closes at a fresh bid for the same outcome. The simulation excludes fees, slippage and automatic settlement. It never submits orders to a venue.
+
 ## Reading a signal
 
 | Finding | What Rarebird observed |

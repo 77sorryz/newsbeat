@@ -157,6 +157,24 @@ test("one explicit opening reserves one unit, calls Jev then Astra once, and ret
   assert.doesNotMatch(JSON.stringify(result), /test-only-oidc|test-only-typesafe-key/);
 });
 
+test("a throttled synthesis keeps Jev's current reading after one reservation and no retry", async () => {
+  const calls: string[] = [];
+  const result = await openPrediction(subject(), {
+    store: new MemoryStore(), gatewayToken: "test-only", now: () => Date.parse("2026-12-18T12:30:00Z"),
+    fetcher: async url => {
+      calls.push(String(url));
+      return String(url) === "https://api.typesafe.ai/v1/systemone"
+        ? Response.json(jevOutput()) : new Response(null, {status:429});
+    },
+  });
+  assert.deepEqual(calls, ["https://api.typesafe.ai/v1/systemone", "https://ai-gateway.vercel.sh/v1/responses"]);
+  assert.equal(result.quota.used, 1);
+  assert.equal(result.synthesis, "jev_only");
+  assert.equal(result.astra_unavailable_reason, "model_busy");
+  assert.ok(result.jev_only_brief);
+  assert.equal(result.astra, null);
+});
+
 test("the explicit flag fails closed before reservation or any provider request", async () => {
   const store = new MemoryStore(); delete process.env.RAREBIRD_PREDICTION_OPEN_ENABLED;
   let called = false;

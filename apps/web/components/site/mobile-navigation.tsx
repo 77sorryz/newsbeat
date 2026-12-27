@@ -90,7 +90,7 @@ export default function MobileNavigation({ links, active, variant = "site", show
             ))}
           </nav>
           <div className="mobile-nav-bottom">
-            {!workspace && showAppLink && <a className="mobile-nav-primary" href={EVENTS_HREF} onClick={() => setOpen(false)}>Open app<ArrowRight size={16} aria-hidden="true" /></a>}
+            {!workspace && showAppLink && <a className="mobile-nav-primary" href={active === "/" ? "/dashboard" : EVENTS_HREF} onClick={() => setOpen(false)}>Open app<ArrowRight size={16} aria-hidden="true" /></a>}
             <div className="mobile-nav-appearance"><span>Appearance</span><ThemeToggle /></div>
           </div>
         </div>

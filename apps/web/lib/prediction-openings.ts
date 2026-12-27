@@ -3,15 +3,16 @@ import { openPolymarketMarkets, POLYMARKET_SNAPSHOT_MS } from "./home-polymarket
 import { developmentScope, type Development, type AttentionAssessmentFeedResponse } from "@rarebird/contracts/attention-assessment";
 import { signed, assetGuidance, hyperliquidGuidance, polymarketGuidance, type EvidenceQuality, type InvestorGuidance } from "./investor-guidance";
 import { developmentPriority, homeAttentionEntries } from "./home-attention";
-import { collectedPredictionEvidence, predictionCandidates, type PredictionEvidence, type PredictionMarket } from "./prediction-evidence";
+import { collectedPredictionEvidence, isXPost, predictionCandidates, type PredictionEvidence, type PredictionMarket } from "./prediction-evidence";
 import { dedupeEvidence, hyperliquidAt, hyperliquidWorkspaceHref, parseHyperliquidSnapshot, polymarketSelectionKey, venueEvidence } from "./market-workspace";
 import { workspaceAssetHref } from "./workspace-links";
 
-export type OpeningKind = OpeningSubject["kind"];
+export type OpeningKind = Exclude<OpeningSubject["kind"], "kalshi">;
 export type OpeningEvidence = OpeningSubject["evidence"][number];
 
 /** The feed and server opening share the same bounded, serializable facts. */
 export type OpeningCandidate = OpeningSubject & {
+  kind: OpeningKind;
   categoryLabel: string;
   /** Only a complete, current assessment can supply a combined attention score. */
   assessment?: { score: number; why: string; source?: string; url?: string };
@@ -57,7 +58,7 @@ function earliest(...dates: (string | null | undefined)[]): string {
   return new Date(Math.min(...dates.filter((date): date is string => validDate(date)).map(parse))).toISOString();
 }
 
-function predictionEvidence(rows: PredictionEvidence[], includeAssetContext = false): OpeningEvidence[] {
+export function predictionEvidence(rows: PredictionEvidence[], includeAssetContext = false): OpeningEvidence[] {
   return rows.slice(0, 3).map(row => ({ report_id: row.report_id, title: row.title, source: row.source, url: row.url,
     published_at: row.published_at, scores: row.scores,
     attention: includeAssetContext && row.attention ? { finding: row.attention.finding, what_changed: row.attention.what_changed, why_now: row.attention.why_now } : null }));
@@ -150,7 +151,15 @@ function addAssetCandidates(candidates: OpeningCandidate[], feed: AttentionAsses
   }
 }
 
-function addPolymarketCandidates(candidates: OpeningCandidate[], evidence: PredictionEvidence[], markets: PredictionMarket[], observedAt: string) {
+export function currentPolymarket(markets: OpeningMarketsInput, now: number) {
+  const timestamp = markets.polymarket?.generated_at ?? markets.generated_at ?? "";
+  const age = now - parse(timestamp);
+  const open = Array.isArray(markets.markets) && markets.polymarket?.status !== "unavailable"
+    && age >= 0 && age < POLYMARKET_SNAPSHOT_MS ? openPolymarketMarkets(markets.markets, now) : [];
+  return { open, timestamp };
+}
+
+export function addPolymarketCandidates(candidates: OpeningCandidate[], evidence: PredictionEvidence[], markets: PredictionMarket[], observedAt: string) {
   const quoteExpiry = new Date(parse(observedAt) + POLYMARKET_SNAPSHOT_MS).toISOString();
   for (const market of markets) {
     const stories = dedupeEvidence(predictionCandidates(market, evidence)).slice(0, 3);
@@ -209,20 +218,18 @@ function addHyperliquidCandidates(candidates: OpeningCandidate[], evidence: Pred
  * research order. Recent developments lead, then evidence quality and saved priority.
  * It is not a probability or a claim that different market scales are commensurate.
  */
-export function buildOpeningFeed(feed: AttentionAssessmentFeedResponse | null, marketBody: unknown, now: number): OpeningFeed {
+export function buildOpeningFeed(feed: AttentionAssessmentFeedResponse | null, marketBody: unknown, now: number, publishersOnly = false): OpeningFeed {
   const markets = marketBody && typeof marketBody === "object" ? marketBody as OpeningMarketsInput : {};
   const all: OpeningCandidate[] = [];
   const attentionAvailable = !!feed && feed.status !== "unavailable" && feed.status !== "empty" && validDate(feed.valid_until) && parse(feed.valid_until) > now
     && validDate(feed.generated_at) && parse(feed.generated_at) <= now;
-  const evidence = attentionAvailable ? collectedPredictionEvidence(feed, now) : [];
+  const collected = attentionAvailable ? collectedPredictionEvidence(feed, now) : [];
+  const evidence = publishersOnly ? collected.filter(row => !isXPost(row)) : collected;
   if (attentionAvailable && feed) {
     addAssetCandidates(all, feed, evidence, "equity", now);
     addAssetCandidates(all, feed, evidence, "crypto", now);
   }
-  const timestamp = markets.polymarket?.generated_at ?? markets.generated_at ?? "";
-  const age = now - parse(timestamp);
-  const open = Array.isArray(markets.markets) && markets.polymarket?.status !== "unavailable"
-    && age >= 0 && age < POLYMARKET_SNAPSHOT_MS ? openPolymarketMarkets(markets.markets, now) : [];
+  const { open, timestamp } = currentPolymarket(markets, now);
   if (evidence.length && open.length) addPolymarketCandidates(all, evidence, open, timestamp);
   const hyper = hyperliquidAt(parseHyperliquidSnapshot(marketBody), now);
   if (hyper) {

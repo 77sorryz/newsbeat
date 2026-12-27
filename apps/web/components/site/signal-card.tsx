@@ -1,3 +1,4 @@
+import { isXPost } from "@/lib/prediction-evidence";
 import { useEffect, useRef, type ReactNode } from "react";
 import { ArrowRight, ArrowUpRight, ChevronLeft, ChevronRight, Radio, Sparkles, Star, X } from "lucide-react";
 import { isDeveloping, storyPairing, storyPriceWatch } from "@/lib/signal-desk";
@@ -68,6 +69,7 @@ function Save({ row, saved, onSave }: Actions) {
   </button>;
 }
 function Brief({ row, onBrief, busy }: Actions) {
+  if (!row.evidence.length || isXPost(row.evidence[0]!)) return null;
   return <button type="button" className="signal-brief" disabled={busy}
     aria-label={`Open prediction for ${row.subject}: ${row.title}`} onClick={onBrief}>
     <Sparkles size={15} aria-hidden="true"/>AI brief

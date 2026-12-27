@@ -1,6 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { collectAgentReach } from "../../../scripts/agent-reach.mjs";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { guardedCollection, collectAgentReach } from "../../../scripts/agent-reach.mjs";
 
 const now = Date.parse("2026-12-21T11:00:00.000Z");
 const iso = t => new Date(t).toISOString();
@@ -101,4 +104,46 @@ test("fail closed on malformed output, denied login and rate limits without leak
 test("over-limit CLI responses are rejected before uploading", async () => {
   const exec = async (_, args) => reply(args, Array.from({ length: 17 }, (_, i) => x(now - i)));
   await assert.rejects(collectAgentReach(["--x", "--send"], { ...fixture, exec }), /unexpected Agent Reach response/);
+});
+
+test("X failure diagnostics distinguish missing rows from service errors without exposing raw output", async () => {
+  for (const [message, label] of [
+    ["OpenCLI finished but returned no items", "no rows returned"],
+    ["private: HTTP 403", "access denied"],
+    ["private: SearchTimeline rejected the query", "X timeline unavailable"],
+    ["private: opencli is temporarily paused", "waiting for connector cooldown"],
+    ["private: network failed", "connection failed"],
+    ["private: cannot find module", "check installation"],
+  ]) {
+    const exec = async (_, args) => reply(args, [], {ok:false, error:{code:"UPSTREAM_BROKEN", message}});
+    await assert.rejects(collectAgentReach(["--x", "--send"], { ...fixture, exec }), error =>
+      error.message === "twitter stopped: UPSTREAM_BROKEN (" + label + ")");
+  }
+});
+
+test("the operational runner shares an upstream cooldown between the scheduled upload and dry checks", async t => {
+  const HOME = mkdtempSync(join(tmpdir(), "rb-guard-"));
+  t.after(() => rmSync(HOME, {recursive:true, force:true}));
+  let calls = 0;
+  const exec = async (_, args) => {
+    calls++;
+    throw { ...reply(args, [], {ok:false, error:{code:"RATE_LIMITED",retry_after_seconds:7500}}) };
+  };
+  const options = {...fixture,env:{...env,HOME},exec};
+  await assert.rejects(guardedCollection(["--x", "--send"], options), /RATE_LIMITED/);
+  const check = await guardedCollection(["--x"], {...options, clock:()=>now+3600001});
+  assert.deepEqual(check, {ran:false, reason:"x-rate-limited", retryAt:iso(now+7500000)});
+  assert.equal(calls,1);
+});
+
+test("inbox Retry-After stops future sends before spending an X search", async t => {
+  const HOME = mkdtempSync(join(tmpdir(), "rb-inbox-"));
+  t.after(() => rmSync(HOME, {recursive:true, force:true}));
+  let calls=0;
+  const options={...fixture,env:{...env,HOME}, exec:async (_,args)=>{ calls++;return reply(args,[x(now-1)]) },
+    request:async()=>new Response(null,{status:429,headers:{"retry-after":"1200"}})};
+  await assert.rejects(guardedCollection(["--x", "--send"], options), /HTTP 429/);
+  assert.deepEqual(await guardedCollection(["--x", "--send"], {...options, clock:()=>now+600001}),
+    {ran:false, reason:"inbox-rate-limited", retryAt:iso(now+1200000)});
+  assert.equal(calls,1);
 });

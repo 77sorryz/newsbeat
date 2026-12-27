@@ -86,8 +86,24 @@ export function predictionAttentionStories(
 const WINDOW_MS = 12 * 60 * 60 * 1000;
 const time = (value: string | null | undefined) => Date.parse(value ?? "");
 const unit = (value: number) => Number.isFinite(value) && value >= 0 && value <= 1;
-const accepted = (row: PredictionEvidence) => Object.values(row.scores).every(unit)
-  && row.scores.identity >= .90 && row.scores.relevance >= .65 && row.scores.materiality >= .40;
+type Source = { source: string; url: string };
+export function isXPost(row: Source) {
+  if (/^X @|· Unverified post$/i.test(row.source)) return true;
+  try { return /(^|\.)(x|twitter)\.com\.?$/i.test(new URL(row.url).hostname); }
+  catch { return false; }
+}
+
+function accepted(row: PredictionEvidence) {
+  if (!Object.values(row.scores).every(unit)) return false;
+  const { identity, relevance, materiality, novelty } = row.scores;
+  if (!isXPost(row)) return identity >= .90 && relevance >= .65 && materiality >= .40;
+  // Only accept the canonical issuer handle and URL from the screened inbox.
+  // A social permalink in an RSS feed cannot pass as independent reporting.
+  const handle = /^X @([a-z0-9_]{1,15}) · Unverified post$/i.exec(row.source)?.[1];
+  const author = /^https:\/\/x\.com\/([a-z0-9_]{1,15})\/status\/[1-9]\d*$/i.exec(row.url)?.[1];
+  return !!handle && handle.toLowerCase() === author?.toLowerCase()
+    && identity >= .95 && relevance >= .80 && novelty >= .70 && materiality >= .55;
+}
 const priority = (row: PredictionEvidence) => row.priority ?? row.attention?.score ?? 0;
 const compare = (a: PredictionEvidence, b: PredictionEvidence) => priority(b) - priority(a)
   || time(b.published_at) - time(a.published_at) || a.beat_id.localeCompare(b.beat_id) || a.report_id.localeCompare(b.report_id);
@@ -171,7 +187,7 @@ const phrase = (text: string, term: string) => term.length > 0 && (` ${text} `).
 /** Bounded entity retrieval, NOT a verified prediction match. Market-specific
  * relevance, resolution rules and direction still require a separate judgment.
  * Attention only orders candidate stories; it is never a prediction score. */
-export function predictionCandidates(market: PredictionMarket, evidence: PredictionEvidence[]): PredictionEvidence[] {
+export function predictionCandidates(market: Pick<PredictionMarket, "question" | "description">, evidence: PredictionEvidence[]): PredictionEvidence[] {
   // Later rule paragraphs often list other companies in a market series.
   // Use only the question and its opening resolution clause for retrieval.
   const clause = market.description?.split(/\n\s*\n|\b(?:note|clarification):/i, 1)[0] ?? "";

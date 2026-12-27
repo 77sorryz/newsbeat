@@ -17,7 +17,7 @@ export type OpeningSubjectEvidence = {
   attention: { finding: string; what_changed: string; why_now: string } | null;
 };
 export type OpeningSubject = {
-  id: string; kind: "stock" | "crypto" | "hyperliquid" | "polymarket";
+  id: string; kind: "stock" | "crypto" | "hyperliquid" | "polymarket" | "kalshi";
   subject: string; subjectName: string; title: string;
   marketValue: string; marketCaption: string; change: string | null;
   href: string; positiveCase: string; observedAt: string | null; expiresAt: string | null; jevModel: string | null;
@@ -174,7 +174,7 @@ export type OpenedPrediction = {
   astra: OpeningAstraReading | null;
   /** A deterministic rendering of the Jev reading; present only when Astra did not run. */
   jev_only_brief?: OpeningAstraReading;
-  astra_unavailable_reason?: "gateway_credit_required" | "insufficient_evidence";
+  astra_unavailable_reason?: "gateway_credit_required" | "insufficient_evidence" | "model_busy";
   models: { jev: string; astra: string };
   usage: { jev_input_tokens: number; jev_output_tokens: number; astra_input_tokens: number | null; astra_output_tokens: number | null };
   receipts: { jev_request_hash: string; jev_request_id: string | null; astra_response_id: string | null };
@@ -362,6 +362,7 @@ export async function openPrediction(subject: OpeningSubject, options: {
     try { astra = await callAstraOpening(subject, jev, { fetcher: options.fetcher, gatewayToken: options.gatewayToken }); }
     catch (error) {
       if (error instanceof NewsError && error.code === "opening_gateway_credit_required") skipReason = "gateway_credit_required";
+      else if (error instanceof NewsError && error.code === "opening_model_busy") skipReason = "model_busy";
       else throw error;
     }
   }
@@ -379,6 +380,7 @@ export async function openPrediction(subject: OpeningSubject, options: {
     usage: { jev_input_tokens: jevOutput.usage.input_tokens, jev_output_tokens: jevOutput.usage.output_tokens,
       astra_input_tokens: astra?.usage.input_tokens ?? null, astra_output_tokens: astra?.usage.output_tokens ?? null },
     receipts: { jev_request_hash: jevOutput.request_hash, jev_request_id: jevOutput.request_id, astra_response_id: astra?.id ?? null },
+    ...(subject.resolution ? { resolution: subject.resolution } : {}),
     quota, evidence: subject.evidence.slice(0, EVIDENCE_LIMIT),
   };
 }

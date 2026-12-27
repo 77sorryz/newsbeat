@@ -1,7 +1,10 @@
 // Run once on a dedicated operator host. No installation, account setup or scheduler here.
 // node scripts/agent-reach.mjs --x [--send]
 import { execFile } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { withCollectorGuard } from "./agent-reach-backoff.mjs";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 
@@ -36,7 +39,24 @@ function normalize(item) {
   return { platform: "x", url: "https://x.com/" + handle + "/status/" + id, title, published_at: new Date(timestamp).toISOString() };
 }
 
-async function readX(job, exec, env) {
+// An empty result, connector failure and upstream rejection can all arrive as
+// UPSTREAM_BROKEN. Only expose constant labels, never messages or raw output.
+function diagnostic(error) {
+  const code = error?.code;
+  if (!failureCodes.has(code)) return "collection failed";
+  if (code !== "UPSTREAM_BROKEN") return code;
+  const message = typeof error.message === "string" ? error.message : "";
+  if (message === "OpenCLI finished but returned no items") return code + " (no rows returned)";
+  if (/\btemporarily paused\b/i.test(message)) return code + " (waiting for connector cooldown)";
+  if (/\b(?:http\s*)?(?:401|403)\b|forbidden|unauthorized/i.test(message)) return code + " (access denied)";
+  if (/timed? out|timeout|econn|enotfound|network|fetch failed/i.test(message)) return code + " (connection failed)";
+  if (/\b(?:searchtimeline|usertweets)\b/i.test(message)) return code + " (X timeline unavailable)";
+  if (/command not found|not installed|missing dependency|cannot find module/i.test(message)) return code + " (check installation)";
+  if (/unexpected|invalid json|parse error|not valid json/i.test(message)) return code + " (unexpected response)";
+  return code;
+}
+
+async function readX(job, exec, env, limits) {
   const [channel, action] = job;
   const options = {
     shell: false, timeout: 45_000, killSignal: "SIGKILL", maxBuffer: 512 * 1024, encoding: "utf8",
@@ -55,8 +75,8 @@ async function readX(job, exec, env) {
   let result;
   try { result = JSON.parse(stdout); } catch { throw new Error(channel + " returned no valid Agent Reach response"); }
   if (failed || result?.ok !== true || result.error) {
-    const code = result?.error?.code;
-    throw new Error(channel + " stopped: " + (failureCodes.has(code) ? code : "collection failed"));
+    if (result?.error?.code === "RATE_LIMITED") limits?.xRateLimited(result.error.retry_after_seconds);
+    throw new Error(channel + " stopped: " + diagnostic(result?.error));
   }
   if (result.schema_version !== 1 || result.channel !== channel || result.action !== action ||
       result.backend !== "opencli" || !Array.isArray(result.items) || result.items.length > maxPosts) {
@@ -67,17 +87,33 @@ async function readX(job, exec, env) {
   return posts;
 }
 
-export async function collectAgentReach(args, {
-  exec = promisify(execFile), request = fetch, env = process.env, clock = Date.now,
-} = {}) {
+function checkOptions(args, env) {
   if (args[0] !== "--x" || args.length > 2 || (args.length === 2 && args[1] !== "--send")) {
     throw new Error("Usage: node scripts/agent-reach.mjs --x [--send]");
   }
   const send = args.includes("--send");
   const token = env.RAREBIRD_AGENT_REACH_TOKEN;
   if (send && (typeof token !== "string" || !/^[\x21-\x7e]{32,512}$/.test(token))) throw new Error("Set RAREBIRD_AGENT_REACH_TOKEN before sending");
+  return { send, token };
+}
+
+// The CLI and the operator timer use the same private state directory in
+// the collector's own HOME. Never store credentials or post bodies here.
+export async function guardedCollection(args, options = {}) {
+  const env = options.env ?? process.env;
+  const { send } = checkOptions(args, env);
+  const directory = join(env.HOME ?? homedir(), ".rarebird", "agent-reach");
+  mkdirSync(directory, { recursive: true, mode: 0o700 });
+  return withCollectorGuard({directory, send, clock: options.clock}, limits =>
+    collectAgentReach(args, { ...options, limits }));
+}
+
+export async function collectAgentReach(args, {
+  exec = promisify(execFile), request = fetch, env = process.env, clock = Date.now, limits,
+} = {}) {
+  const { send, token } = checkOptions(args, env);
   const seen = new Map();
-  for (const post of await readX(xSearch(clock()), exec, env)) {
+  for (const post of await readX(xSearch(clock()), exec, env, limits)) {
     if (!seen.has(post.url)) seen.set(post.url, post);
   }
   const now = clock();
@@ -93,6 +129,7 @@ export async function collectAgentReach(args, {
       headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
       body: JSON.stringify(batch),
     }).catch(() => { throw new Error("Social upload failed"); });
+    if (response.status === 429) limits?.uploadRateLimited(response.headers.get("retry-after"));
     if (!response.ok) throw new Error("Social upload rejected (HTTP " + response.status + ")");
   }
   return batch;
@@ -101,8 +138,9 @@ export async function collectAgentReach(args, {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const args = process.argv.slice(2);
   try {
-    const batch = await collectAgentReach(args);
-    console.log(JSON.stringify({ sent: args.includes("--send"), collected_at: batch.collected_at, posts: batch.posts.length }));
+    const run = await guardedCollection(args);
+    if (!run.ran) console.log(JSON.stringify({ sent: false, skipped: run.reason, retryAt: run.retryAt }));
+    else console.log(JSON.stringify({ sent: args.includes("--send"), collected_at: run.value.collected_at, posts: run.value.posts.length }));
   } catch (error) {
     console.error(error.message);
     process.exitCode = 1;

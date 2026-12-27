@@ -20,18 +20,43 @@ function incidental(beat: Beat, title: string) {
   return !context.test(title);
 }
 
-// Compare ordered words, not just overlap. Keep negatives, numbers, units,
-// dates, questions and signs so a correction doesn't disappear as a copy.
-export function headlineKey(report: Pick<Report, "title" | "source">): string {
+function headlineText(report: Pick<Report, "title" | "source">) {
   let text = report.title.normalize("NFKC").toLowerCase().trim();
   const publisher = report.source.normalize("NFKC").toLowerCase().trim();
   if (publisher && text.endsWith(publisher)) {
     const prefix = text.slice(0, -publisher.length);
     if (/\s[-–—|]\s*$/.test(prefix)) text = prefix.replace(/\s[-–—|]\s*$/, "");
   }
-  const tokens = text.replace(/^(?:breaking(?: news)?|just in)\s*[:|–—-]\s*/, "")
+  return text.replace(/^(?:breaking(?: news)?|just in|flash|update\s*\d+)\s*[:|–—-]\s*/, "").replace(/\s+/g, " ");
+}
+
+// Require the entire price headline to describe a quote. A filing or incident
+// on either side of the price can change the story.
+const quote = /^(?:(?:stock|shares|price) )?(?:(?:trades?|trading|holds?|breaks?|slips?|falls?|rises?|climbs?|drops?) (?:at|above|below|past|near|under|over|to)|hits?|reclaims?|crosses?|nears?|tops?) [$€£][\d,.]+[kmb]?(?: today)?[.!]?$/;
+const widget = /^(?:live price[,:]? (?:charts?(?:,? (?:and |& )?market cap)?|market cap)|to (?:usd|eur|gbp) converter(?: and live rates?)?)$/;
+const promotion = /^(?:paid (?:post|content|advertisement)|partner content|advertorial)\s*[:|–—-]/;
+const advice = /^(?:if you (?:had )?invested [$€£][\d,.]+ in .{1,100}how much\b|should (?:you|i|investors) (?:buy|sell|invest in) .+\?$)/;
+function lowValue(beat: Beat, report: Report) {
+  const text = headlineText(report).replace(/^\$/, "");
+  if (promotion.test(text) || advice.test(text)) return true;
+  return [beat.ticker, beat.label].some(name => {
+    if (!text.startsWith(name.toLowerCase() + " ")) return false;
+    const body = text.slice(name.length + 1).replace(/^\([a-z0-9.-]{1,15}\) /, "");
+    return widget.test(body) || quote.test(body);
+  });
+}
+
+// Compare ordered words, not just overlap. Normalize financial typography
+// only in the comparison key. Keep signs, dates, status and uncertainty.
+export function headlineKey(report: Pick<Report, "title" | "source">): string {
+  const text = headlineText(report)
+    .replace(/[$€£]\s*\d{1,3}(?:,\d{3})+(?!\d|,\d)/g, amount => amount.replaceAll(",", ""))
+    .replace(/([$€£]\s*\d+(?:\.\d+)?)\s*(?:million|mln|m)\b/g, "$1m")
+    .replace(/([$€£]\s*\d+(?:\.\d+)?)\s*(?:billion|bn|b)\b/g, "$1b")
+    .replace(/(\d)\s*per\s*cent\b/g, "$1%");
+  const tokens = text
     .replace(/[’‘]/g, "'").replace(/−/g, "-").replace(/\$(?=[a-z])/g, "")
-    .match(/[\p{L}\p{N}]+(?:['.][\p{L}\p{N}]+)*|[+\-](?=[$€£]?\d)|[$€£%?]/gu) ?? [];
+    .match(/[\p{L}\p{N}]+(?:['.][\p{L}\p{N}]+)*|[+\-](?=\s*(?:\p{Sc}\s*)?\d)|[\p{Sc}%?]/gu) ?? [];
   if (!tokens.length) return text;
   const words = tokens.filter((word, i) => word !== "the" && word !== "an" && (word !== "a" || tokens[i - 1] === "class"));
   return (words.length >= 4 ? words : tokens).join(" ");
@@ -41,6 +66,7 @@ export function headlineKey(report: Pick<Report, "title" | "source">): string {
  * spending any questions. Never transfer a score or refresh a publication time. */
 export function screenReports(input: Report[], comparisons: Memory["comparisons"], attempted: Set<string>, now: number, freshOnly = false) {
   const keys = new Map(input.map(r => [r.id, headlineKey(r)]));
+  const outsideWindow = (r: Report) => freshOnly && now - Date.parse(r.published_at) >= 3600_000;
   const owner = new Map<string, Report>();
   const byId = new Map(input.map(r => [r.id, r]));
   for (const r of input) {
@@ -61,7 +87,7 @@ export function screenReports(input: Report[], comparisons: Memory["comparisons"
     if (r.scores[id]) continue;
     candidates++;
     const beat = catalog.get(id);
-    if (!beat || incidental(beat, r.title) || !mappingPriority(id, r.title, r.published_at, now)) {
+    if (!beat || incidental(beat, r.title) || lowValue(beat, r) || !mappingPriority(id, r.title, r.published_at, now)) {
       irrelevant++;
       continue;
     }
@@ -69,7 +95,7 @@ export function screenReports(input: Report[], comparisons: Memory["comparisons"
     if (existing) {
       duplicates++;
       // A syndicated alias must not get around a previous paid reservation.
-      if (existing.scores[id] || !attempted.has(jobId("mapping", r.id, id))) continue;
+      if (existing.scores[id] || outsideWindow(existing) || !attempted.has(jobId("mapping", r.id, id))) continue;
     }
     owner.set(key, r);
   }
@@ -80,7 +106,7 @@ export function screenReports(input: Report[], comparisons: Memory["comparisons"
     const ids = r.candidates.filter(id => {
       if (r.scores[id]) return true;
       if (owner.get(id + ":" + keys.get(r.id)) !== r) return false;
-      if (freshOnly && now - Date.parse(r.published_at) >= 3600_000) { older++; return false; }
+      if (outsideWindow(r)) { older++; return false; }
       return true;
     });
     return ids.length ? [{ ...r, candidates: ids }] : [];

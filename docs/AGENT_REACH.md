@@ -2,6 +2,14 @@
 
 Rarebird can screen public X posts for stock and crypto developments alongside publisher reporting. The optional collector runs outside Vercel and is disabled by default. The app, MCP and REST only read the saved results.
 
+## Using the prediction desk
+
+Open **Picks → X leads** in `/dashboard`. The desk reads the latest saved attention and market snapshots. It groups each post with Polymarket and Kalshi questions that mention the asset. A price oracle named only in settlement rules does not create an X match. A post may have multiple related contracts or none.
+
+The desk shows posts from the last hour until the earlier of the report or attention snapshot expiry. Its status line comes from the last worker run. A stale or missing inbox means X coverage is incomplete. An empty tab says nothing about whether an event occurred. A feed HTTP 429 disables refresh in the current tab until the server’s retry time, or for one minute if no delay is supplied. There is no automatic retry.
+
+Before requesting a market brief, compare the venue, question and settlement date. X posts appear with their original attribution and an unverified label. Only publisher reports can enter the on-demand Jev and Astra brief. If X is the only source, the desk waits for independent reporting without using a brief credit. Paper trading remains available on eligible two-sided quotes.
+
 ## What appears in Market attention
 
 The **Social** filter appears when a visible finding leads with an accepted X post. **Unverified post** links to the original. Jev scores the claim's relevance and novelty. It cannot confirm that a post is true or that traders have missed it.
@@ -21,7 +29,9 @@ node scripts/agent-reach.mjs --x
 
 The [shared source list](../apps/api/src/lib/agent-reach-sources.json) allows one bounded X search of selected regulator, issuer and protocol accounts. [X search](https://github.com/Panniantong/Agent-Reach/blob/v1.6.2/agent_reach/channels/twitter.py) is experimental. These ranked samples can miss new posts. No engagement counts go into the signal.
 
-If X rate-limits the search, pause the collector timer and wait for access to recover. A failed search sends nothing to Rarebird. Check the source status separately from the number of accepted signals.
+Use the CLI entry point or `guardedCollection` in the operator wrapper. Run both with the same isolated home directory. A short local lease prevents overlapping browser runs. The collector stores only the next allowed timestamps in `~/.rarebird/agent-reach/collector-cooldown.json`. Manual checks and scheduled uploads share a ten-minute minimum interval. An inbox HTTP 429 extends the upload cooldown using Retry-After. An X rate limit pauses searches for at least an hour or the longer delay supplied by the connector. A skipped run prints the next permitted time and never starts a search.
+
+If X rate-limits the search, pause the collector timer and wait for access to recover. A failed search sends nothing to Rarebird. The operator command reports fixed diagnostic labels without printing upstream messages. An upstream error can indicate an empty result or a connector failure. Respect any connector cooldown and verify with a single dry check before resuming the timer. Check the source status separately from the number of accepted signals.
 
 ## Enable production
 
@@ -40,7 +50,7 @@ node scripts/agent-reach.mjs --x --send
 
 ## Bounds and trust
 
-The collector strips inline links and sends only post text or headline, permalink, platform and timestamps. The receiving route checks authentication, body size (24 KiB), schema, source allowlist and freshness. A batch contains at most 16 posts. Individual posts must be under one hour old. The private Blob inbox holds only the latest batch with a one-day storage TTL. The worker ignores it after 20 minutes. Neither the uploader nor the worker follows embedded links.
+The collector strips inline links and sends only post text or headline, permalink, platform and timestamps. The receiving route checks authentication, body size (24 KiB), schema, source allowlist and freshness. A batch contains at most 16 posts. Individual posts must be under one hour old. One private Blob object holds up to 16 distinct posts across recent polls, with a one-day storage TTL. Each post keeps its original receipt and expires from intake after 20 minutes. The worker also enforces a one-hour publication cutoff. A quiet poll cannot erase a fresh lead. The response count covers newly retained posts. Neither the uploader nor the worker follows embedded links.
 
 Treat the uploader as a trusted operator. X IDs encode publication time, but the server does not independently verify account ownership or text. Revoke a suspected leaked token immediately. Recaps, promotional text, weak asset matches and repeated headlines are screened locally. The existing ten-minute worker selects at most two social matches within its eight mapping slots. The same two-call limit, question budget, daily caps and reservation ledger apply. Unselected items consume no model questions. The optional collector, uploads and Blob operations still use resources.
 

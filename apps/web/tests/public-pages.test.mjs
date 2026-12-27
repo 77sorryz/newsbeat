@@ -80,12 +80,13 @@ test("the homepage explains early signals and keeps token announcements out of t
   assert.match(markup, /href="\/app\/markets\?venue=polymarket"/);
   const hero = markup.split("</section>")[0];
   assert.doesNotMatch(hero, /airdrop|token drop|rarebird-prism|flight-coin/i);
-  assert.match(hero, /compare Polymarket and Kalshi odds side by side/);
+  assert.match(hero, /Scan a Polymarket or Kalshi screenshot/);
+  assert.match(hero, /href="\/app\/analyze".*?Analyze a market/);
   const faq = markup.split('id="faq"')[1];
   assert.match(faq, /<summary>[^<]*Kalshi/);
   assert.doesNotMatch(faq, /API or MCP|Can I use the feed in my own app/);
   assert.match(markup, /id="airdrop"/);
-  assert.match(copy, /Find your edge in prediction markets/);
+  assert.match(copy, /Your AI analyst for prediction markets/);
   assert.match(copy, /Check market fit/);
   assert.match(copy, /Christmas 2026/);
   assert.match(copy, /\$3\.99 \/ month Unlimited app usage starting in 2027/);
