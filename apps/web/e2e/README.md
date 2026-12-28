@@ -27,4 +27,4 @@ For a narrower check, append `-- --project=mobile-dark market-analyzer.spec.ts`.
 - Desktop, mobile and narrow-phone projects cover 1440, 390 and 320 pixel widths in light and dark themes.
 - Checks cover navigation, the analyzer, news picks, paper trading, signals, the agent interface and saved market snapshots. The maintenance suite runs separately when `landingOnly` is enabled.
 - [Configuration](../playwright.config.ts) accepts loopback addresses only. Set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` to reuse an installed Chromium binary.
-- Failure screenshots and traces go to `rarebird-playwright-results` in the system temporary directory. Set `PLAYWRIGHT_OUTPUT_DIR` to change the destination.
+- Failure screenshots and traces go to `rarebird-playwright-results` in the system temporary directory. Set `PLAYWRIGHT_OUTPUT_DIR` to change the destination. GitHub CI uses two workers and records traces only on retry. Local runs use one worker and retain traces on failure.

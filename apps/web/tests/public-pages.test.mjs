@@ -34,7 +34,6 @@ const coverage = load(read("lib/news-coverage.ts"));
 const attention = load(attentionSource, {
   "@/lib/home-attention": load(read("lib/home-attention.ts")),
   "@/lib/news-coverage": coverage,
-  "./use-attention-feed": { useAttentionFeed: () => ({ data: null, loading: true, failed: false, now: Date.parse("2026-11-30T15:00:00Z") }) },
   "./home-asset-attention.css": {},
 });
 const { attentionFixture } = load(read("e2e/attention-fixtures.ts"));

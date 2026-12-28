@@ -32,7 +32,9 @@ test('public research guide leads to attention, not in-app questions', async ({ 
     await expectNoQuestionForm(page);
     await expect(page.locator('a[href*="#ask-rarebird"]')).toHaveCount(0);
   }
-  await page.getByRole('link', { name: 'Explore crypto attention', exact: true }).click();
+  const guide = page.locator('#explore-attention');
+  await expect(guide.getByRole('link', { name: 'Stocks', exact: true })).toHaveAttribute('href', '/app/stocks#market-attention');
+  await guide.getByRole('link', { name: 'Crypto', exact: true }).click();
   await expect(page).toHaveURL(/\/app\/crypto#market-attention$/);
   await expect(page.getByRole('region', { name: 'Market attention', exact: true })).toBeVisible();
   await expectNoQuestionForm(page);

@@ -1,4 +1,4 @@
-import { test, expect, NVDA, AAPL, BTC, ETH } from './fixtures';
+import { test, expect, AT, NVDA, AAPL, BTC, ETH } from './fixtures';
 import { attentionFixture, emergingAttentionFixture } from './attention-fixtures';
 import { expectNoHorizontalOverflow } from './assertions';
 
@@ -57,10 +57,12 @@ test('expired assessments cannot appear current even if storage returns them', a
 });
 
 test('an open inspector disappears when its saved finding expires', async ({ page, api }) => {
+  // Keep the app's initial rendering timers running, then advance through expiry.
+  await page.clock.install({ time: new Date(AT) });
   await page.goto('/app/stocks'); const panel = page.getByRole('region', { name: 'Market attention', exact: true });
   await panel.getByRole('button', { name: 'Details', exact: true }).click();
   await expect(panel.getByRole('region', { name: 'Attention assessment details', exact: true })).toBeVisible();
-  await page.clock.setFixedTime(new Date('2026-11-30T15:02:00Z'));
+  await page.clock.fastForward(60_001);
   await expect(panel.locator('[data-assessment-id]')).toHaveCount(0);
   await expect(panel.getByRole('region', { name: 'Attention assessment details', exact: true })).toHaveCount(0);
   expect(api.evaluations).toBe(0);

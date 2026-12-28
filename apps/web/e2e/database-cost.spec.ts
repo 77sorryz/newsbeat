@@ -1,4 +1,4 @@
-import { test, expect } from "./fixtures";
+import { test, expect, NVDA } from "./fixtures";
 
 const endpoints = ["attention", "stock-quotes", "events", "asset-engine/feed"];
 
@@ -14,9 +14,11 @@ test("anonymous snapshots omit credentials, avoid focus refetches and keep manua
     const path = new URL(request.url()).pathname;
     if (endpoints.some(endpoint => path === "/api/v2/" + endpoint)) direct.push(path);
   });
-  await page.goto("/app/stocks");
+  // The unselected board needs only prices and attention. Report reads start with an asset.
+  await page.goto(`/app/stocks?beat=${NVDA.beat_id}`);
+  await expect(page.getByRole("article", { name: "NVIDIA trader window" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Market attention", exact: true })).toContainText("TEST ONLY measured move");
-  await expect.poll(() => new Set(snapshots.map(row => row.path)).size).toBe(endpoints.length);
+  await expect.poll(() => new Set(snapshots.map(row => row.path))).toEqual(new Set(endpoints.map(name => "/api/public/snapshots/" + name)));
   for (const row of snapshots) {
     expect(row.headers.cookie, row.path).toBeUndefined();
     expect(row.headers.authorization, row.path).toBeUndefined();
@@ -35,6 +37,6 @@ test("anonymous snapshots omit credentials, avoid focus refetches and keep manua
   await page.waitForTimeout(200);
   expect(snapshots.length).toBe(before);
   await page.getByRole("button", { name: "Refresh", exact: true }).click();
-  await expect.poll(() => new Set(direct).size).toBe(endpoints.length);
+  await expect.poll(() => new Set(direct)).toEqual(new Set(endpoints.map(name => "/api/v2/" + name)));
   expect(api.evaluations).toBe(0); expect(api.blockedWrites).toEqual([]);
 });

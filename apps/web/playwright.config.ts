@@ -16,8 +16,8 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
-  // Predictable resource use on developer machines and small CI runners.
-  workers: 1,
+  // Use two workers on CI while keeping local runs lightweight.
+  workers: process.env.CI ? 2 : 1,
   timeout: 30_000,
   expect: { timeout: 8_000 },
   reporter: [["list"]],
@@ -36,7 +36,8 @@ export default defineConfig({
     serviceWorkers: "block",
     actionTimeout: 8_000,
     navigationTimeout: 30_000,
-    trace: "retain-on-failure",
+    // Avoid writing a trace for every passing case in the six CI projects.
+    trace: process.env.CI ? "on-first-retry" : "retain-on-failure",
     screenshot: "only-on-failure",
   },
   projects: [

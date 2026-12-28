@@ -123,6 +123,8 @@ test("price levels and share sizes stay local and stop at available depth", asyn
   await expect(page.locator(".prediction-market-choice").filter({ hasText: "excluded market" })).toHaveCount(0);
   await page.getByRole("link", { name: "Search BTC contracts across venues" }).click();
   await expect(page).toHaveURL(/q=BTC/);
+  // The board moves focus on the next frame after changing the URL.
+  await expect(page.locator("#market-desk")).toBeFocused();
   await expect(page.locator(".prediction-market-choice")).toHaveCount(1);
   await expect(page.getByText(/Related only/).first()).toBeVisible();
   const level = detail.getByRole("button", { name: /Ask 53.8¢/ });

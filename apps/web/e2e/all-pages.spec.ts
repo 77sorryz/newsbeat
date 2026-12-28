@@ -22,7 +22,7 @@ for (const path of PUBLIC_ROUTES) {
     if (path === "/") {
       await expectReadable(title, { minFontSize: 36 });
     } else await expect(title).toHaveCSS("font-size", page.viewportSize()!.width >= 1000 ? "56px" : "40px");
-    await expect(title).toHaveCSS("font-weight", "500");
+    await expect(title).toHaveCSS("font-weight", path === "/" ? "625" : "500");
     expect(await title.evaluate(element => getComputedStyle(element).fontFamily)).toContain("Geist");
     await expect(page.locator(".intro-grid,.intro-visual,.page-head,.docs-head,.docs-path-card,.rb-agent-flow,.rb-signal-tiles")).toHaveCount(0);
     const sectionTitles = page.locator(".rb-section-heading h2");

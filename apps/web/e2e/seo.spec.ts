@@ -25,10 +25,13 @@ test("public pages expose canonical metadata and brand identity in server HTML",
     await expect(page.locator('meta[property="og:description"]')).toHaveAttribute("content", description!);
     const directives = page.locator('meta[name="robots"]');
     if (await directives.count()) expect(await directives.getAttribute("content")).not.toMatch(/noindex/);
-    await expect(page.locator('meta[property="og:image"]')).toHaveAttribute("content", /^https:\/\/www\.rarebird\.network\//);
+    const preview = `${SITE_ORIGIN}/brand/newsbeat-social.png`;
+    await expect(page.locator('meta[property="og:image"]')).toHaveAttribute("content", preview);
+    await expect(page.locator('meta[name="twitter:image"]')).toHaveAttribute("content", preview);
     const schema = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
     expect(schema["@graph"].map((node: { "@type": string }) => node["@type"])).toEqual(["Organization", "WebSite"]);
-    expect(schema["@graph"][1].url).toBe(SITE_ORIGIN);
+    expect(schema["@graph"][0]).toMatchObject({ name: "Newsbeat", logo: { url: `${SITE_ORIGIN}/brand/newsbeat-192.png` } });
+    expect(schema["@graph"][1]).toMatchObject({ name: "Newsbeat", url: SITE_ORIGIN });
   });
 });
 
@@ -37,6 +40,8 @@ test("discovery files list successful canonical pages and keep API/auth flows ou
   const urls = [...(await sitemap.text()).matchAll(/<loc>(.*?)<\/loc>/g)].map(match => match[1]);
   expect(urls).toEqual(INDEXABLE_PATHS.map(path => new URL(path, SITE_ORIGIN).href));
   expect(new Set(urls).size).toBe(urls.length);
+  expect(urls).toContain(`${SITE_ORIGIN}/dashboard`);
+  expect(urls).toContain(`${SITE_ORIGIN}/app/analyze`);
   expect(urls).toContain(`${SITE_ORIGIN}/app`);
   expect(urls).toContain(`${SITE_ORIGIN}/app/markets`);
   expect(urls).toContain(`${SITE_ORIGIN}/sitemap`);

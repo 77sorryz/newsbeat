@@ -1,11 +1,9 @@
 "use client";
 
-import { useState } from "react";
 import { ArrowUpRight, ChartNoAxesCombined, Clock3, Newspaper, Orbit, RefreshCw } from "lucide-react";
 import type { AttentionAssessmentFeedResponse } from "@rarebird/contracts";
 import { homeAttentionEntries } from "@/lib/home-attention";
 import { newsCoverage } from "@/lib/news-coverage";
-import { useAttentionFeed } from "./use-attention-feed";
 import "./home-asset-attention.css";
 
 const utc = (value: string) => new Date(value).toISOString().slice(11, 16) + " UTC";
@@ -45,18 +43,5 @@ export function HomeAssetAttentionPanel({ asset, data, now, loading = false, fai
       </article></li>;
     })}</ol> : <div className="home-attention-empty"><Newspaper size={25} aria-hidden="true" /><h4>{!current ? "Waiting for fresh data." : "Nothing current in this preview."}</h4><p>{!current ? "The latest snapshot is unavailable or expired. Refresh to check again." : "No unexpired findings are available in this snapshot. Coverage may be partial."}</p><a href={path}>Open {crypto ? "crypto" : "stocks"} workspace<ArrowUpRight size={14} aria-hidden="true" /></a></div>}
     <footer className="home-attention-panel-foot"><span><Clock3 size={11} aria-hidden="true" />{current ? <>Snapshot <time dateTime={current.generated_at}>{utc(current.generated_at)}</time></> : "Waiting for a fresh snapshot"}</span><span>{entries.length ? `${entries.length} finding${entries.length === 1 ? "" : "s"} shown` : "Limited coverage"}</span></footer>
-  </section>;
-}
-
-function AssetFeed({ asset }: { asset: "equity" | "crypto" }) {
-  const [revision, setRevision] = useState(0);
-  return <HomeAssetAttentionPanel asset={asset} {...useAttentionFeed(asset, revision, "expiry")} onRefresh={() => setRevision(value => value + 1)} />;
-}
-
-export default function HomeAssetAttention() {
-  return <section className="flight-width home-asset-attention" id="asset-attention" aria-labelledby="asset-attention-title">
-    <header className="home-attention-heading" data-reveal><div><span className="flight-kicker">Beyond the odds</span><h2 id="asset-attention-title">Stocks and crypto <span>in focus.</span></h2><p>Follow developing stories and check the latest price moves alongside the original reporting.</p></div><a className="home-attention-method" href="#prediction-engine">How TypeSafe AI works <ArrowUpRight size={16} aria-hidden="true" /></a></header>
-    <div className="home-attention-panels"><AssetFeed asset="equity" /><AssetFeed asset="crypto" /></div>
-    <p className="home-attention-disclaimer">Attention scores rank findings for research. A headline near a price move may be unrelated. <span>Read-only snapshots · Refresh does not run analysis.</span></p>
   </section>;
 }

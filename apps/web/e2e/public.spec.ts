@@ -53,6 +53,7 @@ test("docs sidebar changes pages without reloading or returning to the hero", as
 test("landing links to prediction markets and explains the limits of a score", async ({ page }) => {
   await page.goto("/");
   const hero = page.locator("[data-page-hero]");
+  await expect(hero.getByRole("link", { name: "Analyze a market", exact: true })).toHaveAttribute("href", "/app/analyze");
   await expect(hero.getByRole("link", { name: "Explore signals", exact: true })).toHaveAttribute("href", "/app");
   await expect(hero).toContainText("Scan a Polymarket or Kalshi screenshot");
   await page.getByRole("button", { name: "Compare venues" }).click();
