@@ -7,7 +7,7 @@ import "./docs-start.css";
 export const metadata = {
   title: "Documentation",
   description:
-    "Learn to read Rarebird signals, compare news with market odds and check sources. Includes setup guides for developers."
+    "Learn to read Newsbeat signals, compare news with market odds and check sources. Includes setup guides for developers."
 };
 
 export default function DocsLayout({ children }: { children: ReactNode }) {

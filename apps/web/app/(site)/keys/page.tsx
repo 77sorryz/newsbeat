@@ -1,6 +1,6 @@
 import { pageMetadata } from "@/lib/seo";
 import { PublicPage, PageHero, PageButton, PageSection, InsetPanel } from "@/components/site/public-page";
-export const metadata = pageMetadata('/keys', 'Public API Access | Rarebird', 'Use Rarebird’s five MCP and REST capabilities without an account key during early access. Sign-in, API-key issuance and billing are not enabled.');
+export const metadata = pageMetadata('/keys', 'Public API Access | Newsbeat', 'Use Newsbeat’s five MCP and REST capabilities without an account key during early access. Sign-in, API-key issuance and billing are not enabled.');
 export default function Keys() {
   return <PublicPage active="/keys">
     <PageHero eyebrow="Public early access" title={<>Your workflow.<br /><span>No key required.</span></>}

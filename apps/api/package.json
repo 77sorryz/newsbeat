@@ -1,7 +1,7 @@
 {
   "name": "@rarebird/api",
   "version": "0.2.0",
-  "description": "Rarebird Vercel snapshot collector, source-linked evidence, REST and MCP. No relational database.",
+  "description": "Newsbeat Vercel snapshot collector, source-linked evidence, REST and MCP. No relational database.",
   "type": "module",
   "scripts": {
     "dev": "tsx watch src/server.ts",

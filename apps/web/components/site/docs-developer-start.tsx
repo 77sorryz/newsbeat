@@ -23,7 +23,7 @@ const EXAMPLES = [
   }
 );
 if (!response.ok) {
-  throw new Error(\`Rarebird: HTTP \${response.status}\`);
+  throw new Error(\`Newsbeat: HTTP \${response.status}\`);
 }
 const research = await response.json();
 console.log(research);`,

@@ -1,6 +1,6 @@
 # Search visibility
 
-Rarebird's preferred site URL is `https://www.rarebird.network`. Public pages use
+Newsbeat's preferred site URL is `https://www.rarebird.network`. Public pages use
 individual titles, descriptions, canonical URLs and matching Open Graph/Twitter
 metadata. Copy describes stock and crypto intelligence, TypeSafe AI evidence,
 MCP and REST without claiming investment returns or complete market coverage.

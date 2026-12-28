@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 
 export const SITE_ORIGIN = "https://www.rarebird.network";
-export const SITE_TITLE = "Rarebird | TypeSafe AI Research for Prediction Markets";
-export const SITE_DESCRIPTION = "Rarebird links Polymarket questions to news, prices and settlement rules. Check the evidence with TypeSafe AI and compare signals across crypto, stocks and Hyperliquid.";
+export const SITE_TITLE = "Newsbeat | Polymarket & Kalshi Market Research";
+export const SITE_DESCRIPTION = "Use Newsbeat to check Polymarket and Kalshi questions against recent news and settlement rules. Review the sources, compare odds and practice with virtual funds.";
 
 /** One directory for the human-readable site map and sitemap.xml.
  * Keep filtered views, redirect aliases, private pages and APIs out of search. */
@@ -11,12 +11,12 @@ export const SITE_DIRECTORY = [
     ["/dashboard", "Prediction desk"], ["/app", "Discover signals"], ["/app/analyze", "AI market analyzer"], ["/app/markets", "Prediction markets"],
     ["/app/crypto", "Crypto"], ["/app/stocks", "Stocks"],
   ] },
-  { title: "Rarebird", pages: [
+  { title: "Newsbeat", pages: [
     ["/", "Home"], ["/market-checks", "Market checks"],
     ["/pricing", "Pricing"], ["/faq", "Help & FAQ"], ["/status", "Service status"],
   ] },
   { title: "AI agents", pages: [
-    ["/for-agents", "Rarebird for agents"], ["/connect", "Integration options"],
+    ["/for-agents", "Newsbeat for agents"], ["/connect", "Integration options"],
     ["/docs/quickstart", "Connect an agent"], ["/docs/try", "Example questions"], ["/llms", "Agent guide"],
   ] },
   { title: "Developers", pages: [
@@ -43,9 +43,9 @@ export function pageMetadata(path: IndexablePath, title: string, description: st
   return {
     title, description,
     alternates: { canonical: url },
-    openGraph: { type: "website", url, siteName: "Rarebird", title, description, locale: "en_US",
-      images: [{ url: `${SITE_ORIGIN}/share-card`, width: 1200, height: 630, alt: "Rarebird — Prediction markets, crypto and stocks" }] },
-    twitter: { card: "summary_large_image", site: "@rarebird___", title, description, images: [`${SITE_ORIGIN}/share-card`] },
+    openGraph: { type: "website", url, siteName: "Newsbeat", title, description, locale: "en_US",
+      images: [{ url: `${SITE_ORIGIN}/brand/newsbeat-social.png`, width: 1200, height: 630, alt: "Newsbeat — Prediction market research" }] },
+    twitter: { card: "summary_large_image", site: "@rarebird___", title, description, images: [`${SITE_ORIGIN}/brand/newsbeat-social.png`] },
   };
 }
 
@@ -55,13 +55,13 @@ export const SITE_SCHEMA = {
   "@graph": [
     {
       "@type": "Organization", "@id": `${SITE_ORIGIN}/#organization`,
-      name: "Rarebird", url: SITE_ORIGIN,
-      logo: { "@type": "ImageObject", url: `${SITE_ORIGIN}/icon.png` },
+      name: "Newsbeat", url: SITE_ORIGIN,
+      logo: { "@type": "ImageObject", url: `${SITE_ORIGIN}/brand/newsbeat-192.png` },
       sameAs: Object.values(PROFILES),
     },
     {
       "@type": "WebSite", "@id": `${SITE_ORIGIN}/#website`,
-      name: "Rarebird", alternateName: "RAREBIRD", url: SITE_ORIGIN,
+      name: "Newsbeat", alternateName: "NEWSBEAT", url: SITE_ORIGIN,
       description: SITE_DESCRIPTION, inLanguage: "en",
       publisher: { "@id": `${SITE_ORIGIN}/#organization` },
     },

@@ -13,7 +13,7 @@ const OPTIONS = [
   {
     id: "mcp",
     title: "MCP for assistants",
-    blurb: "One connection gives your assistant all Rarebird tools.",
+    blurb: "One connection gives your assistant all Newsbeat tools.",
   },
   {
     id: "http",
@@ -109,7 +109,7 @@ export default function Connect() {
       const worst = good.length ? Math.max(...good) : 0;
       setResult(
         good.length === 8
-          ? `Reached ${data.result.serverInfo.name} · 8 of 8 round trips · ${avg} ms average, ${worst} ms worst. Rarebird is responding. Save the MCP connection in your assistant to start asking questions.`
+          ? `Reached ${data.result.serverInfo.name} · 8 of 8 round trips · ${avg} ms average, ${worst} ms worst. Newsbeat is responding. Save the MCP connection in your assistant to start asking questions.`
           : `Reached ${data.result.serverInfo.name}, but ${8 - good.length} of 8 round trips failed. Try again shortly.`,
       );
     } catch {
@@ -127,8 +127,8 @@ export default function Connect() {
   }
 
   return <PublicPage active="/connect" className="rb-connect-page">
-    <PageHero eyebrow="Connect" title={<>One connection.<br /><span>All Rarebird tools.</span></>}
-      description="Add Rarebird once to your assistant to access news, research, prices, filings and market checks. Public access needs no Rarebird account or API key."
+    <PageHero eyebrow="Connect" title={<>One connection.<br /><span>All Newsbeat tools.</span></>}
+      description="Add Newsbeat once to your assistant to access news, research, prices, filings and market checks. Public access needs no Newsbeat account or API key."
       actions={<><PageButton href="/docs/quickstart">Quickstart</PageButton><PageButton variant="secondary" href="/for-agents#tool-explorer">Try a request</PageButton></>} />
 
     <PageSection className="rb-connect-start" aria-label="Your MCP connection">
@@ -136,18 +136,18 @@ export default function Connect() {
         <TerminalPanel title="MCP server URL" action={<CopyButton text={`${API_BASE}/mcp`} label="Copy MCP connection URL" copiedLabel="MCP URL copied" />}>
           <pre className="rb-connect-url"><code>{API_BASE}/mcp</code></pre>
         </TerminalPanel>
-        <p className="rb-connect-note">In your assistant’s settings, add a custom remote MCP server named Rarebird. Paste this URL into the server URL field, save, and enable its tools.</p>
+        <p className="rb-connect-note">In your assistant’s settings, add a custom remote MCP server named Newsbeat. Paste this URL into the server URL field, save, and enable its tools.</p>
       </div>
-      <WorkflowRibbon label="Connect Rarebird to your assistant" steps={[
+      <WorkflowRibbon label="Connect Newsbeat to your assistant" steps={[
         { title: "Add a server", detail: "Open your assistant’s MCP settings.", icon: <Settings2 size={22} /> },
-        { title: "Paste the URL", detail: "Name the connection Rarebird.", icon: <Cable size={22} /> },
+        { title: "Paste the URL", detail: "Name the connection Newsbeat.", icon: <Cable size={22} /> },
         { title: "Enable the tools", detail: "Ask your first market question.", icon: <Check size={22} /> },
       ]} />
     </PageSection>
 
     <PageSection id="ways" aria-labelledby="connect-ways-title">
       <SectionHeading id="connect-ways-title" eyebrow="Developer integrations" title={<>Your workflow.<br /><span>Your way in.</span></>}
-        description="Choose MCP when connecting an AI assistant. REST and tool schemas let developers use Rarebird inside their own applications. Every MCP tool is included in the single connection above." />
+        description="Choose MCP when connecting an AI assistant. REST and tool schemas let developers use Newsbeat inside their own applications. Every MCP tool is included in the single connection above." />
       <div className="rb-page-tabs" role="tablist" aria-label="Connection method" onKeyDown={event => {
         if (event.altKey || event.ctrlKey || event.metaKey || !["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
         event.preventDefault();
@@ -170,7 +170,7 @@ export default function Connect() {
         <div><h3>Check the connection.</h3><p id="connect-check-note">Checks the MCP handshake and eight health round trips. It does not connect your assistant or enable its tools.</p>
           <PageButton href="/docs/quickstart" variant="text">Need a walkthrough?</PageButton></div>
         <div>
-          <button type="button" className="rb-page-button" onClick={verify} disabled={checking} aria-describedby="connect-check-note">{checking ? "Checking…" : "Check Rarebird service"}{!checking && <PixelArrowUpRight />}</button>
+          <button type="button" className="rb-page-button" onClick={verify} disabled={checking} aria-describedby="connect-check-note">{checking ? "Checking…" : "Check Newsbeat service"}{!checking && <PixelArrowUpRight />}</button>
           {(bars.length > 0 || checking) && <div className="conn-bars" role="img" aria-label="Round trip latency, scaled to the slowest request in this check">
             {Array.from({ length: 8 }, (_, i) => {
               const ms = bars[i];

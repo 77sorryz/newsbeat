@@ -7,7 +7,7 @@ import ts from "typescript";
 const { outputText } = ts.transpileModule(readFileSync(new URL("../lib/scan-ocr.ts", import.meta.url), "utf8"), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 });
-const png = new File([readFileSync(new URL("../public/brand/r-logo-16.png", import.meta.url))], "private.png", { type: "image/png" });
+const png = new File([readFileSync(new URL("../public/brand/newsbeat-16.png", import.meta.url))], "private.png", { type: "image/png" });
 
 function browser({ width = 3000, height = 3000, corrupt = false, onScan } = {}) {
   const state = { workers: 0, terminated: 0, revoked: 0 };

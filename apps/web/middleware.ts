@@ -36,7 +36,7 @@ export function middleware(request: NextRequest) {
   }
   if (/^\/(?:auth|account|sign-in)(?:\/|$)/.test(request.nextUrl.pathname)) {
     if (request.nextUrl.pathname.startsWith("/auth/") || !["GET", "HEAD"].includes(request.method)) {
-      return NextResponse.json({ error: { code: "authentication_disabled", message: "Public Rarebird access does not require sign-in." } }, { status: 503, headers: PRIVATE_AUTH_HEADERS });
+      return NextResponse.json({ error: { code: "authentication_disabled", message: "Public Newsbeat access does not require sign-in." } }, { status: 503, headers: PRIVATE_AUTH_HEADERS });
     }
     return NextResponse.redirect(new URL("/app/stocks", request.url), { headers: PRIVATE_AUTH_HEADERS });
   }

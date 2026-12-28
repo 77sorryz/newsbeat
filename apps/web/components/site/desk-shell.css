@@ -7,7 +7,7 @@
   font-family:var(--font-sans),sans-serif; font-variant-numeric:tabular-nums;
   background:var(--desk-bg); color:var(--desk-text);
 }
-[data-theme=light] .rb-workspace {--desk-blue:#154ccc; --desk-up:#006b50; --desk-down:#bb2446}
+[data-theme=light] .rb-workspace {--desk-blue:var(--rb-brand); --desk-up:#006b50; --desk-down:#bb2446}
 .workspace-band {
   position:relative; isolation:isolate; min-height:64px; display:flex; align-items:center;
   color:#fff; font:590 25px/1.1 var(--font-sans); letter-spacing:-.04em;
@@ -32,7 +32,6 @@ body .rb-workspace header.rb-home-header {
 .rb-workspace header.rb-home-header nav.rb-home-nav {height:72px; gap:16px; pointer-events:none}
 .rb-workspace header.rb-home-header nav.rb-home-nav > * {pointer-events:auto}
 .rb-workspace .rb-home-header .rb-home-logo {margin:0;flex:none}
-.rb-workspace .rb-home-header .rb-home-logo .brand-wordmark-img {height:16px; width:auto}
 .rb-workspace .rb-home-header :is(.rb-home-nav-links,.rb-home-nav-docs) {display:none}
 .rb-workspace header.rb-home-header nav.rb-app-nav {width:auto; justify-self:start; margin-left:clamp(170px,14vw,208px); gap:clamp(12px,1.3vw,26px); z-index:1}
 .rb-workspace header.rb-home-header nav.rb-app-nav a {
@@ -53,10 +52,10 @@ body .rb-workspace header.rb-home-header {
 .rb-workspace header.rb-home-header :is(.theme-toggle,.nav-menu-toggle) svg {width:20px; height:20px}
 .rb-workspace .rb-home-header .desk-watch-link {
   display:flex; align-items:center; justify-content:center; gap:7px; cursor:pointer;
-  height:40px; border:0; border-radius:13px; padding:0 17px; background:#2057ea;
-  color:#fff; font:580 14px/1 var(--font-sans); letter-spacing:-.015em;
+  height:40px; border:0; border-radius:24px; padding:0 17px; background:var(--rb-action);
+  color:var(--rb-action-ink); font:580 14px/1 var(--font-sans); letter-spacing:-.015em;
 }
-.rb-workspace .rb-home-header .desk-watch-link:hover {background:#1644c7}
+.rb-workspace .rb-home-header .desk-watch-link:hover {background:var(--rb-action-hover)}
 #desk-search {position:relative; margin-left:auto; width:clamp(210px,21vw,340px); min-width:0; z-index:2}
 #desk-search:empty {height:40px; border-radius:24px; background:var(--desk-fill)}
 #desk-search .desk-search-field {
@@ -75,8 +74,7 @@ body .rb-workspace header.rb-home-header {
 @media(min-width:761px) and (max-width:1260px){
   .rb-workspace header.rb-home-header nav.rb-app-nav a svg,.rb-workspace header .rb-home-nav-actions > .theme-toggle {display:none}
   .rb-workspace header.rb-home-header nav.rb-home-nav {gap:8px}
-  .rb-workspace header.rb-home-header nav.rb-app-nav {gap:12px; margin-left:142px}
-  .rb-workspace .rb-home-header .rb-home-logo .brand-wordmark-img {height:14px}
+  .rb-workspace header.rb-home-header nav.rb-app-nav {gap:12px; margin-left:174px}
   #desk-search {width:19vw}
   #desk-search kbd {display:none}
 }
@@ -97,7 +95,6 @@ body .rb-workspace header.rb-home-header {
   .rb-workspace header .rb-home-nav-actions {margin-left:auto;gap:4px}
   .rb-workspace header .rb-home-nav-actions > .theme-toggle {display:none}
   .rb-workspace .rb-home-header .rb-home-logo {min-height:44px}
-  .rb-workspace .rb-home-header .rb-home-logo .brand-wordmark-img {height:14px}
   .rb-workspace .rb-home-header .desk-watch-link {padding:0 12px; height:36px; font-size:13px}
   .rb-workspace header.rb-home-header nav.rb-home-nav > .nav-menu-toggle {width:40px; height:44px; margin-right:-7px}
   #desk-search {order:6; flex:1 0 100%; margin:0 0 7px; width:100%}

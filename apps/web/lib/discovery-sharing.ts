@@ -14,14 +14,14 @@ export function viewShareText(subject: string, description: string, note: string
   const title = compact ? trim(subject, 32) : subject;
   const detail = compact ? trim(description, note.trim() ? 46 : 84) : description;
   const take = compact ? trim(note.trim(), 28) : note.trim();
-  return `${title} · Rarebird\n${detail}${take ? `\n\nMy take: ${take}` : ""}`;
+  return `${title} · Newsbeat\n${detail}${take ? `\n\nMy take: ${take}` : ""}`;
 }
 
 export function findingShareText(ticker: string, changed: string, assessed: string, note = "", compact = false) {
   const clock = new Date(assessed).toISOString().slice(0, 16).replace("T", " ") + " UTC";
   // Compact text leaves room for an X URL and handles Unicode without breaking surrogate pairs.
-  return compact ? `${ticker} · Rarebird\n${trim(changed, 100)}\nAssessed ${clock} · not a forecast${note.trim() ? `\nMy take: ${trim(note.trim(), 40)}` : ""}`
-    : `${ticker} · Rarebird discovery\n${changed}\nAssessed ${clock}. Saved assessment, not a forecast.${note.trim() ? `\n\nMy take: ${note.trim()}` : ""}`;
+  return compact ? `${ticker} · Newsbeat\n${trim(changed, 100)}\nAssessed ${clock} · not a forecast${note.trim() ? `\nMy take: ${trim(note.trim(), 40)}` : ""}`
+    : `${ticker} · Newsbeat discovery\n${changed}\nAssessed ${clock}. Saved assessment, not a forecast.${note.trim() ? `\n\nMy take: ${note.trim()}` : ""}`;
 }
 export function shareIntents(url: string, text: string, compactText = text) {
   return { x: `https://twitter.com/intent/tweet?${new URLSearchParams({ text: compactText, url })}`, telegram: `https://t.me/share/url?${new URLSearchParams({ url, text })}` };
@@ -48,8 +48,8 @@ export function signalShareText(signal: OpeningCandidate, note = "", compact = f
   if (compact) {
     // Budget for double-weighted characters, a shortened link, and an optional personal comment.
     const take = note.trim() ? `\nMy take: ${trim(note.trim(), 26)}` : "";
-    return `${trim(subject, 24)} · Rarebird\n${trim(signal.title, take ? 54 : 86)}${take}`;
+    return `${trim(subject, 24)} · Newsbeat\n${trim(signal.title, take ? 54 : 86)}${take}`;
   }
   const check = signal.development ? `\nWatch next — ${signal.development.next_check}` : "";
-  return `${subject} · Rarebird\n${signal.title}\n${signalCaption(signal)}${check}${note.trim() ? `\n\nMy take: ${note.trim()}` : ""}`;
+  return `${subject} · Newsbeat\n${signal.title}\n${signalCaption(signal)}${check}${note.trim() ? `\n\nMy take: ${note.trim()}` : ""}`;
 }

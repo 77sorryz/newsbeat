@@ -1,6 +1,6 @@
-# Rarebird
+# Newsbeat
 
-Type-safe stock and crypto intelligence for people and autonomous agents.
+Newsbeat connects prediction market questions with news and settlement rules. Agents can use five read-only tools for stock and crypto research. Existing integrations keep their rarebird_ tool names.
 
 The app, API and MCP are available in free early access. Sign-in and billing are disabled.
 

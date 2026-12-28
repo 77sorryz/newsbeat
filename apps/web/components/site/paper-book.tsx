@@ -27,7 +27,7 @@ function PaperTicket({ market, now, onOpen }: {
     event.preventDefault();
     if (estimate) onOpen(side, stake);
   }}>
-    <p className="rb-paper-market">{market.categoryLabel} · {market.title}</p>
+    <p className="rb-paper-market"><span>{market.categoryLabel}</span>{market.title}</p>
     <div className="rb-paper-controls">
       <div role="group" aria-label="Choose an outcome" className="rb-paper-sides">
         {(["Yes", "No"] as const).map(choice =>
@@ -36,19 +36,24 @@ function PaperTicket({ market, now, onOpen }: {
           </button>)}
       </div>
       <label className="rb-paper-stake">
-        Stake <span aria-hidden="true">$</span>
+        Virtual stake <span aria-hidden="true">$</span>
         <input aria-label="Virtual stake in dollars" inputMode="decimal" autoComplete="off" maxLength={9}
           value={stake} onChange={event => setStake(event.target.value)} aria-invalid={!estimate} />
       </label>
+      <div className="rb-paper-shortcuts" role="group" aria-label="Preset virtual stake">
+        {["10","25","50","100"].map(value =>
+          <button key={value} type="button" aria-pressed={stake === value} onClick={() => setStake(value)}>${value}</button>
+        )}
+      </div>
       <div className="rb-paper-estimate" role="status" aria-atomic="true">
         {estimate ? <>
-          <span>If right <b data-gain="1">{signed(estimate.winCents)}</b></span>
-          <span>If wrong <b data-gain="-1">{signed(estimate.lossCents)}</b></span>
+          <span>If correct <b data-gain="1">{signed(estimate.winCents)}</b></span>
+          <span>If incorrect <b data-gain="-1">{signed(estimate.lossCents)}</b></span>
         </> : <span>Enter $0.01 to $999,999.99 with up to two decimals.</span>}
       </div>
       <button className="rb-paper-open" type="submit" disabled={!estimate}><Plus size={16} aria-hidden="true" /> Open position</button>
     </div>
-    <small>Simulated net before fees. Assumes fractional shares at the ask and exits at the bid, without slippage.</small>
+    <small>Practice trades enter at the ask and exit at the bid. Estimates assume fractional shares and exclude fees and slippage.</small>
   </form>;
 }
 
@@ -133,7 +138,7 @@ export default function PaperBook({ markets, selected }: { markets: ScanMarket[]
       : <p className="rb-paper-hint">{selected
         ? "This market has no current quote. Select another market to practice."
         : "Select a market to try a virtual trade."}</p>}
-    {!positions.length ? <small>No practice positions yet.</small> : <>
+    {!positions.length ? <small className="rb-paper-empty">No practice positions yet.</small> : <>
       <div className="rb-paper-summary">
         <h3>Positions ({positions.length})</h3>
         <span>Open value <b>{money(totals.openCents)}</b></span>

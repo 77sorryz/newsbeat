@@ -1,7 +1,7 @@
 {
   "name": "rarebird-web",
   "version": "0.2.0",
-  "description": "Rarebird website and news terminal.",
+  "description": "Newsbeat prediction desk, market analyzer and paper trading.",
   "private": true,
   "scripts": {
     "predev": "node scripts/prepare-ocr.mjs",

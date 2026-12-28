@@ -47,7 +47,7 @@ remain visible.
 ## Polymarket reads
 
 The cents price is always labeled as the market's implied probability, not a
-Rarebird forecast. A topic-linked report is **Evidence to verify**, not a
+Newsbeat forecast. A topic-linked report is **Evidence to verify**, not a
 verified resolution match. Only the explicit **Check market fit** action runs
 the existing paid judge; after it returns, its summary and linked count feed
 the same guidance card.

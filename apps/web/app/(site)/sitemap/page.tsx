@@ -4,10 +4,10 @@ import { VENUE_LINKS } from "@/lib/navigation";
 import { pageMetadata, SITE_DIRECTORY } from "@/lib/seo";
 import "./site-map.css";
 
-export const metadata = pageMetadata("/sitemap", "Site map | Rarebird",
-  "Find Rarebird’s market feeds, prediction venues, API and MCP documentation, pricing, service status and support.");
+export const metadata = pageMetadata("/sitemap", "Site map | Newsbeat",
+  "Find Newsbeat’s market feeds, prediction venues, API and MCP documentation, pricing, service status and support.");
 
-const icons = { Markets: ChartNoAxesCombined, Rarebird: Globe, "AI agents": Bot, Developers: Code2, Legal: Scale };
+const icons = { Markets: ChartNoAxesCombined, Newsbeat: Globe, "AI agents": Bot, Developers: Code2, Legal: Scale };
 const [markets, ...resources] = SITE_DIRECTORY;
 const sections = [
   { ...markets, Icon: icons[markets.title] },

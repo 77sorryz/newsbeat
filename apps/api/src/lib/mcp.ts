@@ -24,12 +24,12 @@ export async function mcpResponse(request: Request, reader?: Parameters<typeof c
         return new Response("Origin not allowed", { status: 403 });
     if (Number(request.headers.get("content-length") ?? 0) > 16384)
         return new Response("Request too large", { status: 413 });
-    const server = new Server({ name: "rarebird", title: "Rarebird", version: "0.4.0" }, { capabilities: { tools: {} }, instructions: CORE_AGENT_INSTRUCTIONS });
+    const server = new Server({ name: "rarebird", title: "Newsbeat", version: "0.4.0" }, { capabilities: { tools: {} }, instructions: CORE_AGENT_INSTRUCTIONS });
     server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: CORE_TOOLS.map(tool => ({ ...tool, inputSchema: { ...tool.inputSchema, type: "object" as const }, annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true } })) }));
     server.setRequestHandler(CallToolRequestSchema, async (call: CallToolRequest) => {
         const toolName = call.params.name;
         try {
-            if (!isCoreTool(toolName)) throw new NewsError("unknown_tool", "Use one of Rarebird’s five advertised tools.", 400);
+            if (!isCoreTool(toolName)) throw new NewsError("unknown_tool", "Use one of Newsbeat’s five advertised tools.", 400);
             const result = await callCoreTool(toolName, call.params.arguments ?? {}, reader);
             const text = toolName === "rarebird_research" ? researchAnswerText(result as ResearchResponse) : JSON.stringify(result);
             return { content: [{ type: "text", text }], structuredContent: result };

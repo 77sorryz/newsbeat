@@ -90,7 +90,7 @@ function useInitialFeedAnchor(pending: boolean) {
     }
     const targets = location.pathname === "/app"
       ? ["#signals", "#openings", "#watching"]
-      : ["#prediction-engine", "#how-attention-works", "#pricing", "#airdrop"];
+      : ["#prediction-engine", "#how-attention-works", "#pricing"];
     const chart = location.pathname === "/app" && !location.hash && new URLSearchParams(location.search).has("perp");
     if (chart) targets.push("");
     if (!targets.includes(location.hash) && location.hash !== "#perps") return;

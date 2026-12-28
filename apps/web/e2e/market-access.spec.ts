@@ -5,7 +5,7 @@ test("stock and crypto signals remain reachable alongside prediction markets", a
   await page.route("**/api/run", route => route.fulfill({ json: { active: false, active_until: null } }));
   await page.route("**/api/markets", route => route.fulfill({ json: { markets: [] } }));
   await page.goto("/app/markets");
-  const navigation = page.getByRole("navigation", { name: "Rarebird workspace", exact: true });
+  const navigation = page.getByRole("navigation", { name: "Newsbeat workspace", exact: true });
   for (const [label, path] of [["Stocks", "/app/stocks"], ["Crypto", "/app/crypto"], ["Prediction markets", "/app/markets"]]) {
     const link = navigation.getByRole("link", { name: label, exact: true });
     await expect(link).toHaveAttribute("href", path);
@@ -25,7 +25,7 @@ test("the homepage market feed opens the crypto workspace without starting a liv
     if (new URL(request.url()).pathname === "/api/run") starts.push(request.method());
   });
   await page.goto("/");
-  const nav = page.getByRole("navigation", { name: "Rarebird workspace" });
+  const nav = page.getByRole("navigation", { name: "Newsbeat workspace" });
   await expectNoHorizontalOverflow(page);
   await page.getByRole("button", { name: "Stocks & crypto" }).click();
   await page.getByLabel("Open crypto workspace", { exact: true }).click();

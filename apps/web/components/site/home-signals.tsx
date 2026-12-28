@@ -136,7 +136,15 @@ export default function HomeSignals() {
   }, []);
 
   return <>
-    <MarketPicks picks={picks} loading={loading} />
+    <section className="nb-spotlight" aria-labelledby="spotlight-title">
+      <div className="flight-width">
+        <div className="nb-section-head">
+          <h2 id="spotlight-title">Market spotlight</h2>
+          <a className="flight-text" href="/app/markets?venue=polymarket" aria-label="Explore Polymarket"><span><span className="nb-explore">Explore </span>Polymarket</span> <ArrowUpRight size={17} aria-hidden="true" /></a>
+        </div>
+        <MarketPicks picks={picks} loading={loading} />
+      </div>
+    </section>
     <section className="flight-width flight-feed" id="openings" aria-labelledby="feed-title">
       <div className="flight-feed-head">
         <h2 id="feed-title">Market feed</h2>

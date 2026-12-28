@@ -114,45 +114,20 @@ for (const mode of ["http-error", "malformed", "empty"] as const) {
   });
 }
 
-test("the clouds drift independently, pause offscreen, respect reduced motion and add no reads", async ({ page, api }) => {
+test("the Newsbeat masthead uses local art, respects reduced motion and adds no reads", async ({ page, api }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto("/");
   const hero = page.locator("[data-page-hero]");
   await expect(hero.getByRole("link", { name: "Explore signals" })).toHaveAttribute("href", "/app");
   await expect(hero).not.toContainText(/token drop|airdrop/i);
-  const sky = hero.locator(".flight-sky");
-  await expect(sky.locator(".flight-cloud").first()).toHaveCSS("background-image", /cumulus\.webp/);
-  const clouds = hero.locator(".flight-sky .flight-cloud");
-  await expect(clouds).toHaveCount(2);
-  for (const cloud of await clouds.all()) {
-    await expect(cloud).toHaveCSS("animation-name", "cloud-drift");
-    await expect(cloud).toHaveCSS("animation-iteration-count", "infinite");
-  }
-  const durations = await clouds.evaluateAll(nodes => nodes.map(node => getComputedStyle(node).animationDuration));
-  expect(new Set(durations).size).toBe(2);
-  const expectState = (state: "running" | "paused") => expect.poll(() =>
-    clouds.evaluateAll(nodes => nodes.map(node => getComputedStyle(node).animationPlayState))
-  ).toEqual([state, state]);
-  const positions = () => clouds.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().x));
-  await expectState("running");
-  const start = await positions();
-  await expect.poll(async () => (await positions()).filter((x, i) => Math.abs(x - start[i]!) > 1)).toHaveLength(2);
-  await expectNoHorizontalOverflow(page);
-
-  await hero.getByRole("button", { name: "Pause cloud motion" }).click();
-  await expectState("paused");
-  await hero.getByRole("button", { name: "Play cloud motion" }).click();
-  await expectState("running");
-  await page.evaluate(() => window.scrollTo({ top: document.body.scrollHeight, behavior: "instant" }));
-  await expectState("paused");
-  await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
-  await expectState("running");
-
+  const art = hero.locator('img[src="/brand/newsbeat-layers.svg"]');
+  await expect(art).toBeVisible();
+  expect(await art.evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  await expect(hero.getByRole("heading")).toContainText(/Read beyond/);
+  await expect(hero.locator("canvas, video")).toHaveCount(0);
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await expect(hero.getByRole("button", { name: /cloud motion/ })).toBeHidden();
-  for (const cloud of await clouds.all()) await expect(cloud).toHaveCSS("animation-name", "none");
-  await expect(sky).toHaveCSS("animation-name", "none");
-  await expect(sky).toBeVisible();
+  await expect(hero.getByRole("heading")).toHaveCSS("animation-name", "none");
+  await expect(art).toBeVisible();
   expect(sortedReads(api.reads)).toEqual(homeReads);
   expect(api.evaluations).toBe(0);
   await expectNoHorizontalOverflow(page);
@@ -258,10 +233,10 @@ test("Polymarket pairs one report with a real outcome and preserves the exact co
   await story.getByRole("button", { name: "Share Team A signal" }).click();
   await expect(page.getByRole("dialog")).toContainText(question);
   await page.keyboard.press("Escape");
-  await page.locator("summary").filter({ hasText: "token announcement" }).click();
-  await expect(page.locator("#airdrop")).toBeInViewport();
+  await page.locator("summary").filter({hasText:"Where does my screenshot go?"}).click();
+  await expect(page.locator("#faq")).toContainText("on your device");
   await expect(page.locator("#pricing")).toContainText("$3.99");
-  await expect(page.locator("#airdrop")).toContainText("Christmas 2026");
+  await expect(page.locator("#airdrop")).toHaveCount(0);
   await expectNoHorizontalOverflow(page);
   expect(api.evaluations).toBe(0);
   expect(api.blockedWrites).toEqual([]);
@@ -275,7 +250,7 @@ test("server HTML keeps hero navigation and native FAQs usable without scripts, 
     await expect(page.getByRole("link", { name: "Explore Polymarket", exact: true })).toHaveAttribute("href", "/app/markets?venue=polymarket");
     const question = page.locator("summary").filter({ hasText: "60¢" });
     await question.click();
-    await expect(page.getByText(/TypeSafe AI evaluates/)).toBeVisible();
+    await expect(page.getByText(/That price comes from the market/)).toBeVisible();
     await expect(page.locator(".pm-market-card")).toHaveCount(0);
     await expect(page.getByRole("region", { name: "Market feed", exact: true })).not.toContainText("Example data");
   } finally { await page.close(); }
@@ -319,14 +294,28 @@ test("app research keeps the contract and quote when closing the Kalshi comparis
   expect(api.blockedWrites).toEqual([]);
 });
 
-test("app and guide share the moving sky and an accessible pause control", async ({page, api}) => {
+test("app and guide share a wave pattern that can be paused or disabled", async ({page, api}) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   for (const path of ["/app", "/app/markets", "/app/crypto", "/app/stocks", "/docs", "/pricing"]) {
     await page.goto(path);
-    const cloud = page.locator(".flight-cloud").first();
-    await expect(cloud).toHaveCSS("animation-play-state", "running");
-    await page.getByRole("button", {name:"Pause cloud motion"}).click();
-    await expect(cloud).toHaveCSS("animation-play-state", "paused");
+    const wave = page.locator(".signal-background:not([data-scene=ribbon]) .signal-wave").first();
+    await expect(wave).toHaveCSS("animation-name", "signal-drift");
+    await expect(wave).toHaveCSS("animation-play-state", "running");
+    const pause = page.getByRole("button", {name:"Pause wave motion"});
+    await pause.click();
+    await expect(wave).toHaveCSS("animation-play-state", "paused");
+    await page.getByRole("button", {name:"Play wave motion"}).press("Enter");
+    await expect(wave).toHaveCSS("animation-play-state", "running");
+    if (path === "/docs") {
+      await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
+      await expect(wave).toHaveCSS("animation-play-state", "paused");
+      await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+      await expect(wave).toHaveCSS("animation-play-state", "running");
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await expect(wave).toHaveCSS("animation-name", "none");
+      await expect(pause).toBeHidden();
+      await page.emulateMedia({ reducedMotion: "no-preference" });
+    }
     await expectNoHorizontalOverflow(page);
   }
   expect(api.evaluations).toBe(0);

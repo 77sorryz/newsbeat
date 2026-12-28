@@ -46,14 +46,14 @@ export default function ResearchQuestion({ beatIds, label, compact = false }: {
     }
   }
   return (
-    <section id="ask-rarebird" className={"research-question" + (compact ? " research-question-compact" : "")} aria-label="Ask Rarebird">
-      <div className="research-question-heading"><Sparkles size={15} aria-hidden="true" /><span>ASK RAREBIRD{label ? " · " + label : ""}</span></div>
+    <section id="ask-rarebird" className={"research-question" + (compact ? " research-question-compact" : "")} aria-label="Ask Newsbeat">
+      <div className="research-question-heading"><Sparkles size={15} aria-hidden="true" /><span>ASK NEWSBEAT{label ? " · " + label : ""}</span></div>
       <form onSubmit={event => { event.preventDefault(); void research(question); }}>
         <label htmlFor={id}>{compact ? "Explore the attention findings" : "Ask what deserves attention, why it was flagged or what would change the assessment."}</label>
         <div className="research-question-input">
           <textarea id={id} rows={compact ? 1 : 2} value={question} onChange={event => setQuestion(event.target.value)}
             minLength={3} maxLength={600} required placeholder={label ? "Why was " + label + " flagged?" : "What newly deserves attention?"} />
-          <button type="submit" disabled={loading || question.trim().length < 3} aria-label="Ask Rarebird"><ArrowRight size={19} /></button>
+          <button type="submit" disabled={loading || question.trim().length < 3} aria-label="Ask Newsbeat"><ArrowRight size={19} /></button>
         </div>
       </form>
       {!compact && !result && !loading && <div className="research-question-examples">{EXAMPLES.map(text =>

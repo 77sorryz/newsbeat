@@ -39,13 +39,13 @@ function contrast(a, b) {
 }
 
 // Token checks complement (not replace) actual rendered contrast tests in e2e/.
-test("Discover, the landing page and docs share the blue Rarebird palette", () => {
+test("Discover, the landing page and docs share the blue Newsbeat palette", () => {
   assert.equal(resolve(dark, "--rb-canvas"), "#090a0d");
   assert.equal(resolve(dark, "--rb-surface"), "#15161b");
-  assert.equal(resolve(dark, "--rb-action"), "#1746c9");
+  assert.equal(resolve(dark, "--rb-action"), "#0045dc");
   assert.equal(resolve(dark, "--rb-brand"), "#83abff");
-  assert.equal(resolve(light, "--rb-canvas"), "#f7f8fb");
-  assert.equal(resolve(light, "--rb-action"), "#1746c9");
+  assert.equal(resolve(light, "--rb-canvas"), "#f6f8fc");
+  assert.equal(resolve(light, "--rb-action"), "#0045dc");
   assert.equal(dark["--rb-radius"], "12px");
   assert.equal(dark["--rb-radius-small"], "8px");
   assert.equal(dark["--n8n-radius-md"], "8px");
@@ -114,14 +114,14 @@ test("the public chrome is shared and the removed promotional branding stays rem
     assert.ok(!nav.includes(`label: "${label}"`), `${label} is not duplicated in public navigation`);
   }
   assert.doesNotMatch(nav, /label: "Product"/);
-  assert.match(nav, /\{!insideApp && <a className="rb-home-nav-open" href=\{home \? "\/dashboard" : "\/app"\}>Open app/);
+  assert.match(nav, /\{!insideApp && <a className="rb-home-nav-open" href="\/dashboard">Open app/);
   // Inside the app the header must not offer to open the app again.
   assert.match(read("components/site/workspace-shell.tsx"), /<HomeNavigation[^>]*insideApp/);
   assert.match(read("components/site/mobile-navigation.tsx"), /\{!workspace && showAppLink && <a className="mobile-nav-primary"/);
   for (const file of ["components/site/site-footer.tsx", "components/site/site-footer.css", "components/site/trader-workspace.css", "components/site/trader-refresh.css"]) {
     assert.doesNotMatch(read(file), /rb-footer-banner|rb-footer-workspace-banner|FooterSignalMark|MADE FOR YOUR AGENT|rb-footer-art/);
   }
-  const home = read("app/(site)/rarebird-home.css");
+  const home = read("app/(site)/newsbeat-home.css");
   assert.doesNotMatch(home, /body:has\(|--home-paper:|html\[data-theme/);
 });
 
@@ -137,16 +137,16 @@ test("every shipped stylesheet is parseable", () => {
   visit(new URL("components/", base));
 });
 
-test("shared branding pairs the supplied bird with the lightweight Rarebird name", () => {
+test("shared branding pairs the Newsbeat mark with one text label", () => {
   const { outputText } = ts.transpileModule(read("components/site/brand-mark.tsx"), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
   });
   const module = { exports: {} };
   new Function("module", "exports", "require", outputText)(module, module.exports, createRequire(import.meta.url));
   const markup = renderToStaticMarkup(createElement(module.exports.BrandLockup));
-  assert.match(markup, /<img[^>]+src="\/brand\/rarebird-logo\.svg"/);
-  assert.match(markup, /brand-wordmark-img/);
-  assert.match(markup, /alt="Rarebird"/);
+  assert.match(markup, /<img[^>]+src="\/brand\/newsbeat\.svg"/);
+  assert.match(markup, /nb-name/);
+  assert.equal(markup.match(/Newsbeat/g)?.length, 1);
   assert.doesNotMatch(markup, /<svg|<path/);
   for (const component of ["home-navigation", "mobile-navigation", "site-footer"]) {
     assert.match(read(`components/site/${component}.tsx`), /<BrandLockup\s*\/>/);

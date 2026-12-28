@@ -6,7 +6,7 @@ import { workspaceSelection, type WorkspaceQuery } from "@/lib/workspace-selecti
 import { workspaceAssetHref } from "@/lib/workspace-links";
 import { hyperliquidWorkspaceSnapshot, readMemory, type HyperliquidWorkspaceSnapshot } from "@rarebird/api";
 
-export const metadata = pageMetadata('/app/crypto', 'Crypto Market Attention & News | Rarebird', 'Explore crypto prices, market activity and relevant reporting. Read TypeSafe AI attention findings with source evidence, coverage and expiry.');
+export const metadata = pageMetadata('/app/crypto', 'Crypto Market Attention & News | Newsbeat', 'Explore crypto prices, market activity and relevant reporting. Read TypeSafe AI attention findings with source evidence, coverage and expiry.');
 export default async function MarketPage({ searchParams }: { searchParams: Promise<WorkspaceQuery> }) {
   const query = await searchParams;
   const selection = workspaceSelection({ ...query, market: "crypto" });

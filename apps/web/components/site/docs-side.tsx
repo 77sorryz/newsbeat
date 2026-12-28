@@ -17,8 +17,8 @@ const ICONS = {
 
 const LINKS = DOC_PAGES.map(page => ({ ...page, icon: ICONS[page.href] }));
 const GROUPS = [
-  { title: "Using Rarebird", links: [
-    ...LINKS.filter(page => page.group === "Using Rarebird"),
+  { title: "Using Newsbeat", links: [
+    ...LINKS.filter(page => page.group === "Using Newsbeat"),
     { href: "/faq", label: "Common questions", icon: CircleHelp },
   ] },
   { title: "Developers", links: LINKS.filter(page => page.group === "Developers") },

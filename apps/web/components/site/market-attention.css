@@ -8,7 +8,7 @@
 .signal-placeholder {position:relative; min-height:386px; margin-bottom:36px; isolation:isolate}
 .signal-placeholder::before {
   content:""; position:absolute; z-index:-1; inset:-27px auto 0 50%; width:100vw; transform:translateX(-50%);
-  background:linear-gradient(165deg,#172e98,#6398ff 55%,var(--desk-bg));
+  background:linear-gradient(115deg,#0626b3,#0d44e3 61%,#0052ff);
 }
 .of-shell > .mv-preview {margin-bottom:28px; border-radius:20px; background:var(--desk-card)}
 @media(min-width:761px) {

@@ -12,12 +12,12 @@ type Props = { params: Promise<{ id: string }> };
 const time = (value: string) => new Date(value).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }) + " UTC";
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params, shared = await getSharedDiscovery(id);
-  if (!shared) return { title: "Discovery unavailable | Rarebird", robots: { index: false, follow: true } };
-  const row = shared.assessment, title = `${row.ticker} discovery | Rarebird`, url = `${SITE_ORIGIN}/discoveries/${id}`;
+  if (!shared) return { title: "Discovery unavailable | Newsbeat", robots: { index: false, follow: true } };
+  const row = shared.assessment, title = `${row.ticker} discovery | Newsbeat`, url = `${SITE_ORIGIN}/discoveries/${id}`;
   const description = `Saved assessment · ${time(row.evaluated_at)}. ${row.what_changed}`.slice(0, 300);
-  const images = [{ url: `${url}/image`, width: 1200, height: 630, alt: `${row.ticker} saved Rarebird discovery` }];
+  const images = [{ url: `${url}/image`, width: 1200, height: 630, alt: `${row.ticker} saved Newsbeat discovery` }];
   return { title, description, robots: { index: false, follow: true }, alternates: { canonical: url },
-    openGraph: { type: "article", title, description, url, images, publishedTime: row.evaluated_at },
+    openGraph: { type: "article", siteName: "Newsbeat", title, description, url, images, publishedTime: row.evaluated_at },
     twitter: { card: "summary_large_image", title, description, images: images.map(image => image.url) } };
 }
 export default async function DiscoveryPage({ params }: Props) {

@@ -2,7 +2,7 @@
   "name": "rarebird",
   "version": "0.2.0",
   "private": true,
-  "description": "Rarebird \u2014 open-source feed collection for AI agents. Source-linked stock and crypto news, market data, freshness and incremental updates over MCP and REST.",
+  "description": "Newsbeat brings together prediction markets, source-linked news, stock and crypto signals, and read-only tools for agents.",
   "license": "MIT",
   "engines": {
     "node": ">=22"

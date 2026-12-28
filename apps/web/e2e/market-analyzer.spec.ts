@@ -119,7 +119,7 @@ test("landing leads to the analyzer and the desk preserves access to the signals
   await page.getByRole("link",{name:"Explore signals"}).click();
   await expect(page.locator("#openings-title")).toBeVisible();
   await checkLayout("signals");
-  const links = page.getByRole("navigation",{name:"Rarebird workspace"}).getByRole("link");
+  const links = page.getByRole("navigation",{name:"Newsbeat workspace"}).getByRole("link");
   for (const link of await links.all()) {
     await expect(link).toBeInViewport();
     expect(await link.evaluate(el => {

@@ -14,14 +14,14 @@ const GROUPS = [
   { label: "Markets", eyebrow: "Explore signals", description: "Follow developing reports alongside prices and odds.", links:
     WORKSPACE_LINKS.map(link => ({ ...link, icon: link.href === MARKETS_HREF ? ChartNoAxesCombined : link.href === "/app/crypto" ? Bitcoin : Landmark })),
   },
-  { label: "Developers", eyebrow: "Connect to Rarebird", description: "Use market prices and scored news in your agent or app.", links: [
+  { label: "Developers", eyebrow: "Connect to Newsbeat", description: "Use market prices and scored news in your agent or app.", links: [
     { href: "/docs/quickstart", label: "Connect your agent", description: "Read news and market evidence over MCP", icon: Code2 },
     { href: "/docs", label: "Documentation", description: "Guides, coverage and API examples", icon: BookOpen },
     { href: "/docs/connect", label: "API & MCP reference", description: "Tool names, parameters and responses", icon: Terminal },
-    { href: "/for-agents", label: "For agents", description: "Explore what agents can ask Rarebird", icon: Layers3 },
+    { href: "/for-agents", label: "For agents", description: "Explore what agents can ask Newsbeat", icon: Layers3 },
   ] },
-  { label: "Resources", eyebrow: "Using Rarebird", description: "Find a market or learn how to read a signal.", links: [
-    { href: "/faq", label: "Help & FAQ", description: "Common questions about Rarebird", icon: CircleHelp },
+  { label: "Resources", eyebrow: "Using Newsbeat", description: "Find a market or learn how to read a signal.", links: [
+    { href: "/faq", label: "Help & FAQ", description: "Common questions about Newsbeat", icon: CircleHelp },
     { href: "/sitemap", label: "Site map", description: "Browse the full directory", icon: MapIcon },
     { href: "/docs/data", label: "Data coverage", description: "Providers, assets and evidence boundaries", icon: Layers3 },
   ] },
@@ -34,19 +34,10 @@ const MOBILE_LINKS = NAVIGATION_LINKS.filter(link =>
 /** `insideApp` hides the redundant "Open app" entry: the visitor is already there. */
 export default function HomeNavigation({ active, contentId = "home-title", insideApp = false }: { active?: string; contentId?: string; insideApp?: boolean }) {
   const home = active === "/" && !insideApp;
-  const skyHeader = home || active === "/docs" || active === "/pricing";
   const [expanded, setExpanded] = useState<string | null>(null);
   const nav = useRef<HTMLElement>(null);
   const id = useId();
 
-  useEffect(() => {
-    if (!skyHeader) return;
-    const header = nav.current?.closest("header");
-    const onScroll = () => header?.toggleAttribute("data-scrolled", window.scrollY > 24);
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, [skyHeader]);
 
   useEffect(() => {
     if (!insideApp) return;
@@ -81,12 +72,12 @@ export default function HomeNavigation({ active, contentId = "home-title", insid
     };
   }, [expanded]);
 
-  return <header className="rb-home-header" data-sky={skyHeader || undefined} data-public={!insideApp || undefined} data-discover={active === "/app" || undefined}>
+  return <header className="rb-home-header" data-public={!insideApp || undefined} data-discover={active === "/app" || undefined}>
     <a className="rb-home-skip" href={`#${contentId}`}>Skip to content</a>
     <nav ref={nav} className="rb-home-nav" aria-label="Main navigation" onBlur={event => {
       if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setExpanded(null);
     }}>
-      <a className="rb-home-logo" href="/" aria-label="Rarebird home"><BrandLockup /></a>
+      <a className="rb-home-logo" href="/" aria-label="Newsbeat home"><BrandLockup /></a>
       {insideApp && <div id="desk-search">
         {active !== "/app" && active !== "/app/stocks" && active !== "/app/crypto" && active !== "/app/markets" && <form action={MARKETS_HREF} className="desk-search-field">
           <Search size={19} aria-hidden="true" /><input name="q" maxLength={80} aria-label="Search prediction markets" placeholder="Search prediction markets" required /><kbd>/</kbd>
@@ -99,7 +90,7 @@ export default function HomeNavigation({ active, contentId = "home-title", insid
           <div className="rb-home-nav-popover" id={`${id}-${group.label}`} hidden={expanded !== group.label}>
             <div className="rb-home-nav-intro"><span className="rb-home-nav-kicker">{group.label}</span><strong>{group.eyebrow}</strong><p>{group.description}</p>{group.label === "Markets"
               ? <Link href="/app" prefetch={false}>Discover</Link>
-              : <a href="/#prediction-engine" onClick={() => setExpanded(null)}>Meet Rarebird <ArrowRight size={15} /></a>}</div>
+              : <a href="/#prediction-engine" onClick={() => setExpanded(null)}>Meet Newsbeat <ArrowRight size={15} /></a>}</div>
             <div className="rb-home-nav-options">{group.links.map(link => <a key={link.href} href={link.href} aria-current={active === link.href ? "page" : undefined} onClick={() => setExpanded(null)}><span className="rb-home-nav-link-icon"><link.icon size={20} strokeWidth={1.5} aria-hidden="true" /></span><span><strong>{link.label}</strong><small>{link.description}</small></span><PixelArrowUpRight size={14} /></a>)}</div>
           </div>
         </div>)}
@@ -123,11 +114,11 @@ export default function HomeNavigation({ active, contentId = "home-title", insid
         {insideApp && (active === "/app/crypto" || active === "/app/stocks"
           ? <div id="desk-asset-watchlist" />
           : <a className="desk-watch-link" href="/app#watching" aria-label="Watchlist"><Star size={16} aria-hidden="true" /><span>Watchlist</span></a>)}
-        {!insideApp && <a className="rb-home-nav-open" href={home ? "/dashboard" : "/app"}>Open app <PixelArrowUpRight size={14} /></a>}
+        {!insideApp && <a className="rb-home-nav-open" href="/dashboard">Open app <PixelArrowUpRight size={14} /></a>}
       </div>
       <MobileNavigation links={!insideApp ? [...WORKSPACE_LINKS, ...MOBILE_LINKS] : [{ href: "/app#signals", label: "Compare venues", description: "Review both prediction feeds side by side" }, ...MOBILE_LINKS]} variant="landing" insideApp={insideApp} active={active} showAppLink={!insideApp} />
     </nav>
-    {insideApp && <nav className="rb-app-nav" aria-label="Rarebird workspace">
+    {insideApp && <nav className="rb-app-nav" aria-label="Newsbeat workspace">
       <Link href="/app" prefetch={false} aria-current={active === "/app" ? "page" : undefined}><Compass size={18} />Discover</Link>
       <Link href="/app/analyze" prefetch={false} ><ScanLine size={18} />Analyze</Link>
       <Link href="/app/crypto" prefetch={false} aria-current={active === "/app/crypto" ? "page" : undefined}><Bitcoin size={18} />Crypto</Link>

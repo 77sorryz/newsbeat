@@ -2,23 +2,23 @@
 
 import { useEffect, useRef, useState } from "react";
 
-export type SkyScene = "home" | "cover" | "app" | "bar" | "ribbon";
+export type SignalScene = "cover" | "app" | "bar" | "ribbon";
 
-export function CloudLayers({ variant, paused, onVisibility }: {
-  variant: SkyScene;
+export function SignalLayers({ variant, paused, onVisibility }: {
+  variant: SignalScene;
   paused: boolean;
   onVisibility?: (visible: boolean) => void;
 }) {
-  const sky = useRef<HTMLDivElement>(null);
+  const field = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
-    const node = sky.current;
+    const node = field.current;
     if (!node) return;
-    // CSS moves the clouds. Only wake the layers while this sky is on screen.
-    let inView = true;
+    const motion = window.matchMedia("(prefers-reduced-motion: no-preference)");
+    let inView = typeof IntersectionObserver === "undefined";
     const sync = () => {
-      const shown = inView && !document.hidden;
+      const shown = motion.matches && inView && !document.hidden;
       setVisible(shown);
       onVisibility?.(shown);
     };
@@ -27,19 +27,23 @@ export function CloudLayers({ variant, paused, onVisibility }: {
       sync();
     });
     observer?.observe(node);
+    motion.addEventListener("change", sync);
     document.addEventListener("visibilitychange", sync);
     sync();
     return () => {
       observer?.disconnect();
+      motion.removeEventListener("change", sync);
       document.removeEventListener("visibilitychange", sync);
     };
   }, [onVisibility]);
 
-  return <div className="flight-sky" data-scene={variant} ref={sky} aria-hidden="true" data-moving={visible && !paused}>
-    {variant !== "ribbon" && <><span /><span /><span /></>}
-    <div className="flight-wind">
-      <div className="flight-cloud" />
-      <div className="flight-cloud" />
+  return <div className="signal-background" data-scene={variant} ref={field} aria-hidden="true" data-moving={visible && !paused}>
+    <div className="signal-waves">
+      <div className="signal-wave" />
+      <div className="signal-wave" />
     </div>
   </div>;
 }
+
+// The attention feeds also use these layers with their shared feed controls.
+export { SignalLayers as CloudLayers };

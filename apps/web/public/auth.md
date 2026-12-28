@@ -1,10 +1,10 @@
-# Rarebird access
+# Newsbeat access
 
 The app, MCP and API are open in free early access without an account. Sign-in remains disabled.
 
 The snapshot runtime's five agent capabilities are read-only and do not require an account key. API-key issuance, metered account credits and billing are not enabled. Planned pricing is not an active charge.
 
-Rarebird serves market snapshots through Vercel without an authentication service or SQL account database.
+Newsbeat serves market snapshots through Vercel without an authentication service or SQL account database.
 
 | Capability | MCP tool |
 | --- | --- |

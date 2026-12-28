@@ -1,6 +1,6 @@
-# Rarebird examples
+# Newsbeat examples
 
-[Back to Rarebird](../README.md) · [API reference](../AGENTS.md) · [Connect with MCP](https://www.rarebird.network/docs/quickstart)
+[Back to Newsbeat](../README.md) · [API reference](../AGENTS.md) · [Connect with MCP](https://www.rarebird.network/docs/quickstart)
 
 Start with the public API. These requests need no installation, account or API key.
 
@@ -45,7 +45,7 @@ const base = "https://www.rarebird.network/api";
 const response = await fetch(
   `${base}/v2/intelligence?beat_id=b_bb964843350e&context=fundamentals`
 );
-if (!response.ok) throw new Error(`Rarebird returned ${response.status}`);
+if (!response.ok) throw new Error(`Newsbeat returned ${response.status}`);
 
 const result = await response.json();
 console.log(result.status, result.analysis);
@@ -71,7 +71,7 @@ https://www.rarebird.network/api/mcp
 
 No example script is required. Follow the [quickstart](https://www.rarebird.network/docs/quickstart) and try:
 
-> Use Rarebird to check Ethereum. Does the recent reporting change the view, and what is still unconfirmed?
+> Use Newsbeat to check Ethereum. Does the recent reporting change the view, and what is still unconfirmed?
 
 <details>
 <summary>Reference OpenRouter adapter — limited news-tool coverage</summary>

@@ -12,7 +12,7 @@ import { createPortal } from "react-dom";
 import DiscoveryDesk from "./discovery-desk";
 import SignalRadar from "./signal-radar";
 import MarketPulse from "./market-pulse";
-import FlightSky from "./flight-sky";
+import SignalBackground from "./flight-sky";
 import MarketPicks from "./market-picks";
 import { marketPicks } from "@/lib/market-picks";
 import { MovementPreview } from "./movement-board";
@@ -423,7 +423,7 @@ export default function PredictionFrontpage() {
     <div className="of-shell">
     {!shared && active.key === "top" && <>
       {(lead || picks.length > 0 || movers.length > 0) && <div className="signal-spotlights">
-        <FlightSky variant="app" />
+        <SignalBackground variant="app" />
         {lead && card(lead,slide)}
         <MarketPicks key={linkedPick?.market.id ?? "browse"} compact={!!lead} picks={orderedPicks} loading={loading} />
         {!picks.length && !!movers.length && <MovementPreview rows={movers}/>}
@@ -448,13 +448,13 @@ export default function PredictionFrontpage() {
       <strong>Last news check · {time(health.worker_last_success_at)}</strong>
       <p>{feedLabel} · {newsLabel}</p>
       <p>{counts ? `${counts.passed} of ${counts.total} news requests succeeded.` : "Request counts unavailable."}
-        {" "}Rarebird checks feeds every 10 minutes. A successful check can return no new articles.</p>
+        {" "}Newsbeat checks feeds every 10 minutes. A successful check can return no new articles.</p>
       {matching==="ready" && health.pending_mappings===0 && <p>TypeSafe AI checked all selected headline matches in this view.</p>}
       {matching==="disabled" && <p>AI scoring is paused.</p>}
       {matching==="unavailable" && <p>AI scoring is unavailable.</p>}
       {matching==="stale" && <p>These results are from an older scan.</p>}
       {waiting > 0 && <p>{waiting} headline and asset {waiting === 1 ? "match awaits" : "matches await"} scoring. Fresh developments get priority.</p>}
-      {held > 0 && <p>{held} {held === 1 ? "match has" : "matches have"} no confirmed score after an earlier attempt. Rarebird skips automatic retries to avoid duplicate charges.</p>}
+      {held > 0 && <p>{held} {held === 1 ? "match has" : "matches have"} no confirmed score after an earlier attempt. Newsbeat skips automatic retries to avoid duplicate charges.</p>}
       {matching==="partial" && !pending && <p>Some scoring is incomplete.</p>}
       {health.eligible_discoveries != null && displayed < health.eligible_discoveries
         ? <p>Showing {displayed} of {health.eligible_discoveries} qualifying discoveries. First-hour developments come first.</p>
@@ -553,7 +553,7 @@ export default function PredictionFrontpage() {
               <p className="of-origin">Opened from a {time(result.candidate.observedAt)} observation. This is research analysis built from the named snapshot and typed judgments; it is not a personalized recommendation, a guarantee, a calibrated outcome probability or an instruction to trade.</p>
               <ul className="of-source-list">{result.evidence.map(row => <li key={row.report_id}><a href={row.url} target="_blank" rel="noopener noreferrer">{row.title} <ExternalLink size={11} aria-hidden="true" /></a><span>{row.source} · {time(row.published_at)}</span></li>)}</ul>
             </details>
-            <p className="of-disclaimer">Research guidance only · not investment advice · no trading or execution. Market prices are crowd quotes, not Rarebird forecasts.</p>
+            <p className="of-disclaimer">Research guidance only · not investment advice · no trading or execution. Market prices are crowd quotes, not Newsbeat forecasts.</p>
           </footer>
         </>}
       </section>

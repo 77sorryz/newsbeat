@@ -1,74 +1,73 @@
-import { ArrowRight, ArrowUpRight, ChartNoAxesCombined, Newspaper, ScanLine, Sparkles } from "lucide-react";
+import { ArrowRight, ArrowUpRight, AudioLines, Check, FileSearch, ScanLine, Wallet } from "lucide-react";
 import { PublicPage, PageFAQ } from "@/components/site/public-page";
 import { APP_MONTHLY_PRICE } from "@/lib/pricing";
 import { pageMetadata } from "@/lib/seo";
-import FlightSky from "@/components/site/flight-sky";
 import HomeSignals from "@/components/site/home-signals";
-import "./rarebird-home.css";
+import "./newsbeat-home.css";
 
-const home = pageMetadata("/", "Rarebird | AI Analyzer for Prediction Markets",
-  "Scan a Polymarket or Kalshi screenshot, check recent news against the settlement rules with TypeSafe AI and try a paper trade.");
-
-const share = { url: "/brand/rarebird-signals.jpg", width: 1200, height: 630, alt: "Rarebird — News signals for prediction markets" };
+const home = pageMetadata("/", "Newsbeat | AI for Prediction Markets",
+  "Analyze a Polymarket or Kalshi screenshot or link. Check recent news against the settlement rules with TypeSafe AI and try a paper trade.");
+const share = { url: "/brand/newsbeat-social.png", width: 1200, height: 630, alt: "Newsbeat — Read beyond the odds." };
 export const metadata = { ...home,
   openGraph: { ...home.openGraph, images: [share] },
   twitter: { ...home.twitter, images: [share] },
 };
 
 const questions = [
-  { question: "Can I paste a market link instead?", answer: "Yes. Paste a Polymarket or Kalshi link, type a question or choose a contract from the market browser. Rarebird can match contracts in the current feed. If the event has several outcomes, choose the exact one." },
-  { question: "Where does my screenshot go?", answer: "Rarebird reads the English text on your device. The image stays in your browser. When you ask for a brief, Rarebird sends the selected market and report IDs to its server to check the latest evidence." },
-  { question: "What happens if the evidence is weak?", answer: "Rarebird shows no clear lean. You can still read the settlement rules and look at the current quote. The app skips the AI call when it has no relevant reporting." },
-  { question: "What makes a signal early?", answer: "Rarebird looks for a recent, relevant report with price and odds samples on both sides of publication. If the measured moves are small, it flags the story for a closer look. Odds are sampled periodically, so a move between checks can be missed." },
-  { question: "Does 60¢ mean Rarebird gives it a 60% chance?", answer: "No. That price comes from the market. TypeSafe AI evaluates the evidence separately. A highly relevant story can still leave the outcome uncertain." },
-  { question: "Can I trade on Rarebird?", answer: "Rarebird helps you research a trade. Check the original source, the contract rules and the latest quote on the trading venue before making a decision." },
-  { question: "How do I compare prices with Kalshi?", answer: "Rarebird pairs supported outcomes automatically and compares the best Yes asks before fees. Open a comparison to see quote times and how each market settles. If there’s no match, you can still enter the Kalshi Yes price in cents." },
-  { question: "Where can I follow the token announcement?", answer: <span id="airdrop">Follow Rarebird on <a href="https://x.com/rarebird___">X</a> or <a href="https://t.me/rarebirdnetwork">Telegram</a> for updates on the Christmas 2026 token drop and airdrops. There’s no claim form here.</span> },
+  { question: "Can I paste a Polymarket or Kalshi link?", answer: "Yes. Paste the market link or type a question in the analyzer. Newsbeat looks for a match in the current feed. If an event has several outcomes, choose the exact contract you want to check." },
+  { question: "Where does my screenshot go?", answer: "Your browser reads the English text on your device. The image stays there. When you request an analysis, Newsbeat sends the selected market and report IDs to check the latest evidence." },
+  { question: "What if the news doesn’t point to Yes or No?", answer: "You’ll see “No clear lean.” You can still check the rules and current quote. When there’s no matching reporting, Newsbeat skips the AI call." },
+  { question: "What makes a signal early?", answer: "Newsbeat looks for a fresh report with small changes in price and odds between observations before and after publication. Prices can move between checks." },
+  { question: "Does 60¢ mean Newsbeat gives Yes a 60% chance?", answer: "No. That price comes from the market. The analyzer checks whether reporting supports a particular outcome. It doesn’t estimate your chance of winning." },
+  { question: "How do I compare odds across venues?", answer: "Newsbeat pairs matching Polymarket and Kalshi contracts automatically when both quotes are available. For an unmatched market, you can enter the Kalshi Yes price in cents. Check settlement rules and deadlines before comparing." },
+  { question: "Can I practice without connecting a wallet?", answer: "Yes. Choose an outcome and enter a virtual stake. Paper positions stay in this browser. Newsbeat never places orders or holds your funds." },
 ];
 
 export default function Home() {
   return <div className="flight">
     <PublicPage active="/" strip={false} className="flight-main" skipTo="home-title">
-      <section className="flight-hero" aria-labelledby="home-title" data-page-hero>
-        <FlightSky />
-        <div className="flight-intro">
-          <a className="flight-powered" href="/docs/intelligence">
-            <Sparkles size={16} aria-hidden="true" /> Powered by TypeSafe AI <ArrowUpRight size={14} aria-hidden="true" />
-          </a>
-          <h1 id="home-title" tabIndex={-1}>Your AI analyst for<br /> <em>prediction markets.</em></h1>
-          <p>Scan a Polymarket or Kalshi screenshot. See which side the news supports and what could change the call.</p>
-          <a className="flight-button" href="/app/analyze"><ScanLine size={21} aria-hidden="true" />Analyze a market <ArrowRight size={19} aria-hidden="true" /></a>
-          <span className="flight-free">Free early access <i /> No wallet needed</span>
-          <div className="flight-explore"><a href="/app">Explore signals <ArrowUpRight size={15}/></a><a href="/dashboard#paper">Try paper trading <ArrowUpRight size={15}/></a></div>
+      <section className="nb-hero flight-width" aria-labelledby="home-title" data-page-hero>
+        <div className="nb-intro">
+          <a className="nb-label" href="#prediction-engine"><AudioLines size={21} strokeWidth={2.6} aria-hidden="true" />AI for prediction markets</a>
+          <h1 id="home-title" tabIndex={-1}>Read beyond<br /><em>the odds.</em></h1>
+          <p>Scan a Polymarket or Kalshi screenshot or paste a link. See which side the news supports and what could change the outcome.</p>
+          <div className="nb-actions">
+            <a className="nb-primary" href="/app/analyze"><ScanLine size={20} aria-hidden="true" />Analyze a market</a>
+            <a className="nb-secondary" href="/app">Explore signals <ArrowRight size={18} aria-hidden="true" /></a>
+          </div>
+          <div className="nb-assurances"><Check size={16}/> Free early access <Check size={16}/> No wallet needed</div>
+        </div>
+        <div className="nb-art" aria-hidden="true">
+          <img width="680" height="600" src="/brand/newsbeat-layers.svg" fetchPriority="high" alt=""/>
         </div>
       </section>
 
       <HomeSignals />
       <noscript><p className="flight-width">Enable JavaScript to see the latest signals or visit <a href="https://polymarket.com">Polymarket</a> directly.</p></noscript>
-
-      <section className="flight-width flight-method" id="prediction-engine" aria-labelledby="attention-process-title">
-        <div id="how-attention-works" data-reveal>
-          <span className="flight-kicker">How it works</span>
-          <h2 id="attention-process-title">One question. <em>Three checks.</em></h2>
-          <p>A listing announcement lands today. Will trading actually start by Friday? The distinction can decide the outcome.</p>
+      <section className="flight-method" id="prediction-engine" aria-labelledby="attention-process-title">
+        <div className="flight-width">
+          <div id="how-attention-works" data-reveal>
+            <span className="flight-kicker">How it works</span>
+            <h2 id="attention-process-title">What would settle the bet?</h2>
+            <p>A listing announcement lands today. Will trading actually start by Friday? That distinction can decide the outcome.</p>
+          </div>
+          <ol>
+            <li data-reveal><ScanLine aria-hidden="true"/><h3>Choose a contract</h3><p>Drop in a screenshot or link. Check the exact question, outcome and deadline before you run the analysis.</p><a className="flight-text" href="/app/analyze">Open analyzer <ArrowRight size={17}/></a></li>
+            <li data-reveal><FileSearch aria-hidden="true"/><h3>Check the evidence</h3><p>Jev by TypeSafe AI compares the reporting with the rules. See what backs Yes, what backs No and what’s missing.</p><a className="flight-text" href="/dashboard#picks">See news picks <ArrowRight size={17}/></a></li>
+            <li data-reveal><Wallet aria-hidden="true"/><h3>Try a paper trade</h3><p>Take a virtual position at the quoted price. Track it in this browser without putting real funds at risk.</p><a className="flight-text" href="/dashboard#paper">Try paper trading <ArrowRight size={17}/></a></li>
+          </ol>
         </div>
-        <ol>
-          <li data-reveal><ScanLine aria-hidden="true" /><h3>Find your market</h3><p>Upload a screenshot or paste a link. Confirm the outcome and deadline, especially if several questions look alike.</p></li>
-          <li data-reveal><Newspaper aria-hidden="true" /><h3>Check market fit</h3><p>Jev by TypeSafe AI checks the reporting against the rules. An exchange may have announced a listing without setting a start time.</p></li>
-          <li data-reveal><ChartNoAxesCombined aria-hidden="true" /><h3>Test your view</h3><p>See what supports Yes or No, what’s missing and what to watch. Try a virtual trade to see the potential gain and loss before fees.</p></li>
-        </ol>
-        <a className="flight-text" href="/app/markets?venue=polymarket">Explore Polymarket <ArrowUpRight size={17} aria-hidden="true" /></a>
       </section>
       <section className="flight-width flight-plan" id="pricing" aria-labelledby="plan-heading" data-reveal>
         <div>
           <div className="flight-kicker">Pricing</div>
           <h2 id="plan-heading">Free during early access.</h2>
-          <p>Explore the feed without an account or wallet. AI briefs currently have a shared daily limit.</p>
+          <p>Explore the feed without an account. AI briefs currently have a shared daily limit.</p>
+          <a href="/pricing" className="flight-text">See pricing <ArrowUpRight size={17} aria-hidden="true" /></a>
         </div>
         <div>
           <h3>{APP_MONTHLY_PRICE}<small> / month</small></h3>
           <p>Unlimited app usage starting in 2027.</p>
-          <a href="/pricing" className="flight-text">See pricing <ArrowUpRight size={17} aria-hidden="true" /></a>
         </div>
       </section>
       <section className="flight-width flight-faq" id="faq" aria-labelledby="questions-title">

@@ -1,6 +1,6 @@
 import { BookOpen } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
-import FlightSky from "@/components/site/flight-sky";
+import SignalBackground from "@/components/site/flight-sky";
 import DocsSide from "./docs-side";
 import DocsContents from "./docs-contents";
 import { DocsBreadcrumb, DocsPagination } from "./docs-page-controls";
@@ -14,8 +14,8 @@ type DocsArticleProps = Pick<ComponentProps<typeof PageHero>, "eyebrow" | "title
 
 export default function DocsArticle({ children, overview = false, className = "", ...hero }: DocsArticleProps) {
   return <>
-    <div className="guide-sky">
-      <FlightSky variant="cover" />
+    <div className="guide-cover">
+      <SignalBackground variant="cover" />
       <PageHero {...hero} id="docs-title" className="docs-cover"
         eyebrow={<><BookOpen size={17} aria-hidden="true" />{hero.eyebrow}</>} />
     </div>

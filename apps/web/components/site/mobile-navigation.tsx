@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { ArrowRight, Menu, X } from "lucide-react";
 import { BrandLockup } from "./brand-mark";
 import ThemeToggle from "./theme-toggle";
-import { EVENTS_HREF, VENUE_LINKS } from "@/lib/navigation";
+import { VENUE_LINKS } from "@/lib/navigation";
 
 type NavigationLink = { href: string; label: string; description: string };
 
@@ -73,7 +73,7 @@ export default function MobileNavigation({ links, active, variant = "site", show
       <dialog ref={dialog} id={id} className="mobile-nav-dialog" aria-labelledby={id + "-title"} data-lenis-prevent onCancel={() => setOpen(false)} onClose={() => setOpen(false)} onClick={event => { if (event.target === event.currentTarget) setOpen(false); }}>
         <div className="mobile-nav-panel">
           <div className="mobile-nav-heading">
-            <a className="nav-logo" href="/" aria-label="Rarebird home" onClick={() => setOpen(false)}>
+            <a className="nav-logo" href="/" aria-label="Newsbeat home" onClick={() => setOpen(false)}>
               <BrandLockup />
             </a>
             <h2 id={id + "-title"} className="mobile-nav-title">{workspace ? "Workspace navigation" : "Navigation"}</h2>
@@ -90,7 +90,7 @@ export default function MobileNavigation({ links, active, variant = "site", show
             ))}
           </nav>
           <div className="mobile-nav-bottom">
-            {!workspace && showAppLink && <a className="mobile-nav-primary" href={active === "/" ? "/dashboard" : EVENTS_HREF} onClick={() => setOpen(false)}>Open app<ArrowRight size={16} aria-hidden="true" /></a>}
+            {!workspace && showAppLink && <a className="mobile-nav-primary" href="/dashboard" onClick={() => setOpen(false)}>Open app<ArrowRight size={16} aria-hidden="true" /></a>}
             <div className="mobile-nav-appearance"><span>Appearance</span><ThemeToggle /></div>
           </div>
         </div>

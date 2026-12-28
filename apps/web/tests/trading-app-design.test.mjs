@@ -59,12 +59,12 @@ test("the app reuses one landing navigation without duplicating the header or Op
   assert.match(shell, /<HomeNavigation active=\{active\} contentId="workspace-content" insideApp/);
   assert.match(shell, /id="workspace-content"/);
   assert.match(nav, /!insideApp && <a className="rb-home-nav-open"/);
-  assert.match(nav, /aria-label="Rarebird workspace"/);
+  assert.match(nav, /aria-label="Newsbeat workspace"/);
   assert.match(nav, /WORKSPACE_LINKS\.map/);
   assert.match(nav, /aria-current=\{active === link\.href \? "page" : undefined\}/);
   assert.match(nav, /Skip to content/);
   assert.match(nav, /prefetch=\{false\}/);
-  assert.match(nav, /aria-label="Rarebird home"><BrandLockup \/><\/a>/);
+  assert.match(nav, /aria-label="Newsbeat home"><BrandLockup \/><\/a>/);
 });
 
 test("asset views reuse attention data and defer stored trace reads", () => {

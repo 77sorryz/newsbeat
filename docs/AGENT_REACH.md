@@ -1,6 +1,6 @@
 # X leads with Agent Reach
 
-Rarebird can screen public X posts for stock and crypto developments alongside publisher reporting. The optional collector runs outside Vercel and is disabled by default. The app, MCP and REST only read the saved results.
+Newsbeat can screen public X posts for stock and crypto developments alongside publisher reporting. The optional collector runs outside Vercel and is disabled by default. The app, MCP and REST only read the saved results.
 
 ## Using the prediction desk
 
@@ -18,8 +18,8 @@ The **Social** filter appears when a visible finding leads with an accepted X po
 
 ## Prepare a collector
 
-1. Use a dedicated machine or isolated OS account with Node 24, the Rarebird checkout and [Agent Reach v1.6.2](https://github.com/Panniantong/Agent-Reach/tree/v1.6.2). Follow the project's [installation guide](https://github.com/Panniantong/Agent-Reach/blob/v1.6.2/docs/README_en.md). Keep this process outside web requests and Vercel functions.
-2. Use an isolated public-only profile with no protected-account follows. Agent Reach can reuse a Chrome session on first use. Some upstream results omit visibility flags. Never use a personal profile or send browser credentials to Rarebird. Only use sources you have permission to access and redistribute.
+1. Use a dedicated machine or isolated OS account with Node 24, the Newsbeat checkout and [Agent Reach v1.6.2](https://github.com/Panniantong/Agent-Reach/tree/v1.6.2). Follow the project's [installation guide](https://github.com/Panniantong/Agent-Reach/blob/v1.6.2/docs/README_en.md). Keep this process outside web requests and Vercel functions.
+2. Use an isolated public-only profile with no protected-account follows. Agent Reach can reuse a Chrome session on first use. Some upstream results omit visibility flags. Never use a personal profile or send browser credentials to Newsbeat. Only use sources you have permission to access and redistribute.
 3. Run `agent-reach add twitter` and `agent-reach doctor --text`. If needed, log in personally with `agent-reach login twitter` on that host.
 4. From the repository root, run a dry check. It reads X and prints counts without uploading anything.
 
@@ -31,7 +31,7 @@ The [shared source list](../apps/api/src/lib/agent-reach-sources.json) allows on
 
 Use the CLI entry point or `guardedCollection` in the operator wrapper. Run both with the same isolated home directory. A short local lease prevents overlapping browser runs. The collector stores only the next allowed timestamps in `~/.rarebird/agent-reach/collector-cooldown.json`. Manual checks and scheduled uploads share a ten-minute minimum interval. An inbox HTTP 429 extends the upload cooldown using Retry-After. An X rate limit pauses searches for at least an hour or the longer delay supplied by the connector. When a cooldown is active the command prints the next permitted time without starting a search. After a search, Agent Reach 1.6 can explicitly report no rows. The collector records this as `no-rows`, keeps the ten-minute spacing and sends nothing. This result cannot verify a working X feed.
 
-If X rate-limits the search, pause the collector timer and wait for access to recover. A failed search sends nothing to Rarebird. The operator command reports fixed diagnostic labels without printing upstream messages. Respect any connector cooldown and verify with a single dry check before resuming the timer. Check the source status separately from the number of accepted signals.
+If X rate-limits the search, pause the collector timer and wait for access to recover. A failed search sends nothing to Newsbeat. The operator command reports fixed diagnostic labels without printing upstream messages. Respect any connector cooldown and verify with a single dry check before resuming the timer. Check the source status separately from the number of accepted signals.
 
 ## Enable production
 

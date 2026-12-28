@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import HomeNavigation from "./home-navigation";
 import { ChevronDown } from "lucide-react";
-import FlightSky from "./flight-sky";
+import SignalBackground from "./flight-sky";
 import SiteFooter from "./site-footer";
 import "./workspace-shell.css";
 import "./desk-shell.css";
@@ -16,7 +16,7 @@ export default function WorkspaceShell({ active, title, description, children, t
   return <div className="rb-workspace">
     <HomeNavigation active={active} contentId="workspace-content" insideApp />
     {terminal && <div className="workspace-band">
-      <FlightSky variant="bar" />
+      <SignalBackground variant="bar" />
       <span>{active === "/app/markets" ? "Prediction markets" : active === "/app/crypto" ? "Crypto signals" : "Stock signals"}</span>
     </div>}
     <div className={terminal ? "rb-app rb-app-terminal" : "rb-app"}>

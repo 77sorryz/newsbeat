@@ -15,10 +15,10 @@ test("landing stays online and app entry shows the next-version pause without ba
   }
   await page.locator(".rb-home-hero").getByRole("link", { name: "Explore market attention", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Coming early 2027.", exact: true })).toBeVisible();
-  await expect(page.getByText("We’re building the next version of Rarebird.", { exact: false })).toBeVisible();
+  await expect(page.getByText("We’re building the next version of Newsbeat.", { exact: false })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   expect(backendRequests).toEqual([]);
-  await page.getByRole("link", { name: "Back to Rarebird", exact: true }).click();
+  await page.getByRole("link", { name: "Back to Newsbeat", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1 })).toContainText("TypeSafe AI for markets");
 });
 

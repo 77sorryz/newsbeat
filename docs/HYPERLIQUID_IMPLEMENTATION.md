@@ -1,6 +1,6 @@
 # Hyperliquid read-only market workspace
 
-Rarebird can show bounded Hyperliquid perp context and standalone HIP-4
+Newsbeat can show bounded Hyperliquid perp context and standalone HIP-4
 threshold outcomes beside Polymarket in `/app/markets`. The integration is
 read-only: no wallet, signatures, order submission, WebSocket or visitor-side
 provider request exists.

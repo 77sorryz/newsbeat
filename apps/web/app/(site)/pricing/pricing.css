@@ -1,7 +1,7 @@
 @import "../docs/guide-cover.css";
 
 .rb-pricing-page .rb-site-width { max-width: 1000px; }
-.rb-pricing-page .guide-sky h1 > span { color: #ceffef; }
+.rb-pricing-page .guide-cover h1 > span { color: #e3efff; }
 .rb-pricing-page .rb-price-section { padding-block: 0 18px; }
 .rb-pricing-page #openings { padding-top: clamp(20px, 3vw, 36px); }
 .rb-pricing-page .rb-price-faq { margin-top: 20px; padding-top: 36px; border-color: var(--guide-line); }

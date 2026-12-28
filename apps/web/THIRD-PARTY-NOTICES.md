@@ -1,6 +1,6 @@
 # Third-party interface assets
 
-The refresh is a Rarebird implementation informed by the publicly visible [n8n Enterprise](https://n8n.io/enterprise/) composition. It does not include n8n trademarks, custom fonts, illustrations or animation files.
+The refresh is a Newsbeat implementation informed by the publicly visible [n8n Enterprise](https://n8n.io/enterprise/) composition. It does not include n8n trademarks, custom fonts, illustrations or animation files.
 
 ## Geist Sans and Geist Mono
 

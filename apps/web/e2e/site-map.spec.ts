@@ -56,8 +56,9 @@ test("the footer opens the selected venue and the explanation on the home page",
 test("phone market tabs stay reachable and clear the watchlist and legal links", async ({ page, api }) => {
   test.skip((page.viewportSize()?.width ?? 0) > 680, "The bottom navigation is for phones.");
   await page.goto("/app/crypto");
-  const tabs = page.getByRole("navigation", { name: "Rarebird workspace" });
-  await expect(tabs.getByRole("link")).toHaveCount(4);
+  const tabs = page.getByRole("navigation", { name: "Newsbeat workspace" });
+  await expect(tabs.getByRole("link")).toHaveCount(5);
+  await expect(tabs.getByRole("link", { name: "Analyze" })).toHaveAttribute("href", "/app/analyze");
   await expect(tabs.getByRole("link", { name: "Crypto" })).toHaveAttribute("aria-current", "page");
   const tapTargets = page.locator(".rb-app-nav a:visible, .asset-tools button:visible, .rb-site-footer a");
   const small = await tapTargets.evaluateAll(links => links.filter(a => a.getBoundingClientRect().width < 44 || a.getBoundingClientRect().height < 44)

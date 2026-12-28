@@ -1,10 +1,10 @@
 import type { OpeningCandidate } from "./prediction-openings";
 import { signalCaption } from "./discovery-sharing";
 
-// Loaded only on request. Only the local wordmark and the visible public facts enter the image.
+// Loaded only on request. Only the local icon and the visible public facts enter the image.
 export async function saveSignalImage(signal: OpeningCandidate) {
   const logo = new Image();
-  logo.src = "/brand/rarebird-logo.svg";
+  logo.src = "/brand/newsbeat-192.png";
   await logo.decode();
   const canvas = document.createElement("canvas");
   canvas.width = 1200;
@@ -17,7 +17,10 @@ export async function saveSignalImage(signal: OpeningCandidate) {
   gradient.addColorStop(1, "#113430");
   ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, 1200, 630);
-  ctx.drawImage(logo, 66, 58, 244, 28);
+  ctx.drawImage(logo, 66, 44, 58, 58);
+  ctx.fillStyle = "#fff";
+  ctx.font = "bold 38px Arial, sans-serif";
+  ctx.fillText("Newsbeat", 138, 86);
   ctx.fillStyle = "#b5b4cb";
   ctx.textAlign = "right";
   ctx.font = "24px monospace";
@@ -59,7 +62,7 @@ export async function saveSignalImage(signal: OpeningCandidate) {
   if (!image) throw new Error("PNG unavailable");
   const link = document.createElement("a");
   link.href = URL.createObjectURL(image);
-  link.download = `rarebird-${signal.kind}-${signal.observedAt?.slice(0, 10) ?? "signal"}.png`;
+  link.download = `newsbeat-${signal.kind}-${signal.observedAt?.slice(0, 10) ?? "signal"}.png`;
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }

@@ -3,14 +3,14 @@ import { ArrowRight, BookOpenCheck, Clock3, Newspaper, Star } from "lucide-react
 import DocsArticle, { DocsSection } from "@/components/site/docs-article";
 import { PageButton } from "@/components/site/public-page";
 
-export const metadata = pageMetadata("/docs", "How to Use Rarebird | Prediction Market Signals",
-  "Read your first Rarebird signal. Check the original story, compare the market reaction and review what counts toward the outcome.");
+export const metadata = pageMetadata("/docs", "How to Use Newsbeat | Prediction Market Signals",
+  "Read your first Newsbeat signal. Check the original story, compare the market reaction and review what counts toward the outcome.");
 
 export default function DocsOverview() {
   return <DocsArticle overview
     eyebrow="Quick guide"
-    title="How Rarebird works"
-    description="Follow a breaking story from the first report to the market that could react."
+    title="How Newsbeat works"
+    description="Check what changed, when the market reacted and whether the news counts under the contract’s rules."
     actions={<PageButton href="/app">Explore signals</PageButton>}
   >
     <DocsSection id="choose-your-path" title="Read your first signal">
@@ -38,6 +38,11 @@ export default function DocsOverview() {
         </li>
       </ol>
       <a className="docs-next" href="/docs/intelligence">What do the signal labels mean? <ArrowRight size={16} aria-hidden="true" /></a>
+    </DocsSection>
+    <DocsSection id="analyzer" title="Start with a market">
+      <p>Paste a Polymarket or Kalshi link into the <a href="/app/analyze">AI analyzer</a>, or upload a screenshot. Your browser reads the image on your device. Check the matched question, outcome and deadline before requesting a brief.</p>
+      <p>When reports are available, the brief explains how they relate to the selected outcome. A report can mention the right asset and still miss the event the contract requires.</p>
+      <p>Use <a href="/dashboard#paper">paper trading</a> to practice with virtual funds. Your positions stay in this browser.</p>
     </DocsSection>
     <aside className="docs-watch-tip">
       <Star aria-hidden="true" />

@@ -1,7 +1,7 @@
 {
   "name": "@rarebird/contracts",
   "version": "0.2.0",
-  "description": "Canonical Rarebird schemas: beats, packs, receipts, errors, tools, seed catalog.",
+  "description": "Canonical Newsbeat schemas: beats, packs, receipts, errors, tools, seed catalog.",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

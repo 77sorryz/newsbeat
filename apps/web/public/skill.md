@@ -1,6 +1,6 @@
-# Rarebird for agents
+# Newsbeat for agents
 
-Rarebird joins identified stock/crypto prices and relevant source-linked reporting using validated TypeSafe AI judgments. The public app, API and MCP are available in free early access when `deployment-mode.json` has `landingOnly: false`. Sign-in and billing remain disabled. Check current snapshot freshness and coverage before describing any asset as current.
+Newsbeat connects prediction market questions with reporting and settlement rules. The read-only agent tools serve stock and crypto evidence scored with TypeSafe AI. Keep the existing rarebird_ tool names. The public app, API and MCP are available in free early access when `deployment-mode.json` has `landingOnly: false`. Sign-in and billing remain disabled. Check current snapshot freshness and coverage before describing any asset as current.
 
 The snapshot implementation advertises five read-only capabilities:
 

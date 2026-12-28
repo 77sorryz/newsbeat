@@ -80,7 +80,7 @@ const story = { report_id: "r1", ticker: "BTC", label: "Bitcoin", title: "TEST O
 test("prediction guidance separates the market price, topic matches and actual resolution-fit judgments", () => {
   const none = polymarketGuidance(polymarket, 0, []);
   assert.equal(none.verdict, "Price-only read"); assert.match(none.evidenceNote, /62\.0¢/); assert.equal(none.quality, "thin");
-  assert.match(none.method, /not a Rarebird probability/);
+  assert.match(none.method, /not a Newsbeat probability/);
   const topic = polymarketGuidance(polymarket, 0, [story]);
   assert.equal(topic.verdict, "Evidence to verify"); assert.equal(topic.quality, "unverified"); assert.match(topic.why, /underlying asset/);
   const rejected = polymarketGuidance(polymarket, 1, [story], { summary: "TEST ONLY no rule match", linkedCount: 0 });

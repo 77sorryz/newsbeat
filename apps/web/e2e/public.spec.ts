@@ -4,7 +4,7 @@ import { expectNoHorizontalOverflow, expectReadable, expectWithinViewportX } fro
 test("the guide explains a signal before offering developer links", async ({ page, api }) => {
   await page.goto("/docs");
   const article = page.locator("#docs-content");
-  await expect(page.getByRole("heading", { name: "How Rarebird works" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "How Newsbeat works" })).toBeVisible();
   await expect(article.locator("ol > li h3")).toHaveText(["Open the story", "Compare the timing", "Read the market rules"]);
   await expect(article.getByRole("link", { name: "Connect an agent" })).toHaveAttribute("href", "/docs/quickstart");
   await expect(article.getByRole("link", { name: "API reference" })).toHaveAttribute("href", "/docs/connect#first-rest-requests");
@@ -60,9 +60,9 @@ test("landing links to prediction markets and explains the limits of a score", a
   const question = page.locator("summary").filter({ hasText: "60¢" });
   await question.focus();
   await question.press("Enter");
-  await expect(page.getByText(/TypeSafe AI evaluates/)).toBeVisible();
-  await page.locator("#faq summary").filter({ hasText: "Kalshi" }).click();
-  await expect(page.locator("#faq").getByText(/pairs supported outcomes automatically/)).toBeVisible();
+  await expect(page.getByText(/That price comes from the market/)).toBeVisible();
+  await page.locator("#faq summary").filter({ hasText: "compare odds across venues" }).click();
+  await expect(page.locator("#faq").getByText(/pairs matching Polymarket and Kalshi contracts automatically/)).toBeVisible();
   await expect(page.locator("#faq").getByText(/enter the Kalshi Yes price in cents/)).toBeVisible();
   await expectNoHorizontalOverflow(page);
 });
@@ -70,7 +70,7 @@ test("landing links to prediction markets and explains the limits of a score", a
 test("the chosen theme changes rendered surfaces and persists across reload and navigation", async ({ page }, testInfo) => {
   const initial = testInfo.project.use.colorScheme === "light" ? "light" : "dark";
   const next = initial === "light" ? "dark" : "light";
-  const expectedCanvas = { dark: "rgb(9, 10, 13)", light: "rgb(247, 248, 251)" };
+  const expectedCanvas = { dark: "rgb(9, 10, 13)", light: "rgb(246, 248, 252)" };
   const body = page.locator("body");
   await page.goto("/");
   await expect(page.locator("html")).toHaveAttribute("data-theme", initial);
@@ -128,7 +128,7 @@ test(`desktop navigation dropdown is keyboard reachable and Escape restores the 
     await expect(nav.getByRole("link", { name: "How it works" })).toHaveAttribute("href", "#prediction-engine");
     await expect(nav.getByRole("link", { name: "Pricing" })).toHaveAttribute("href", "#pricing");
     await expect(nav.getByRole("link", { name: "Docs" })).toHaveAttribute("href", "/docs");
-    await expect(nav.getByRole("link", { name: "Open app" })).toHaveAttribute("href", navigationPath === "/" ? "/dashboard" : "/app");
+    await expect(nav.getByRole("link", { name: "Open app" })).toHaveAttribute("href", "/dashboard");
   } else {
     const developers = nav.getByRole("button", { name: "Developers", exact: true });
     await developers.focus();
@@ -140,8 +140,8 @@ test(`desktop navigation dropdown is keyboard reachable and Escape restores the 
     await expect(panel.getByRole("link", { name: /Documentation/ })).toHaveAttribute("href", "/docs");
     await expect(nav.locator(".rb-home-nav-links > a").filter({hasText:/^(Prediction engine|How it works|Stocks|Crypto|Source code|Jev API|Service status)$/})).toHaveCount(0);
     await expect(panel.getByRole("link", { name: /^(Prediction engine|How it works|Stocks|Crypto|Source code|Jev API|Service status)(?:\s|$)/, includeHidden: true })).toHaveCount(0);
-    await expect(nav.getByRole("link", { name: "Rarebird on GitHub", exact: true, includeHidden: true })).toHaveCount(0);
-    await expect(nav.getByRole("link", { name: "Open app", exact: true })).toHaveAttribute("href", navigationPath === "/" ? "/dashboard" : "/app");
+    await expect(nav.getByRole("link", { name: "Newsbeat on GitHub", exact: true, includeHidden: true })).toHaveCount(0);
+    await expect(nav.getByRole("link", { name: "Open app", exact: true })).toHaveAttribute("href", "/dashboard");
     await expect(nav.getByRole("link", { name: "Docs", exact: true })).toHaveAttribute("href", "/docs");
     await page.keyboard.press("Tab");
     expect(await panel.evaluate(element => element.contains(document.activeElement))).toBe(true);
@@ -183,7 +183,7 @@ test(`mobile navigation is a real keyboard-trapped dialog with Escape, scroll lo
   await expect(dialog.getByRole("link", { name: /^Service status/ })).toHaveAttribute("href", "/status");
   await expect(dialog.getByRole("link", { name: /^Site map/ })).toHaveAttribute("href", "/sitemap");
   if (!navigationPath.startsWith("/app/")) {
-    const appLink = navigationPath === "/" ? "/dashboard" : "/app";
+    const appLink = "/dashboard";
     await expect(dialog.getByRole("link", { name: "Open app", exact: true })).toHaveAttribute("href", appLink);
     await expect(dialog.locator(`a[href="${appLink}"]`)).toHaveCount(1);
   } else {

@@ -11,6 +11,8 @@ type FooterLink = {
 
 const groups = [
   { title: "Explore", links: [
+    { href: "/dashboard", label: "Prediction desk" },
+    { href: "/app/analyze", label: "AI analyzer" },
     { href: EVENTS_HREF, label: "Discover signals" },
     { href: CRYPTO_HREF, label: "Crypto" },
     { href: STOCKS_HREF, label: "Stocks" },
@@ -45,8 +47,8 @@ export default function SiteFooter({ active }: { active: string }) {
     <div className="rb-footer-inner">
       <div className="rb-footer-grid">
         <div className="rb-footer-brand">
-          <a className="rb-footer-home" href="/" aria-label="Rarebird home"><BrandLockup /></a>
-          <p>News and price signals for prediction markets, crypto and stocks.</p>
+          <a className="rb-footer-home" href="/" aria-label="Newsbeat home"><BrandLockup /></a>
+          <p>Check the news behind prediction markets, crypto and stocks.</p>
           <nav aria-label="Community" className="rb-footer-social">
             {(Object.keys(icons) as (keyof typeof icons)[]).map(name =>
               <a key={name} href={PROFILES[name]} aria-label={name} title={name} target="_blank" rel="noopener noreferrer">
@@ -71,7 +73,7 @@ export default function SiteFooter({ active }: { active: string }) {
         </div>
       </div>
       <div className="rb-footer-meta">
-        <p>© {new Date().getUTCFullYear()} Rarebird <span>For research only. Trading involves risk.</span></p>
+        <p>© {new Date().getUTCFullYear()} Newsbeat <span>For research only. Trading involves risk.</span></p>
         <nav aria-label="Legal and site map">
           <a href="/legal/terms">Terms</a><a href="/legal/privacy">Privacy</a><a href="/legal/cookies">Cookies</a>
           <a href="/sitemap" aria-current={active === "/sitemap" ? "page" : undefined}><Map size={15} aria-hidden="true" />Site map</a>

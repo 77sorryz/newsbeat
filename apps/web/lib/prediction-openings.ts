@@ -86,12 +86,12 @@ function addAssetCandidates(candidates: OpeningCandidate[], feed: AttentionAsses
           ? "Hyperliquid one-minute closes stayed within a 0.5% range around publication. There are too few comparable odds samples to check the market reaction."
           : entry.development?.sample_watch
           ? "Prices sampled before and after the report varied by less than 0.5%. Moves between samples may be missed. Odds remain unverified."
-          : `The newest accepted report is “${report.title.slice(0, 220)}”. Its identity, relevance and materiality scores pass Rarebird's evidence gates, but there is no combined attention assessment for this asset yet.`,
+          : `The newest accepted report is “${report.title.slice(0, 220)}”. Its identity, relevance and materiality scores pass Newsbeat's evidence gates, but there is no combined attention assessment for this asset yet.`,
         nextCheck: "Read the original report and wait for a measured market response.",
         risk: "A relevant headline alone is not a forecast; the market may already reflect it.",
         quality: "unverified", qualityLabel: "Evidence only · unverified",
         evidenceNote: `${report.source} · accepted Jev report scores`,
-        method: "Jev scores the report. Rarebird checks available price and odds samples separately. Neither provides an outcome probability.",
+        method: "Jev scores the report. Newsbeat checks available price and odds samples separately. Neither provides an outcome probability.",
       };
       candidates.push({
         id: `asset:${discovery.beat_id}`, kind: guidance.kind as "stock" | "crypto", categoryLabel: CATEGORY[guidance.kind as OpeningKind],

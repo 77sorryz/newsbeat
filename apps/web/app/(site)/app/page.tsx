@@ -5,7 +5,7 @@ import WorkspaceShell from "@/components/site/workspace-shell";
 import PredictionFrontpage from "@/components/site/prediction-frontpage";
 import { pageMetadata } from "@/lib/seo";
 
-export const metadata = pageMetadata("/app", "Market attention | Rarebird",
+export const metadata = pageMetadata("/app", "Market attention | Newsbeat",
   "Discover stock and crypto news and market moves selected with TypeSafe AI. Compare the reporting with prices and odds on Polymarket and Hyperliquid.");
 export default async function AppPage({ searchParams }: { searchParams: Promise<WorkspaceQuery> }) {
   const query = await searchParams;

@@ -35,7 +35,7 @@ test("homepage excerpts use exact saved assessment identity, score, evidence and
   assert.match(html, /href="\/app\/crypto\?beat=b_06c91290de1c#asset-window"/);
   assert.match(html, /href="https:\/\/example.test\/report"/);
   assert.match(html, /not probabilities or price forecasts/);
-  assert.doesNotMatch(html, /<textarea|<form|aria-label="Ask Rarebird"/);
+  assert.doesNotMatch(html, /<textarea|<form|aria-label="Ask Newsbeat"/);
 });
 
 test("expired, future and failed snapshots never masquerade as current homepage findings", () => {

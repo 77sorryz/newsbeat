@@ -23,7 +23,7 @@ export async function requestAgent(input: AgentRequest, signal?: AbortSignal): P
     method: "POST", headers: { "Content-Type": "application/json" }, cache: "no-store", signal,
     body: JSON.stringify(input),
   });
-  if (!response.ok) throw new Error(response.status === 429 ? "Rarebird is busy. Try again shortly." : "The agent could not complete this check. Try again.");
+  if (!response.ok) throw new Error(response.status === 429 ? "Newsbeat is busy. Try again shortly." : "The agent could not complete this check. Try again.");
   const data = await response.json() as AgentResponse;
   if (data.agent_version !== "market-agent-v1" || !Array.isArray(data.evidence) || !Array.isArray(data.tools)) throw new Error("The agent response could not be read.");
   signal?.throwIfAborted();

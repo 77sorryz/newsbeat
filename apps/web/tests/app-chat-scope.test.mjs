@@ -56,7 +56,7 @@ test("the research guide links to attention and preserves agent and REST questio
   assert.match(html, /href="\/app\/crypto#market-attention"/);
   assert.match(html, /rarebird_research/);
   assert.match(html, /api\/v3\/research/);
-  assert.doesNotMatch(html, /<textarea\b|<form\b|ask-rarebird|Open Ask Rarebird|Ask inside the market workspace/);
+  assert.doesNotMatch(html, /<textarea\b|<form\b|ask-rarebird|Open Ask Newsbeat|Ask inside the market workspace/);
 });
 
 test("legacy Ask bookmarks open market attention and retain exact stock, crypto and ambiguous scope", async () => {

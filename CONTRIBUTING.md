@@ -1,4 +1,4 @@
-# Contributing to Rarebird
+# Contributing to Newsbeat
 
 Use Node.js 22+ and npm workspaces. No database or paid credentials are needed.
 

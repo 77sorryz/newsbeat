@@ -107,10 +107,10 @@ export function hyperliquidGuidance(contract: HyperliquidWorkspaceContract): Inv
     ? `One book sample${thin ? " · thin book" : ""} · need another`
     : move ? `${duration(odds.elapsed_seconds)} · mark and book aligned` : `${duration(odds.elapsed_seconds)} · book only, mark not aligned`;
   if (!quote) return { ...basic, verdict: "No read yet", tone: "unclear", headline: "A valid order book is unavailable",
-    why: "Without a two-sided quote, Rarebird will not derive a midpoint, spread or edge.", nextCheck: "Refresh after the next saved batch.",
+    why: "Without a two-sided quote, Newsbeat will not derive a midpoint, spread or edge.", nextCheck: "Refresh after the next saved batch.",
     risk: "Missing numbers are withheld, never filled from another venue.", quality: "thin", qualityLabel: "Insufficient data", evidenceNote };
   if (!odds) return { ...basic, verdict: "Still forming", tone: "watch", headline: "One book sample is not a signal yet",
-    why: `The first book snapshot is stored${thin ? `, but liquidity is already thin: ${thin}` : ""}. Rarebird needs a second sample to compare odds and the underlying.`,
+    why: `The first book snapshot is stored${thin ? `, but liquidity is already thin: ${thin}` : ""}. Newsbeat needs a second sample to compare odds and the underlying.`,
     nextCheck: "Refresh after the next saved batch to compare the odds.", risk: "Do not read direction into a single midpoint.",
     quality: "thin", qualityLabel: "Insufficient history", evidenceNote };
   if (quote.thin_book.active) {
@@ -145,7 +145,7 @@ export function hyperliquidGuidance(contract: HyperliquidWorkspaceContract): Inv
 export type JudgedResolutionEvidence = { summary: string; linkedCount: number };
 const sidePrice = (price: number) => `${(price * 100).toFixed(1)}¢`;
 
-/** A probability shown here is the market's own quote, never a Rarebird forecast. */
+/** A probability shown here is the market's own quote, never a Newsbeat forecast. */
 export function polymarketGuidance(market: PredictionMarket, sideIndex: number, stories: PredictionEvidence[], judged?: JudgedResolutionEvidence | null): InvestorGuidance {
   const outcome = market.outcomes[sideIndex] ?? market.outcomes[0];
   const hasEvidence = stories.length > 0;
@@ -153,7 +153,7 @@ export function polymarketGuidance(market: PredictionMarket, sideIndex: number, 
     quality: (judged ? judged.linkedCount ? "developing" : "thin" : hasEvidence ? "unverified" : "thin") as EvidenceQuality,
     qualityLabel: judged ? judged.linkedCount ? "Resolution-fit checked" : "No resolution match" : hasEvidence ? "Topics only · unverified" : "No matched headline",
     evidenceNote: outcome ? `Market-implied ${outcome.name} ${sidePrice(outcome.price)} · crowd price, not a forecast` : "Outcome price unavailable",
-    method: "The cents price is the market's implied odds for its named outcome, not a Rarebird probability. Reports are accepted asset evidence and are not presumed to match the contract's resolution rule. Only the explicit manual check evaluates resolution fit." };
+    method: "The cents price is the market's implied odds for its named outcome, not a Newsbeat probability. Reports are accepted asset evidence and are not presumed to match the contract's resolution rule. Only the explicit manual check evaluates resolution fit." };
   if (judged?.linkedCount) return { ...base, verdict: "Evidence to weigh", tone: "watch",
     headline: `${judged.linkedCount} report${judged.linkedCount === 1 ? "" : "s"} linked to this resolution`,
     why: clean(judged.summary) || "The manual check linked at least one report to the contract's resolution rule.",
@@ -164,9 +164,9 @@ export function polymarketGuidance(market: PredictionMarket, sideIndex: number, 
     nextCheck: "Wait for evidence that addresses the rule directly.", risk: "This is not a negative prediction; it means no link was established." };
   if (hasEvidence) return { ...base, verdict: "Evidence to verify", tone: "watch",
     headline: `${stories.length} topic-linked report${stories.length === 1 ? "" : "s"} need a rule check`,
-    why: `Accepted reporting is linked to the underlying asset. Rarebird has not verified whether it concerns this contract's exact event and time window.`,
+    why: `Accepted reporting is linked to the underlying asset. Newsbeat has not verified whether it concerns this contract's exact event and time window.`,
     nextCheck: "Read the source against the resolution rule before relying on it.", risk: "A relevant headline can still point the wrong way — or be unrelated to settlement." };
   return { ...base, verdict: "Price-only read", tone: "watch", headline: "No matched report — the crowd price is the only signal",
     why: "No accepted reporting matched this question in the saved feed. Missing coverage is not proof that nothing happened.",
-    nextCheck: "Read the resolution rule and wait for a matched catalyst.", risk: "The market's cents are not a Rarebird forecast." };
+    nextCheck: "Read the resolution rule and wait for a matched catalyst.", risk: "The market's cents are not a Newsbeat forecast." };
 }

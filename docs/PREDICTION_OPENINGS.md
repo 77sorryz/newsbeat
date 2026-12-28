@@ -94,7 +94,7 @@ return `409`. Search text stays in the browser.
 1. The route checks activation and candidate availability. An optional Gateway
    balance check can select the Jev-only path. An inconclusive probe leaves
    Astra eligible.
-2. With TypeSafe configured and fresh inputs, Rarebird reserves one daily
+2. With TypeSafe configured and fresh inputs, Newsbeat reserves one daily
    slot in `rarebird/v1/prediction-opening-usage.json` using a conditional write.
    An uncertain upstream result still counts toward the daily limit.
 3. Jev 1.16 (`jev-1.16.0`) judges direction, strength, fit and possible surprise
@@ -134,7 +134,7 @@ adapter's existing 20-second deadline. Failed or ambiguous attempts consume
 their reserved slot; the endpoint does not blindly retry.
 
 The app is free during early access. AI briefs draw from the shared daily
-allowance above. Starting in 2027, Rarebird plans to offer unlimited app
+allowance above. Starting in 2027, Newsbeat plans to offer unlimited app
 usage, including AI briefs, for **$3.99 per month** (`APP_MONTHLY_PRICE` in
 `apps/web/lib/pricing.ts`). The separate planned API and MCP request rates
 are listed on the [pricing page](https://www.rarebird.network/pricing#agents).

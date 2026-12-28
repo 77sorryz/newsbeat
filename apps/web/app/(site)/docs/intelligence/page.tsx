@@ -3,7 +3,7 @@ import CopyButton from "@/components/site/copy-button";
 import DocsArticle, { DocsSection } from "@/components/site/docs-article";
 import { InsetPanel, PageButton, TerminalPanel } from "@/components/site/public-page";
 
-export const metadata = pageMetadata("/docs/intelligence", "How to Read a Rarebird Signal",
+export const metadata = pageMetadata("/docs/intelligence", "How to Read a Newsbeat Signal",
   "Understand early signals, price watches and TypeSafe AI scores. Compare the story with market odds and check the evidence.");
 const REQUEST = 'curl -s "https://www.rarebird.network/api/v3/asset?asset=b_bb964843350e"';
 
@@ -24,7 +24,7 @@ export default function IntelligenceDocs() {
       <InsetPanel className="docs-callout">
         <p>For example, <strong>90/100 relevance</strong> means a story closely matches the asset. A <strong>60¢ Yes</strong> quote shows how the market priced the outcome at that moment. Neither number guarantees a result.</p>
       </InsetPanel>
-      <p>Rarebird uses attention scores to rank signals for review. Check the source, time and size of the move before drawing a conclusion.</p>
+      <p>Newsbeat uses attention scores to rank signals for review. Check the source, time and size of the move before drawing a conclusion.</p>
     </DocsSection>
     <DocsSection id="useful-evidence" title="What would settle the market?">
       <p>Read the contract’s rules on the venue. Check the deadline, time zone and the source that decides the outcome. A report can be relevant yet leave the exact question open.</p>

@@ -11,7 +11,7 @@ export const AGENT_SETUP_HREF = "/docs/quickstart";
 export const WORKSPACE_LINKS = [
   { href: CRYPTO_HREF, label: "Crypto", description: "Crypto signals, market response and source-linked news" },
   { href: STOCKS_HREF, label: "Stocks", description: "Stock signals, emerging events and source-linked news" },
-  { href: MARKETS_HREF, label: "Prediction markets", description: "Compare Polymarket and Hyperliquid contracts, prices and evidence" },
+  { href: MARKETS_HREF, label: "Prediction markets", description: "Compare odds on Polymarket and Kalshi and research Hyperliquid contracts" },
 ] as const;
 
 export const SITE_LINKS = [
@@ -27,7 +27,7 @@ export const NAVIGATION_LINKS = [
   { href: AGENT_SETUP_HREF, label: "Connect your agent", description: "Add the MCP URL and test your first call" },
   ...SITE_LINKS.filter(link => link.href !== EVENTS_HREF),
   { href: "/status", label: "Service status", description: "Check service availability and recent checks" },
-  { href: "/faq", label: "Help & FAQ", description: "Answers about Rarebird and its coverage" },
+  { href: "/faq", label: "Help & FAQ", description: "Answers about Newsbeat and its coverage" },
   { href: "/sitemap", label: "Site map", description: "All markets, tools and resources" },
 ] as const;
 

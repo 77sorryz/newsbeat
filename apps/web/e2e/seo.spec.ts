@@ -16,7 +16,7 @@ test("public pages expose canonical metadata and brand identity in server HTML",
     expect(new URL((await canonicalTag.getAttribute("href"))!).href).toBe(canonical);
     expect(new URL((await page.locator('meta[property="og:url"]').getAttribute("content"))!).href).toBe(canonical);
     const title = await page.title();
-    expect(title).toContain("Rarebird");
+    expect(title).toContain("Newsbeat");
     expect(titles.has(title), `unique title for ${path}`).toBe(false); titles.add(title);
     await expect(page.locator('meta[property="og:title"]')).toHaveAttribute("content", title);
     await expect(page.locator('meta[name="twitter:title"]')).toHaveAttribute("content", title);

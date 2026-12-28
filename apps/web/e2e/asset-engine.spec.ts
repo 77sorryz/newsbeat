@@ -5,7 +5,7 @@ for (const [path, beat, destination, title] of [["/app/engine", AAPL.beat_id, "s
     await page.goto(`${path}?beat=${beat}`);
     await expect(page).toHaveURL(new RegExp(`/app/${destination}\\?beat=${beat}`));
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(title!);
-    const nav = page.getByRole("navigation", { name: "Rarebird workspace", exact: true });
+    const nav = page.getByRole("navigation", { name: "Newsbeat workspace", exact: true });
     for (const section of ["Stocks", "Crypto"]) {
       const link = nav.getByRole("link", { name: section, exact: true });
       await expect(link).toHaveAttribute("href", `/app/${section.toLowerCase()}`);

@@ -66,7 +66,7 @@ function ExampleCall({ example, transport, origin }: { example: Example; transpo
         <pre className="rb-agent-code" tabIndex={0} role="region" aria-label={transport + " request code"}><code>{request}</code></pre>
         <div className="rb-agent-run-row">
           <button className="rb-page-button rb-page-button--primary" type="button" onClick={() => void run()} disabled={preview?.status === "loading"}>
-            <Play size={14} aria-hidden="true" /> {preview?.status === "loading" ? "Reading Rarebird…" : "Run REST sample"}
+            <Play size={14} aria-hidden="true" /> {preview?.status === "loading" ? "Reading Newsbeat…" : "Run REST sample"}
           </button>
         </div>
       </TerminalPanel>
@@ -85,7 +85,7 @@ function ExampleCall({ example, transport, origin }: { example: Example; transpo
         : preview?.status === "error" ? "The sample could not be read. No complete response is available. You can try again."
         : preview?.status === "ready" ? preview.ok
           ? "Public REST request completed. Read the response status, holds and freshness before using its data."
-          : `Rarebird returned HTTP ${preview.code}. The returned body is shown above; an unavailable response is not a successful result.`
+          : `Newsbeat returned HTTP ${preview.code}. The returned body is shown above; an unavailable response is not a successful result.`
         : "Nothing runs until you choose Run REST sample. The button sends one read-only REST GET, whichever request format is selected."}
     </p>
   </>;

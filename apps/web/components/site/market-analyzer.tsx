@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, ArrowUpRight, BookOpen, ChevronRight, CircleHelp, Compass, House, ImagePlus, LockKeyhole, RefreshCw, ScanLine, Search, Sparkles, WalletCards, Zap } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUpRight, ArrowLeftRight, BookOpen, ChevronRight, CircleHelp, Clock3, Compass, FileText, House, ImagePlus, Link2, LockKeyhole, RefreshCw, ScanLine, Sparkles, WalletCards, Zap } from "lucide-react";
 import type { OpenedPrediction } from "@rarebird/api";
 import { confirmedOpening, evidenceVerdict, scanDesk, type ScanMarket } from "@/lib/scan-markets";
 import { MarketPicker } from "./scan-picker";
@@ -9,14 +9,14 @@ import { requestOpening } from "@/lib/request-opening";
 import { useOpeningSnapshot } from "./use-opening-snapshot";
 import PaperBook from "./paper-book";
 import ScanArt from "./scan-art";
-import BrandMark, { BrandLockup } from "./brand-mark";
+import { BrandLockup } from "./brand-mark";
 import "./market-analyzer.css";
 
 const formatTime = (iso: string) => new Date(iso).toLocaleString("en-US", {
   month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "UTC", hour12: false,
 }) + " UTC";
 
-function ScanInput({ onSearch }: { onSearch: (text: string) => void }) {
+function ScanInput({ onSearch, home }: { onSearch: (text: string) => void; home: boolean }) {
   const file = useRef<HTMLInputElement>(null);
   const control = useRef<AbortController | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
@@ -63,9 +63,10 @@ function ScanInput({ onSearch }: { onSearch: (text: string) => void }) {
 
   return <section className="scan-panel scan-input" aria-label="Find a market">
     <div className="scan-list-title">
-      <h2><i className="scan-mini"><ScanLine size={17}/></i>AI analyzer</h2>
+      <h2>{home ? <a href="#scanner">AI analyzer <ArrowUpRight size={18}/></a> : "Find a market"}</h2>
       <details className="scan-how"><summary><CircleHelp size={15}/>How it works</summary>
-        <p>Include the question, deadline and outcome in your screenshot. Choose a contract, then ask TypeSafe AI to compare recent reports with its rules. If the evidence is thin, Rarebird will say so.</p></details>
+        <p>Include the question, outcome and deadline. Choose the matching contract, then ask TypeSafe AI to check the reporting against its rules. Newsbeat flags gaps in the evidence.</p>
+      </details>
     </div>
     <input type="file" accept="image/png,image/jpeg,image/webp" hidden ref={file} aria-label="Market screenshot"
       onChange={event => {
@@ -78,27 +79,30 @@ function ScanInput({ onSearch }: { onSearch: (text: string) => void }) {
       onDragLeave={() => setDragging(false)}
       onDrop={e => { e.preventDefault(); setDragging(false); if (e.dataTransfer.files[0]) void scan(e.dataTransfer.files[0]); }}>
       <ScanArt />
-      {progress === null ? <>
-        <h2>Drop a market screenshot</h2>
-        <p>Paste an image or choose one from your device.</p>
-        <button type="button" className="scan-primary" onClick={()=>file.current?.click()}><ImagePlus size={19}/>Upload a screenshot</button>
-        <small>PNG, JPG or WebP · Up to 10 MB</small>
-      </> : <>
-        <h2 role="status">Reading on your device…</h2>
-        <progress aria-label="Reading screenshot" max={1} value={progress} />
-        <button type="button" className="scan-cancel" onClick={cancel}>Cancel scan</button>
-      </>}
+      <div>
+        {progress === null ? <>
+          <button type="button" className="scan-primary" onClick={()=>file.current?.click()}><ImagePlus size={19}/>Upload a screenshot</button>
+          <p>Drop or paste an image here</p>
+          <small>PNG, JPG or WebP · Up to 10 MB</small>
+        </> : <>
+          <h3 role="status">Reading on your device…</h3>
+          <progress aria-label="Reading screenshot" max={1} value={progress} />
+          <button type="button" className="scan-cancel" onClick={cancel}>Cancel scan</button>
+        </>}
+      </div>
     </div>
     {error && <p className="scan-error" role="alert">{error}</p>}
-    <button className="scan-browse" type="button" onClick={()=> {cancel();onSearch("");}}><Compass size={18}/>Browse markets</button>
     <form onSubmit={event => {event.preventDefault(); if (query.trim()) { cancel(); setError(""); onSearch(query.trim()); }}}>
       <label htmlFor="market-scan-text">Or paste a link or market question</label>
-      <div className="scan-search"><Search size={18}/><input autoComplete="off" id="market-scan-text" maxLength={700}
-        value={query} onChange={e => setQuery(e.target.value)} placeholder="Will Bitcoin reach…" />
+      <div className="scan-search"><Link2 size={19}/><input autoComplete="off" id="market-scan-text" maxLength={700}
+        value={query} onChange={e => setQuery(e.target.value)} placeholder="Polymarket or Kalshi" />
         <button type="submit" disabled={!query.trim()} aria-label="Find market"><ArrowRight size={20}/></button>
       </div>
     </form>
-    <div className="scan-privacy"><LockKeyhole size={14}/>Screenshots stay on this device.</div>
+    <div className="scan-under">
+      <div className="scan-privacy"><LockKeyhole size={14}/>Screenshots stay on this device.</div>
+      <button className="scan-link" type="button" onClick={()=> {cancel();onSearch("");}}><Compass size={17}/>Browse markets</button>
+    </div>
   </section>;
 }
 
@@ -117,7 +121,7 @@ function Analysis({ result, subject }: { result: OpenedPrediction; subject: stri
     <ul>{brief.watch.map((item, i) => <li key={i}>{item}</li>)}</ul>
     <strong>What would change this view</strong>
     <p>{brief.wrong_if}</p>
-    <small>Evidence at {formatTime(result.generated_at)}. This is a reading of the news, not a probability of winning.</small>
+    <small>Evidence at {formatTime(result.generated_at)}. This assessment describes how the news affects the case.</small>
   </section>;
 }
 
@@ -175,7 +179,7 @@ function MarketDetail({ row, onBack, reads }: { row: ScanMarket; onBack: () => v
       <span>{row.kind === "kalshi" ? "Ask" : "Market price"} · {formatTime(row.observedAt)}</span>
     </div>
     {row.yesAsk != null && row.yesBid != null && <div className="scan-book">
-      <span>Yes ask <b>{row.yesAsk}¢</b></span><span>No ask <b>{+(100 - row.yesBid).toFixed(2)}¢</b></span>
+      <span data-outcome="yes">Yes ask <b>{row.yesAsk}¢</b></span><span data-outcome="no">No ask <b>{+(100 - row.yesBid).toFixed(2)}¢</b></span>
     </div>}
     <details><summary>Settlement rules{row.endsAt && " · " + formatTime(row.endsAt)}</summary>
       <p>{row.rules || "Open the original market for its resolution conditions."}</p></details>
@@ -187,7 +191,7 @@ function MarketDetail({ row, onBack, reads }: { row: ScanMarket; onBack: () => v
         <span>{r.title} <ArrowUpRight size={14}/></span>
       </a>)}
     </section>}
-    <div aria-live="polite">
+    <div className="scan-analysis" aria-live="polite">
       {result ? <Analysis result={result} subject={row.subject}/> : !row.opening || row.opening.resolution?.truncated ?
         <div className="scan-verdict"><h3>No clear lean</h3><p>{!row.rules || row.opening?.resolution?.truncated
           ? "The saved rules are incomplete. Check the original market for the exact conditions."
@@ -197,11 +201,11 @@ function MarketDetail({ row, onBack, reads }: { row: ScanMarket; onBack: () => v
           <button type="button" className="scan-primary" onClick={analyze} disabled={busy}>
             <Sparkles size={18}/>{busy ? "Checking the evidence…" : "Analyze this market"}
           </button>
-          <p>Confirm the question and outcome above. One AI brief uses the shared daily allowance.</p>
+          <p>Check the outcome and deadline first. Each new brief uses one daily AI request.</p>
         </>}
       {error && <p role="alert" className="scan-error">{error}</p>}
     </div>
-    {!!evidence.length && <section className="scan-evidence"><h3>Related news</h3>
+    {!!evidence.length && <section className="scan-evidence"><h3><FileText size={18}/>Related news</h3>
       {evidence.map(r=><a target="_blank" rel="noopener noreferrer" key={r.report_id} href={r.url}>
         <small>{r.source} · {formatTime(r.published_at)}</small>
         <span>{r.title} <ArrowUpRight size={14}/></span>
@@ -259,13 +263,16 @@ function Picks({ desk, loading, all, pick, browse }: {
     ...(filter === "Reporting" ? [] : posts.map(post => ({ post, at: Date.parse(post.published_at) }))),
   ].sort((a,b) => b.at - a.at);
   const fallback = !linked.length && !posts.length && filter === "All";
-  const limit = all ? count : 4;
+  const limit = all ? count : 6;
   function marketCard(m: ScanMarket, report?: OpenedPrediction["evidence"][number]) {
     return <button type="button" className="scan-pick" key={m.id} onClick={() => pick(m)}>
-      <small><i data-venue={m.kind}/>{m.categoryLabel}<ArrowUpRight size={15}/></small>
+      <small><i data-venue={m.kind}/>{m.categoryLabel}<ArrowUpRight size={16}/></small>
       <strong>{m.title}</strong>
-      <span className="pick-facts">{report ? <><b>{report.source} · {formatTime(report.published_at)}</b>{report.title}</> : "Checked " + formatTime(m.observedAt)}</span>
-      <span className="scan-pick-end">{m.subject}{m.kind === "kalshi" ? " ask" : ""} <b>{m.value}</b></span>
+      {report && <span className="pick-facts"><b>{report.source} · {formatTime(report.published_at)}</b>{report.title}</span>}
+      <span className="scan-pick-end">
+        <span>{m.subject}{m.kind === "kalshi" ? " ask" : ""} <b>{m.value}</b></span>
+        <small>{new Date(m.observedAt).toISOString().slice(11,16)} UTC</small>
+      </span>
     </button>;
   }
   return <section className="scan-picks">
@@ -282,9 +289,9 @@ function Picks({ desk, loading, all, pick, browse }: {
       ? posts.length ? "Posts from the last hour. TypeSafe AI checks relevance. The claims still need independent reporting."
         : "No qualifying X posts in this snapshot. Coverage may be incomplete."
       : filter === "Reporting" && !linked.length ? "No current reports match the available markets."
-      : !fallback ? "Recent stories first. Related contracts share a subject and may have different settlement rules."
+      : !fallback ? "Newest stories first. Check each contract’s rules before drawing a conclusion."
       : !markets.length ? "No current quotes in this snapshot. Refresh or explore the signal feed."
-      : "No current news matches. You can still review these contracts."}</p>
+      : "No recent stories match these contracts yet."}</p>
     {filter === "X leads" && !loading && <p className="scan-inbox">{status ?? "No recent Agent Reach status available."}</p>}
     <div className="scan-pick-grid">
       {!loading && (fallback ? markets.slice(0,limit).map(m => marketCard(m)) : featured.slice(0,limit).map(item =>
@@ -296,9 +303,31 @@ function Picks({ desk, loading, all, pick, browse }: {
   </section>;
 }
 
+type Venue = ScanMarket["kind"];
+
+function BrowseVenues({ markets, browse, loading }: {
+  markets: ScanMarket[]; browse: (venue: Venue) => void; loading: boolean;
+}) {
+  return <aside className="scan-panel scan-venues">
+    <h2>Explore by venue</h2>
+    {(["polymarket", "kalshi"] as const).map(venue => {
+      const count = markets.filter(m => m.kind === venue).length;
+      return <button type="button" key={venue} className="scan-venue" onClick={() => browse(venue)} disabled={!count || loading}>
+        <i data-venue={venue}/><span>{venue === "polymarket" ? "Polymarket" : "Kalshi"}</span>
+        <small>{loading ? "Checking…" : count ? count.toLocaleString("en-US") + (count === 1 ? " market" : " markets") : "No quotes"}</small>
+        <ChevronRight size={16}/>
+      </button>;
+    })}
+    <div className="scan-shortcuts">
+      <a href="/app/markets"><ArrowLeftRight size={20}/>Compare odds<ArrowUpRight size={16}/></a>
+      <a href="#paper"><WalletCards size={21}/>Paper trading<ArrowRight size={16}/></a>
+    </div>
+  </aside>;
+}
+
 export default function MarketAnalyzer({ initial = "scanner" }: { initial?: Panel }) {
   const [panel,setPanel] = useState(initial);
-  const [picker,setPicker] = useState<string|null>(null);
+  const [picker,setPicker] = useState<{ query: string; venue?: Venue } | null>(null);
   useEffect(() => {
     const setTab = () => {
       if (location.hash === "#analyzer-main") return;
@@ -327,7 +356,7 @@ export default function MarketAnalyzer({ initial = "scanner" }: { initial?: Pane
     document.addEventListener("visibilitychange", expire);
     return () => { clearTimeout(timer); document.removeEventListener("visibilitychange", expire); };
   }, [deadline, setNow]);
-  const browse = () => setPicker("");
+  const browse = () => setPicker({ query: "" });
   function pick(row: ScanMarket) {
     setPicker(null);
     setPicked(row.id);
@@ -339,40 +368,33 @@ export default function MarketAnalyzer({ initial = "scanner" }: { initial?: Pane
     reads.current.clear();
     setRevision(value => value + 1);
   }
-  const input = <ScanInput onSearch={setPicker}/>;
+  const input = <ScanInput onSearch={query => setPicker({ query })} home={panel === "home"}/>;
   const paper = <PaperBook markets={markets} selected={selected}/>;
+  const venues = <BrowseVenues markets={markets} loading={loading} browse={venue => setPicker({ query: "", venue })}/>;
+  const latest = markets.reduce((at, row) => Math.max(at, Date.parse(row.observedAt)), 0);
+  const title = panel === "home" ? "Prediction desk" : panel === "scanner" ? "Market analyzer" : panel === "picks" ? "Market picks" : "Paper trading";
   return <div className="scan-page">
     <a className="scan-skip" href="#analyzer-main">Skip to content</a>
-    <nav className="scan-rail" aria-label="Prediction workspace">
-      <a href="/" className="scan-brand" aria-label="Rarebird home"><BrandMark size={42}/></a>
-      {panels.map(([key, title, Icon])=><a key={key} href={"#" + key} aria-current={panel === key ? "page" : undefined}
-        onClick={() => {if (key === "scanner") setPicked(null);}}><Icon size={22}/>{title}</a>)}
-      <a href="/app"><Compass size={22}/>Signals</a>
-    </nav>
-    <main id="analyzer-main" className="scan-main" tabIndex={-1} ref={workspace}>
-      <header className="scan-head">
-        <a href="/" aria-label="Rarebird home"><BrandLockup/></a>
-        <h1>{panel === "home" ? "Prediction desk" : panel === "scanner" ? "Market analyzer" : panel === "picks" ? "Market picks" : "Paper trading"}</h1>
-        <button type="button" className="scan-refresh" title="Refresh markets" aria-label="Refresh market data" disabled={loading || !!cooldown} onClick={refresh}><RefreshCw size={17}/></button>
+    <header className="scan-head">
+      <div className="scan-bar">
+        <a href="/" className="scan-brand" aria-label="Newsbeat home"><BrandLockup/></a>
+        <nav className="scan-rail" aria-label="Prediction workspace">
+          {panels.map(([key, name, Icon])=><a key={key} href={"#" + key} aria-current={panel === key ? "page" : undefined}
+            onClick={() => {if (key === "scanner" || key === "home") setPicked(null);}}><Icon size={20}/>{name}</a>)}
+          <a href="/app"><Compass size={20}/>Signals</a>
+        </nav>
+        <button type="button" className="scan-refresh" title="Refresh markets" aria-label="Refresh market data"
+          disabled={loading || !!cooldown} aria-busy={loading} onClick={refresh}><RefreshCw size={17}/></button>
         <a href="/app" className="scan-feed-link">Explore signals <ArrowUpRight size={16}/></a>
-      </header>
+      </div>
+    </header>
+    <main id="analyzer-main" className="scan-main" tabIndex={-1} ref={workspace}>
+      <div className="scan-heading">
+        <h1>{title}</h1>
+        {latest > 0 && !loading && <span><Clock3 size={15}/>Latest quote <time dateTime={new Date(latest).toISOString()}>{new Date(latest).toISOString().slice(11,16)} UTC</time></span>}
+      </div>
       {(cooldown || failed) && <p className="scan-expired" role="status">{cooldown || "Markets are unavailable. Try refreshing in a moment."}</p>}
-      {panel === "home" && <>
-        <div className="scan-launch">
-          <a href="#scanner" onClick={() => setPicked(null)}>
-            <div className="scan-launch-art"><ScanArt/></div>
-            <strong>AI analyzer <ArrowRight size={20}/></strong>
-            <p>Scan a screenshot or paste a market link to check the news.</p>
-          </a>
-          <a href="#paper">
-            <div className="scan-launch-art"><div className="scan-ticket" aria-hidden="true"><WalletCards size={47}/><span>Yes</span><span>No</span></div></div>
-            <strong>Paper trading <ArrowRight size={20}/></strong>
-            <p>Practice a position with virtual money and current bid and ask prices.</p>
-          </a>
-        </div>
-        <div className="scan-mobile">{input}</div>
-        <a className="scan-ribbon" href="/app/markets"><span><Zap size={19}/>Compare odds</span><span>Polymarket & Kalshi <ChevronRight size={17}/></span></a>
-      </>}
+      {panel === "home" && <div className="scan-launch">{input}{venues}</div>}
       {(panel === "home" || panel === "picks") && <Picks desk={desk} loading={loading} all={panel === "picks"} pick={pick} browse={browse}/>}
       {panel === "scanner" && <div className="scan-stage" data-detail={!!selected}>
         {selected ? <>
@@ -381,13 +403,21 @@ export default function MarketAnalyzer({ initial = "scanner" }: { initial?: Pane
         </> : <>
           {picked && <p className="scan-expired" role="status">This quote expired. Refresh the markets to look for a new one.</p>}
           {input}
+          <aside className="scan-panel scan-guide">
+            <h2>What you’ll learn</h2>
+            <ol>
+              <li><strong>Which market matches?</strong><p>Confirm the venue, question and deadline against current contracts.</p></li>
+              <li><strong>What does the news change?</strong><p>Check related reports. Request a TypeSafe AI brief when the rules and sources are available.</p></li>
+              <li><strong>What’s at stake?</strong><p>Practice a Yes or No position with virtual funds and the current bid and ask.</p></li>
+            </ol>
+          </aside>
         </>}
       </div>}
       {panel === "paper" && <div className="scan-practice">
         <button className="scan-primary" onClick={browse}><Compass size={18}/>Choose a market</button>{paper}
-        <a className="scan-link" href="/docs"><BookOpen size={16}/>How Rarebird works</a>
+        <a className="scan-link" href="/docs"><BookOpen size={16}/>How Newsbeat works</a>
       </div>}
-      {picker !== null && <MarketPicker cooldown={cooldown} initial={picker} loading={loading} onPick={pick} markets={markets} onClose={()=>setPicker(null)} refresh={refresh} />}
+      {picker !== null && <MarketPicker cooldown={cooldown} initial={picker.query} venue={picker.venue} loading={loading} onPick={pick} markets={markets} onClose={()=>setPicker(null)} refresh={refresh} />}
     </main>
   </div>;
 }

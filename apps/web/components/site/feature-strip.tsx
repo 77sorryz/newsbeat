@@ -11,8 +11,8 @@ const DEFAULT_ITEMS: FeatureStripItem[] = [
 const ICONS = [Newspaper, ShieldCheck, Cpu, ChartNoAxesCombined];
 
 /** The landing page's four-step feature strip, reused on every public page and in the app. */
-export default function FeatureStrip({ items = DEFAULT_ITEMS, intro = "How Rarebird checks a signal", className = "" }: { items?: FeatureStripItem[]; intro?: string | null; className?: string }) {
-  return <section className={`rb-feature-strip ${className}`.trim()} aria-label="How Rarebird works">
+export default function FeatureStrip({ items = DEFAULT_ITEMS, intro = "How Newsbeat checks a signal", className = "" }: { items?: FeatureStripItem[]; intro?: string | null; className?: string }) {
+  return <section className={`rb-feature-strip ${className}`.trim()} aria-label="How Newsbeat works">
     {intro && <p className="rb-feature-strip-intro">{intro}</p>}
     <ol className="rb-feature-strip-grid">
       {items.slice(0, 4).map((item, index) => {

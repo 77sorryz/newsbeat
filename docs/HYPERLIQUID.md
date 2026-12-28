@@ -1,4 +1,4 @@
-# Hyperliquid and Polymarket in Rarebird
+# Hyperliquid and Polymarket in Newsbeat
 
 **Implementation proposal · 17 December 2026 · Read-only first release**
 
@@ -6,7 +6,7 @@ A trader following BTC should be able to answer one question in a single window.
 
 > BTC just moved. Which contracts are close to their threshold, how did the odds change, and what would 100 shares actually cost at the displayed prices?
 
-Bring Hyperliquid perpetuals and HIP-4 prediction markets into the existing Rarebird market workspace alongside Polymarket. Reuse the news feed and the ten-minute collection cycle. **The first release adds zero TypeSafe AI calls.** This document describes proposed changes against [Rarebird commit b6554e8](https://github.com/thepeternemec/rarebird/tree/b6554e897f661efbe5898d7756c36e1f3ac8e713). No live integration or new spending is enabled by this document.
+Bring Hyperliquid perpetuals and HIP-4 prediction markets into the existing Newsbeat market workspace alongside Polymarket. Reuse the news feed and the ten-minute collection cycle. **The first release adds zero TypeSafe AI calls.** This document describes proposed changes against [Newsbeat commit b6554e8](https://github.com/thepeternemec/rarebird/tree/b6554e897f661efbe5898d7756c36e1f3ac8e713). No live integration or new spending is enabled by this document.
 
 ## 1. The trader experience
 
@@ -58,7 +58,7 @@ Use the existing lease in `apps/api/src/lib/refresh.ts`. Gate the new adapter be
 
 1. In a new `apps/api/src/lib/hyperliquid.ts`, send the first two requests concurrently to [Hyperliquid's public info endpoint](https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint) with HTTP POST and JSON. No wallet, trading credentials or order submissions.
 2. Parse [outcome metadata and side identifiers](https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/asset-ids). Index questions and their member outcomes before filtering. The [HIP-4 mechanics](https://hyperliquid.gitbook.io/hyperliquid-docs/hyperliquid-improvement-proposals-hips/hip-4-outcome-markets) allow different side labels and settlement structures. Only standalone binary threshold contracts with verified rules qualify in v1. Skip touch, scalar, bucket, fallback and unknown templates.
-3. Join the [perpetual contexts](https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/perpetuals) to their own universe by array position after validating alignment. Map the exact provider symbol to a verified Rarebird asset. Keep mark, oracle and last trade distinct. Never substitute a CoinGecko price for a settlement reference.
+3. Join the [perpetual contexts](https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/perpetuals) to their own universe by array position after validating alignment. Map the exact provider symbol to a verified Newsbeat asset. Keep mark, oracle and last trade distinct. Never substitute a CoinGecko price for a settlement reference.
 4. Select contracts expiring in 1–48 hours. Prefer the eligible contract nearest the reference price per asset, then the two smallest absolute percentage distances overall. Break ties by expiry and stable ID. Keep the prior selection for a second sample while still eligible. Clearly label limited coverage. If the exact settlement reference is unavailable, skip distance ranking for that contract. Never fetch the entire catalog of books.
 5. Read one chosen side per selected contract. Use the book timestamp and retain at most five levels per side. The two sides share liquidity. Do not sum complementary books. Publish once through the existing snapshot pointer.
 

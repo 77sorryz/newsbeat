@@ -228,7 +228,7 @@ test("watching, sharing, and opening a public signal link require no paid read",
   const downloading = page.waitForEvent("download");
   await sheet.getByRole("button", { name: "Save card as PNG" }).click();
   const download = await downloading;
-  expect(download.suggestedFilename()).toMatch(/^rarebird-crypto-.*\.png$/);
+  expect(download.suggestedFilename()).toMatch(/^newsbeat-crypto-.*\.png$/);
   expect(await download.failure()).toBe(null);
   await page.keyboard.press("Escape");
   await page.goto(url.pathname + url.search + url.hash);

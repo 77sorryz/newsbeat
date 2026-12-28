@@ -6,7 +6,7 @@ import DocsMcpConnection from "@/components/site/docs-mcp-connection";
 import DocsDeveloperStart from "@/components/site/docs-developer-start";
 import { PageButton, TerminalPanel } from "@/components/site/public-page";
 
-export const metadata = pageMetadata('/docs/connect', 'Financial Market API & MCP Tool Reference | Rarebird', 'Explore Rarebird’s five MCP tools and REST endpoints for asset search, market attention, price and news overviews, evidence feeds and research.');
+export const metadata = pageMetadata('/docs/connect', 'Financial Market API & MCP Tool Reference | Newsbeat', 'Explore Newsbeat’s five MCP tools and REST endpoints for asset search, market attention, price and news overviews, evidence feeds and research.');
 const ASSET = `curl --fail-with-body 'https://www.rarebird.network/api/v3/asset?asset=AAPL'`;
 const FEED = `curl --fail-with-body 'https://www.rarebird.network/api/v3/feed?asset=AAPL'
 
@@ -20,7 +20,7 @@ export default function DocsConnect() {
     description="Use five read-only tools through MCP or REST to find assets, track signals, follow reports and ask questions."
     actions={<><PageButton href="#first-rest-requests">REST examples</PageButton><PageButton href="/docs/quickstart" variant="secondary">Agent setup</PageButton></>}>
     <DocsSection id="connection" title="Connect once"><span id="mcp" />
-      <p>Public MCP access needs no account or API key. A fresh connection advertises exactly five tools.</p>
+      <p>Public MCP access needs no account or API key. The five Newsbeat tools keep the <code>rarebird_</code> prefix so existing integrations continue to work.</p>
       <DocsMcpConnection />
     </DocsSection>
     <DocsSection id="choose-a-tool" title="Choose a tool">

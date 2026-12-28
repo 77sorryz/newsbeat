@@ -1,7 +1,7 @@
 import { pageMetadata } from "@/lib/seo";
 import { PageButton, PageHero, PageSection, PublicPage } from "@/components/site/public-page";
 
-export const metadata = pageMetadata('/legal/terms', 'Terms of Service | Rarebird', 'Read the terms for Rarebird’s market workspace, financial news evidence, MCP and REST API, including access rules and service limitations.');
+export const metadata = pageMetadata('/legal/terms', 'Terms of Service | Newsbeat', 'Read the terms for Newsbeat’s market workspace, financial news evidence, MCP and REST API, including access rules and service limitations.');
 
 export default function Terms() {
   return (
@@ -9,16 +9,16 @@ export default function Terms() {
       <PageHero
         eyebrow="Legal"
         title="Terms of service"
-        description="What you agree to by using Rarebird, and what we agree to. Short, because the service is small and most of it is public."
+        description="What you agree to by using Newsbeat, and what we agree to. Short, because the service is small and most of it is public."
         note={<>Last updated <time dateTime="2026-12-12">12 December 2026</time></>}
       />
       <PageSection aria-label="Terms of service text">
         <article className="rb-prose">
             <h2>1. Who operates this</h2>
             <p>
-              Rarebird is operated by founder Peter Nemec through <strong>Tephra d.o.o.</strong>,
+              Newsbeat is operated by founder Peter Nemec through <strong>Tephra d.o.o.</strong>,
               a company registered in the court register of the Republic of Slovenia
-              (&ldquo;Rarebird&rdquo;, &ldquo;we&rdquo;). You can reach us at{" "}
+              (&ldquo;Newsbeat&rdquo;, &ldquo;we&rdquo;). You can reach us at{" "}
               <a href="mailto:hello@rarebird.network">hello@rarebird.network</a>.
             </p>
 

@@ -67,7 +67,7 @@ test("the homepage explains early signals and keeps token announcements out of t
     "@/components/site/brand-mark": load(read("components/site/brand-mark.tsx")),
     "@/components/site/flight-sky": sky,
     "@/components/site/home-signals": { default: () => h("section", { id: "openings" }) },
-    "./rarebird-home.css": {},
+    "./newsbeat-home.css": {},
   });
   const markup = renderToStaticMarkup(h(home.default));
   assert.match(home.metadata.title, /Prediction Markets/);
@@ -77,7 +77,7 @@ test("the homepage explains early signals and keeps token announcements out of t
   const copy = markup.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
   assert.match(markup, /href="\/app"[^>]*>Explore signals/);
   assert.match(markup, /<section[^>]*id="prediction-engine"[^>]*>.*?How it works/s);
-  assert.match(markup, /href="\/app\/markets\?venue=polymarket"/);
+  assert.match(read("components/site/home-signals.tsx"), /href="\/app\/markets\?venue=polymarket"/);
   const hero = markup.split("</section>")[0];
   assert.doesNotMatch(hero, /airdrop|token drop|rarebird-prism|flight-coin/i);
   assert.match(hero, /Scan a Polymarket or Kalshi screenshot/);
@@ -85,10 +85,10 @@ test("the homepage explains early signals and keeps token announcements out of t
   const faq = markup.split('id="faq"')[1];
   assert.match(faq, /<summary>[^<]*Kalshi/);
   assert.doesNotMatch(faq, /API or MCP|Can I use the feed in my own app/);
-  assert.match(markup, /id="airdrop"/);
-  assert.match(copy, /Your AI analyst for prediction markets/);
-  assert.match(copy, /Check market fit/);
-  assert.match(copy, /Christmas 2026/);
+  assert.doesNotMatch(markup, /id="airdrop"/);
+  assert.match(copy, /AI for prediction markets Read beyond the odds/);
+  assert.match(copy, /Check the evidence/);
+  assert.doesNotMatch(copy, /Christmas 2026/);
   assert.match(copy, /\$3\.99 \/ month Unlimited app usage starting in 2027/);
   assert.doesNotMatch(copy, /per opening|\$0\.25|one opening|claim now/i);
   assert.equal([...markup.matchAll(/<h1\b/g)].length, 1);

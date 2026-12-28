@@ -1,22 +1,7 @@
-/* Keep all trading colors local to the workspace, including nested evidence panels. */
+/* Keep legacy panels on the shared Newsbeat palette. */
 .rb-workspace {
-  --rb-canvas: #121b41;
-  --rb-surface: #1e2b54;
-  --rb-wash: #273462;
-  --rb-hover: #334574;
-  --rb-ink: #f1f5ff;
-  --rb-secondary: #e0e6ff;
-  --rb-muted: #bdcff2;
-  --rb-faint: #abbee9;
-  --rb-line: #354976;
-  --rb-line-strong: #526492;
-  --rb-brand: var(--flight-mint);
-  --rb-brand-soft: color-mix(in srgb, var(--rb-brand) 8%, var(--rb-surface));
-  --rb-action: var(--rb-ink);
-  --rb-action-hover: var(--flight-mint);
-  --rb-action-ink: var(--rb-canvas);
-  --rb-focus: var(--flight-violet);
-  --rb-radius: 18px;
+  --flight-mint: var(--rb-brand);
+  --flight-violet: var(--rb-brand);
   --text-tertiary: var(--rb-faint);
   --border-subtle: var(--rb-line);
   --border-strong: var(--rb-line-strong);
@@ -28,18 +13,6 @@
   min-height: 100dvh;
   background: var(--rb-canvas);
   color: var(--rb-ink);
-}
-[data-theme="light"] .rb-workspace {
-  --rb-canvas: #e6ecff;
-  --rb-surface: #f1f5ff;
-  --rb-wash: #dfe7fe;
-  --rb-hover: #d5dfff;
-  --rb-ink: #101d46;
-  --rb-secondary: #293b62;
-  --rb-muted: #455879;
-  --rb-faint: #51648a;
-  --rb-line: #c9d5f1;
-  --rb-line-strong: #aabce6;
 }
 .rb-workspace .rb-home-header { position: sticky; }
 .rb-workspace .rb-app-nav a[aria-current] { box-shadow: inset 0 -2px var(--rb-ink); }

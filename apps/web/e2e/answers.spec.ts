@@ -2,8 +2,8 @@ import { test, expect } from './fixtures';
 import { expectNoHorizontalOverflow } from './assertions';
 
 async function expectNoQuestionForm(page: import('@playwright/test').Page) {
-  await expect(page.getByRole('region', { name: 'Ask Rarebird', exact: true })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Ask Rarebird', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Ask Newsbeat', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Ask Newsbeat', exact: true })).toHaveCount(0);
   await expect(page.locator('.research-question, #ask-rarebird, .research-question-form')).toHaveCount(0);
 }
 

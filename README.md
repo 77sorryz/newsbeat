@@ -1,19 +1,19 @@
-<h1 align="center">RAREBIRD</h1>
-<p align="center"><strong>Find developing stock and crypto stories. See how prices and prediction markets have reacted.</strong></p>
+<h1 align="center">NEWSBEAT</h1>
+<p align="center"><strong>Check Polymarket and Kalshi questions against recent news, compare odds and practice with virtual funds.</strong></p>
 <p align="center">
-  <a href="https://www.rarebird.network/app">Open Rarebird</a> ·
+  <a href="https://www.rarebird.network/dashboard">Open Newsbeat</a> ·
   <a href="docs/CORE_API.md">MCP &amp; REST</a> ·
   <a href="docs/VERCEL_SNAPSHOTS.md">Architecture</a> ·
   <a href="docs/DEVELOPMENT.md">Development</a>
 </p>
 
-**Market attention** brings news discoveries and market moves into one feed. Rarebird uses Jev from TypeSafe AI to match reports to the right stock or coin and score relevance, novelty and materiality. For supported assets, it compares prices around publication with contract odds on Polymarket or Hyperliquid.
+**Market attention** brings news discoveries and market moves into one feed. Newsbeat uses Jev from TypeSafe AI to match reports to the right stock or coin and score relevance, novelty and materiality. For supported assets, it compares prices around publication with contract odds on Polymarket or Hyperliquid.
 
 [Compare markets](https://www.rarebird.network/app/markets) shows Kalshi and Polymarket Yes asks for supported outcomes. Filter the board by Fed decision, NBA champion or U.S. presidential nomination. Check the signed gap, observation times and settlement rules before comparing venues. [Coverage and matching rules](docs/PREDICTION_OPENINGS.md#comparing-odds) explain why some contracts stay separate.
 
-[Crypto 15m](https://www.rarebird.network/app/markets#crypto-15m) compares bids and asks for BTC, ETH, SOL, XRP, BNB, DOGE, HYPE and ZEC in the same 15-minute window. Rarebird checks both venues every minute and shows the Polymarket Up ask minus the Kalshi Yes ask. Quotes disappear at market close or after 90 seconds, whichever comes first. Check the timestamp and both books. The venues use different price indexes and can settle differently.
+[Crypto 15m](https://www.rarebird.network/app/markets#crypto-15m) compares bids and asks for BTC, ETH, SOL, XRP, BNB, DOGE, HYPE and ZEC in the same 15-minute window. Newsbeat checks both venues every minute and shows the Polymarket Up ask minus the Kalshi Yes ask. Quotes disappear at market close or after 90 seconds, whichever comes first. Check the timestamp and both books. The venues use different price indexes and can settle differently.
 
-Choose **Watch live** for streaming quotes while the tab is visible. A live gap requires two fresh books for the same window, observed within three seconds of each other. If a venue’s stream is unavailable, Rarebird labels its five-second price checks. The separate minute comparison stays available. [Live feed setup and usage limits](docs/VERCEL_SNAPSHOTS.md#watch-live)
+Choose **Watch live** for streaming quotes while the tab is visible. A live gap requires two fresh books for the same window, observed within three seconds of each other. If a venue’s stream is unavailable, Newsbeat labels its five-second price checks. The separate minute comparison stays available. [Live feed setup and usage limits](docs/VERCEL_SNAPSHOTS.md#watch-live)
 
 Open a finding to check the source, when the story broke, what moved and what to verify next. Agents can read the same evidence, scores and expiry times through MCP or REST.
 
@@ -21,28 +21,28 @@ Open a finding to check the source, when the story broke, what moved and what to
 
 Open `/dashboard` for news picks and paper trading, or go straight to `/app/analyze`. Paste a Polymarket or Kalshi link, type the question, or drop in an English screenshot. The scanner reads the image on your device. It downloads the OCR files on first use and searches contracts in the current snapshot. If a contract is missing, try browsing by topic.
 
-Check the outcome, deadline, rules and sources before selecting **Analyze this market**. Only the contract ID and report IDs go to Rarebird. The server verifies the match again before using the shared AI allowance. Missing news or incomplete rules leave the question open. A direction describes how the evidence bears on the selected outcome and does not estimate its probability.
+Check the outcome, deadline, rules and sources before selecting **Analyze this market**. Only the contract ID and report IDs go to Newsbeat. The server verifies the match again before using the shared AI allowance. Missing news or incomplete rules leave the question open. A direction describes how the evidence bears on the selected outcome and does not estimate its probability.
 
-**X leads** in `/dashboard#picks` shows recent public posts that passed the stock or crypto relevance checks. Open the original, compare related Polymarket and Kalshi questions, and check the settlement terms. A match means the question mentions the same asset. Rarebird keeps each post separate from the publisher evidence used for an AI brief. See [Agent Reach setup, limits and troubleshooting](docs/AGENT_REACH.md).
+**X leads** in `/dashboard#picks` shows recent public posts that passed the stock or crypto relevance checks. Open the original, compare related Polymarket and Kalshi questions, and check the settlement terms. A match means the question mentions the same asset. Newsbeat keeps each post separate from the publisher evidence used for an AI brief. See [Agent Reach setup, limits and troubleshooting](docs/AGENT_REACH.md).
 
 **Paper trading** uses virtual funds and saves positions in this browser. It opens at the displayed ask and closes at a fresh bid for the same outcome. The simulation excludes fees, slippage and automatic settlement. It never submits orders to a venue.
 
 ## Reading a signal
 
-| Finding | What Rarebird observed |
+| Finding | What Newsbeat observed |
 | --- | --- |
 | **Developing** | A fresh, material report passed the news filters. The market reaction may still be unknown. |
 | **Price watch** | Sampled prices stayed quiet around publication. Comparable odds are unavailable. |
 | **Early signal** | Both price and contract odds stayed within the quiet range across the available samples. |
-| **Moving** | Rarebird detected a market move near the report. The timing alone cannot establish cause. |
+| **Moving** | Newsbeat detected a market move near the report. The timing alone cannot establish cause. |
 
 For example, a protocol announces an upgrade. If the coin's one-minute closes stay quiet but the relevant contract has no recent odds, the finding can qualify for **Price watch**. It needs comparable odds before it can become an **Early signal**.
 
-A price swing of **0.5%** or an odds swing of **2 percentage points** rules out an early pairing, even if it reverses. For early news pairings, Rarebird samples odds every ten minutes and uses one-minute Hyperliquid closes where available. Moves between samples can go unseen. An early signal describes the observations so far. It cannot tell you whether the next move will be up or down.
+A price swing of **0.5%** or an odds swing of **2 percentage points** rules out an early pairing, even if it reverses. For early news pairings, Newsbeat samples odds every ten minutes and uses one-minute Hyperliquid closes where available. Moves between samples can go unseen. An early signal describes the observations so far. It cannot tell you whether the next move will be up or down.
 
 ## Connect an agent
 
-Point a Streamable HTTP MCP client at `https://www.rarebird.network/api/mcp` or call the REST API directly. All five operations are public, read-only and available without an API key. They reuse saved results, so a request adds no model calls.
+Existing integrations keep their URL and `rarebird_` tool names. Point a Streamable HTTP MCP client at `https://www.rarebird.network/api/mcp` or call the REST API directly. All five operations are public, read-only and available without an API key. They reuse saved results, so a request adds no model calls.
 
 ```sh
 curl -fsS 'https://www.rarebird.network/api/v3/attention?asset=crypto&limit=5'
@@ -79,7 +79,7 @@ flowchart TD
   P[Stock and crypto prices] --> A
   O[Polymarket and Hyperliquid odds] --> A
   A --> S[Private Vercel Blob snapshot]
-  S --> U[Rarebird app]
+  S --> U[Newsbeat app]
   S --> M[MCP tools]
   S --> R[REST API]
 ```

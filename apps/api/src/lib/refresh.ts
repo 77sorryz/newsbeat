@@ -137,7 +137,7 @@ function mergeCollection(previous: Memory, collection: Collection, now: number, 
     news_requests: collection.stats?.news_requests, reports_truncated: screen.reports.length > memory.reports.length,
     notes: collection.notes.slice(0, 15), scoring: "partial" };
   if (screen.duplicates || screen.irrelevant || screen.older) {
-    memory.coverage.notes.push(`Of ${screen.candidates} unscored matches checked this run, Rarebird skipped ${screen.duplicates} copies, ${screen.irrelevant} weak matches or recaps and ${screen.older} older matches before AI scoring.`);
+    memory.coverage.notes.push(`Of ${screen.candidates} unscored matches checked this run, Newsbeat skipped ${screen.duplicates} copies, ${screen.irrelevant} weak matches or recaps and ${screen.older} older matches before AI scoring.`);
   }
   return pruneMemory(memory, now);
 }

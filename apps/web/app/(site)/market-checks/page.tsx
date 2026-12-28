@@ -1,6 +1,6 @@
 import { pageMetadata } from "@/lib/seo";
 import { CardTray, FeatureCard, PageButton, PageHero, PageSection, PublicPage, SectionHeading } from "@/components/site/public-page";
-export const metadata = pageMetadata('/market-checks', 'Market Activity & Evidence Checks | Rarebird', 'How Rarebird compares measured stock and crypto activity with relevant reporting, explicit time windows, source timestamps and coverage limitations.');
+export const metadata = pageMetadata('/market-checks', 'Market Activity & Evidence Checks | Newsbeat', 'How Newsbeat compares measured stock and crypto activity with relevant reporting, explicit time windows, source timestamps and coverage limitations.');
 export default function MarketChecks() {
   return <PublicPage active="/market-checks">
     <PageHero eyebrow="Market activity + reporting" title={<>A reason to look.<br /><span>The context to understand.</span></>}

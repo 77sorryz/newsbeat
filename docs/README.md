@@ -1,5 +1,6 @@
-# Rarebird documentation
+# Newsbeat documentation
 
+- [Newsbeat identity and interface](UI-REFRESH.md)
 - [Current architecture, cost controls and retention](VERCEL_SNAPSHOTS.md)
 - [Five MCP/REST capabilities](CORE_API.md)
 - [Local development and offline tests](DEVELOPMENT.md)

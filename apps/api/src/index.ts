@@ -37,7 +37,7 @@ app.onError((error, c) => {
   if (error instanceof z.ZodError) return c.json({ error: { code: "invalid_request", message: "Check the operation’s fields, bounds and cursor." } }, 400);
   return c.json({ error: { code: "snapshot_unavailable", message: "Saved evidence is temporarily unavailable. No provider or model was called." } }, 503);
 });
-app.get("/", c => c.json({ name: "Rarebird", architecture: "vercel-rolling-snapshots-v1", memory_hours: 12, operations: CORE_ROUTES }));
+app.get("/", c => c.json({ name: "Newsbeat", architecture: "vercel-rolling-snapshots-v1", memory_hours: 12, operations: CORE_ROUTES }));
 app.get("/health", c => c.json({ status: "ok", database: "none" }));
 app.get("/status", async c => {
   c.header("Cache-Control", "public, max-age=0, s-maxage=30");
@@ -59,7 +59,7 @@ app.post("/shares", async c => {
   c.header("Cache-Control", "no-store");
   const origin = c.req.header("origin"), host = c.req.header("host") ?? new URL(c.req.url).host;
   let allowed = false; try { const url = new URL(origin ?? ""); allowed = url.origin === origin && url.host === host && ["https:", "http:"].includes(url.protocol); } catch {}
-  if (!allowed) return c.json({ error: { message: "Share from the Rarebird website." } }, 403);
+  if (!allowed) return c.json({ error: { message: "Share from the Newsbeat website." } }, 403);
   const shared = await createDiscoveryShare(await c.req.json());
   return c.json({ id: shared.id, path: `/discoveries/${shared.id}`, retained_until: shared.retained_until });
 });

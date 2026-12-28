@@ -1,13 +1,13 @@
 import { Check, ChevronDown } from "lucide-react";
-import FlightSky from "@/components/site/flight-sky";
+import SignalBackground from "@/components/site/flight-sky";
 import { PublicPage, PageHero, PageButton, PageSection, SectionHeading, PageFAQ } from "@/components/site/public-page";
 import { APP_MONTHLY_PRICE, MICRO_PER_DOLLAR, PRICE } from "@/lib/pricing";
 import { pageMetadata } from "@/lib/seo";
 import { stripeCheckoutUrl } from "@/lib/stripe-checkout";
 import "./pricing.css";
 
-export const metadata = pageMetadata("/pricing", "Rarebird Pricing | Prediction Market Signals",
-  `Compare free access and Rarebird Unlimited. The ${APP_MONTHLY_PRICE} monthly app plan includes unlimited AI briefs for prediction markets, stocks and crypto.`);
+export const metadata = pageMetadata("/pricing", "Newsbeat Pricing | Prediction Market Signals",
+  `Compare free access with Newsbeat Unlimited at ${APP_MONTHLY_PRICE} per month. Review AI brief allowances and check when subscriptions are available.`);
 
 const agentRates = [
   { title: "Empty response", price: PRICE.checkEmpty, description: "No new reports meet the feed’s criteria." },
@@ -17,10 +17,10 @@ const agentRates = [
 export default function Pricing() {
   const checkout = stripeCheckoutUrl();
   return <PublicPage active="/pricing" className="rb-pricing-page" strip={false}>
-    <div className="guide-sky">
-      <FlightSky variant="cover" />
+    <div className="guide-cover">
+      <SignalBackground variant="cover" />
       <PageHero eyebrow="Pricing"
-        title={checkout ? <>Rarebird Unlimited <span>{APP_MONTHLY_PRICE} a month.</span></>
+        title={checkout ? <>Newsbeat Unlimited <span>{APP_MONTHLY_PRICE} a month.</span></>
           : <>Free today. <span>{APP_MONTHLY_PRICE} a month in 2027.</span></>}
         description="Track developing stories, compare market odds and check the sources behind each signal." />
     </div>
@@ -28,7 +28,7 @@ export default function Pricing() {
     <PageSection id="openings" aria-label="App pricing" className="rb-price-section">
       <div className="rb-price-grid rb-app-plans">
         <article className="rb-price-card">
-          <header><h2>{checkout ? "Rarebird" : "Early access"}</h2><span className="rb-price-badge">No card needed</span></header>
+          <header><h2>{checkout ? "Newsbeat" : "Early access"}</h2><span className="rb-price-badge">No card needed</span></header>
           <p className="rb-price-amount"><strong>Free</strong></p>
           <ul className="rb-price-list">
             <li><Check aria-hidden="true" />Browse signals and market odds.</li>
@@ -38,7 +38,7 @@ export default function Pricing() {
           <PageButton href="/app">Explore signals</PageButton>
         </article>
         <article className="rb-price-card rb-price-unlimited">
-          <header><h2>Rarebird Unlimited</h2><span className="rb-price-badge">{checkout ? "Monthly" : "Starting in 2027"}</span></header>
+          <header><h2>Newsbeat Unlimited</h2><span className="rb-price-badge">{checkout ? "Monthly" : "Starting in 2027"}</span></header>
           <p className="rb-price-amount"><strong>{APP_MONTHLY_PRICE}</strong> <span>per month</span></p>
           <ul className="rb-price-list">
             <li><Check aria-hidden="true" />Everything in the free plan.</li>

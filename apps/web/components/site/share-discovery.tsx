@@ -21,7 +21,7 @@ export default function ShareDiscovery({ view, signal, asset, assessment, shared
   const [url, setUrl] = useState(""), [busy, setBusy] = useState(false), [error, setError] = useState("");
   const [note, setNote] = useState(""), [feedback, setFeedback] = useState("");
   const subject = view ? view.subject : signal ? signal.subject : asset.ticker;
-  const title = signal ? `${signal.categoryLabel} · ${subject} on Rarebird` : `${subject} · Rarebird`;
+  const title = signal ? `${signal.categoryLabel} · ${subject} on Newsbeat` : `${subject} · Newsbeat`;
   function message(compact: boolean) {
     if (signal) return signalShareText(signal, note, compact);
     if (assessment) return findingShareText(subject, assessment.what_changed, assessment.evaluated_at, note, compact);
@@ -71,14 +71,14 @@ export default function ShareDiscovery({ view, signal, asset, assessment, shared
     <button type="button" className="rb-share-trigger" tabIndex={tabIndex} onClick={open} aria-label={`Share ${subject} ${view ? view.kind : signal ? "signal" : assessment ? "discovery" : "asset view"}`}><Share2 size={14} aria-hidden="true" /><span>Share</span></button>
     <dialog ref={dialog} className="rb-share-dialog" aria-labelledby={titleId} onCancel={close} onClick={event => { if (event.target === event.currentTarget) close(); }}>
       <div className="rb-share-sheet">
-        <header><span className="rb-share-eyebrow">Rarebird</span><button type="button" onClick={close} aria-label="Close sharing"><X size={18} aria-hidden="true" /></button></header>
+        <header><span className="rb-share-eyebrow">Newsbeat</span><button type="button" onClick={close} aria-label="Close sharing"><X size={18} aria-hidden="true" /></button></header>
         <h2 id={titleId}>Share {subject}{view ? ` ${view.kind}` : signal ? " signal" : assessment ? " discovery" : " research"}</h2>
-        <p className="rb-share-description">{view ? "Anyone with the link can open this view. The numbers update with the feed." : signal ? "Share this signal or save a card with its original timestamp." : assessment ? "A saved finding, with its original assessment time and supporting evidence. Available within Rarebird’s 12-hour evidence window." : "A direct link to this asset’s latest available price, news and evidence."}</p>
+        <p className="rb-share-description">{view ? "Anyone with the link can open this view. The numbers update with the feed." : signal ? "Share this signal or save a card with its original timestamp." : assessment ? "A saved finding, with its original assessment time and supporting evidence. Available within Newsbeat’s 12-hour evidence window." : "A direct link to this asset’s latest available price, news and evidence."}</p>
         {busy && !error && !url && <p role="status">Preparing your discovery link…</p>}
         {url && <>
           <div className="rb-share-preview">{view ? <><span>{subject}</span><p>{view.description}</p></> : signal ? <>
             <span>{signal.categoryLabel} · {subject}</span><p>{signal.title}</p><small>{signalCaption(signal)}</small>
-          </> : <><span>{asset.label} · {asset.asset === "crypto" ? "Crypto" : "Stock"}</span><p>{assessment?.what_changed ?? "Explore the current asset view on Rarebird."}</p>{assessment && <small>Saved assessment · not a forecast</small>}</>}</div>
+          </> : <><span>{asset.label} · {asset.asset === "crypto" ? "Crypto" : "Stock"}</span><p>{assessment?.what_changed ?? "Explore the current asset view on Newsbeat."}</p>{assessment && <small>Saved assessment · not a forecast</small>}</>}</div>
           <label className="rb-share-note">Your perspective <span>optional · included in your message only</span><textarea value={note} maxLength={280} rows={2} placeholder="What should others investigate?" onChange={event => { setNote(event.target.value); setFeedback(""); }} /></label>
           <div className="rb-share-destinations">
             <a href={intents.x} target="_blank" rel="noopener noreferrer"><span aria-hidden="true">𝕏</span>Post on X<ArrowUpRight size={13} aria-hidden="true" /></a>
@@ -88,7 +88,7 @@ export default function ShareDiscovery({ view, signal, asset, assessment, shared
             {nativeAvailable && <button type="button" onClick={nativeShare}><Share2 size={16} aria-hidden="true" />More apps</button>}
           </div>
           <label className="rb-share-link">Public link<div><input aria-label="Public share link" value={url} readOnly onFocus={event => event.currentTarget.select()} /><button type="button" onClick={() => copy(false)} aria-label="Copy link"><Copy size={16} aria-hidden="true" /></button></div></label>
-          <p className="rb-share-fine">{signal ? "The link shows current data while the signal is available. Your note stays in the message. X uses a shorter version." : assessment ? "The link preserves Rarebird’s finding. Your perspective is separate and isn’t saved by Rarebird. X uses a shortened message; the full finding is in the link." : "Your note stays in the message. X uses a shorter version."}</p>
+          <p className="rb-share-fine">{signal ? "The link shows current data while the signal is available. Your note stays in the message. X uses a shorter version." : assessment ? "The link preserves Newsbeat’s finding. Your perspective is separate and isn’t saved by Newsbeat. X uses a shortened message; the full finding is in the link." : "Your note stays in the message. X uses a shorter version."}</p>
         </>}
         {error && <p className="rb-share-error" role="alert">{error}</p>}
         {error && !url && <button type="button" className="rb-share-retry" onClick={open}>Try again</button>}

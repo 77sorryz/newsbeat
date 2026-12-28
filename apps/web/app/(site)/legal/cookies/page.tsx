@@ -1,7 +1,7 @@
 import { pageMetadata } from "@/lib/seo";
 import { PageButton, PageHero, PageSection, PublicPage } from "@/components/site/public-page";
 
-export const metadata = pageMetadata('/legal/cookies', 'Cookie Notice | Rarebird', 'How Rarebird uses local preferences and cookieless analytics.');
+export const metadata = pageMetadata('/legal/cookies', 'Cookie Notice | Newsbeat', 'How Newsbeat uses local preferences and cookieless analytics.');
 
 export default function Cookies() {
   return (
@@ -9,13 +9,13 @@ export default function Cookies() {
       <PageHero
         eyebrow="Legal"
         title="Cookie notice"
-        description="You can browse Rarebird without signing in. Your preferences stay in your browser."
+        description="You can browse Newsbeat without signing in. Your preferences stay in your browser."
         note={<>Last updated <time dateTime="2026-12-19">19 December 2026</time></>}
       />
       <PageSection aria-label="Cookie notice text">
         <article className="rb-prose">
             <h2>Sign-in cookies</h2>
-            <p>Rarebird no longer sets or refreshes sign-in cookies. You can clear any remaining cookies from earlier visits in your browser settings. <a href="/legal/privacy">Read about previous sign-ins</a>.</p>
+            <p>Newsbeat no longer sets or refreshes sign-in cookies. You can clear any remaining cookies from earlier visits in your browser settings. <a href="/legal/privacy">Read about previous sign-ins</a>.</p>
             <h2>What we store in your browser</h2>
             <p>
               The interface uses <code>localStorage</code> to remember your dark or light

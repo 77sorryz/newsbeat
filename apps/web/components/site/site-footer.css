@@ -21,7 +21,6 @@
 .rb-site-footer a:hover { color: var(--rb-brand); }
 .rb-site-footer svg { flex: none; }
 .rb-footer-home { min-height: 24px; }
-.rb-footer-home .brand-wordmark-img { height: 17px; }
 .rb-footer-brand p { margin: 14px 0 12px; color: var(--rb-muted); max-width: 32ch; line-height: 1.55; text-wrap: pretty; }
 .rb-footer-social { display: flex; gap: 3px; margin-left: -10px; }
 .rb-footer-social a { justify-content: center; width: 40px; height: 40px; border-radius: 9px; color: var(--rb-secondary); }
@@ -68,7 +67,6 @@
   .rb-footer-meta p span { border: 0; padding: 0; }
 }
 @media (max-width: 420px) {
-  .rb-footer-home .brand-wordmark-img { height: 14px; }
   .rb-footer-meta p { flex-direction: column; align-items: flex-start; }
   .rb-footer-links a { font-size: 14px; }
 }

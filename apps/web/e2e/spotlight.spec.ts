@@ -20,7 +20,7 @@ test('workspace uses compact homepage scrolling blocks and inspects stored evide
   expect(footerLayout).toEqual({ expiryAboveActions: true, labelsIntact: true, targetsFit: true });
   await expect(panel).not.toContainText('TEST ONLY fresh market and reporting evidence');
   await expect(panel).toContainText('1/3 candidate assets assessed');
-  await expect(page.getByRole('region', { name: 'Ask Rarebird', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Ask Newsbeat', exact: true })).toHaveCount(0);
   await panel.getByRole('button', { name: 'Pause attention feed', exact: true }).click();
   await panel.getByRole('button', { name: 'Details', exact: true }).click();
   const detail = panel.getByRole('region', { name: 'Attention assessment details', exact: true });
@@ -219,22 +219,22 @@ for (const response of ['unknown', 'reaction_underway'] as const) {
 }
 
 for (const market of ["stocks", "crypto", "markets"]) {
-  test(`the ${market} workspace shares cloud movement with the feed motion control`, async ({ page, api }) => {
+  test(`the ${market} workspace shares wave movement with the feed motion control`, async ({ page, api }) => {
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await page.goto("/app/" + market);
     const header = page.locator(".tw-focus");
     await header.scrollIntoViewIfNeeded();
-    const clouds = header.locator(".flight-cloud");
+    const waves = header.locator(".signal-wave");
     await expect(header.locator("canvas")).toHaveCount(0);
-    await expect(clouds).toHaveCount(2);
-    const position = () => clouds.evaluateAll(nodes => nodes.map(node => getComputedStyle(node).transform));
-    await expect(clouds.first()).toHaveCSS("animation-play-state", "running");
+    await expect(waves).toHaveCount(2);
+    const position = () => waves.evaluateAll(nodes => nodes.map(node => getComputedStyle(node).transform));
+    await expect(waves.first()).toHaveCSS("animation-play-state", "running");
     const first = await position();
     await expect.poll(position).not.toEqual(first);
     const toggle = header.getByRole("button", { name: /^Pause / });
     await toggle.click();
     await expect(header.getByRole("button", { name: /^Resume / })).toHaveAttribute("aria-pressed", "true");
-    await expect(clouds.first()).toHaveCSS("animation-play-state", "paused");
+    await expect(waves.first()).toHaveCSS("animation-play-state", "paused");
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(resolve)));
     const frozen = await position();
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(resolve)));
@@ -242,7 +242,7 @@ for (const market of ["stocks", "crypto", "markets"]) {
     await page.keyboard.press("Enter");
     await expect.poll(position).not.toEqual(frozen);
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await expect(clouds.first()).toHaveCSS("animation-name", "none");
+    await expect(waves.first()).toHaveCSS("animation-name", "none");
     await expect(toggle).toBeHidden();
     await expectNoHorizontalOverflow(page);
     expect(api.blockedWrites).toEqual([]);

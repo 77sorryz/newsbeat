@@ -161,7 +161,7 @@ export function research(memory: Memory, raw: unknown, now: number): ResearchRes
     else if (lead) text.push(`${asset.ticker}: ${lead.source} reports “${lead.title}”. This is relevant reporting to investigate; ${quoteFresh(q, now) ? "the saved price alone cannot show whether it is already reflected in the market" : "a timely market response has not been established"}.`);
     else text.push(`${asset.ticker}: there is no useful scored reporting or current attention assessment in the 12-hour snapshot. That does not establish that nothing has happened.`);
   }
-  if (forecast) text.unshift("Rarebird has no calibrated probability for that future price target. Jev’s relevance and attention scores cannot be turned into a percentage chance of a return.");
+  if (forecast) text.unshift("Newsbeat has no calibrated probability for that future price target. Jev’s relevance and attention scores cannot be turned into a percentage chance of a return.");
   const issue = selected.length ? null
     : scope ? "No developing reports passed the checks in the last hour. Coverage is partial."
     : broad ? "No current findings are available. The next completed batch may identify new developments."
