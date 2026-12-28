@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { checkSearchAdapter } from "../../../scripts/agent-reach-opencli.mjs";
+import { checkSearchAdapter, searchIssue } from "../../../scripts/agent-reach-opencli.mjs";
 import { guardedCollection, collectAgentReach } from "../../../scripts/agent-reach.mjs";
 
 const now = Date.parse("2026-12-21T11:00:00.000Z");
@@ -112,6 +112,8 @@ test("X failure diagnostics distinguish missing rows from service errors without
   for (const [message, label] of [
     ["OpenCLI finished but returned no items", "no rows returned"],
     ["private: HTTP 403", "access denied"],
+    ["private: SearchTimeline missing instructions", "missing search results"],
+    ["private: SearchTimeline response error","search error"],
     ["private: SearchTimeline rejected the query", "X timeline unavailable"],
     ["private: opencli is temporarily paused", "waiting for connector cooldown"],
     ["private: network failed", "connection failed"],
@@ -235,4 +237,14 @@ test("Latest can prove a quiet source without forwarding old or future posts", a
   };
   await collectAgentReach(["--x","--send"],{...fixture,exec,request});
   assert.equal(uploads,1);
+});
+
+test("X search only treats an actual parsed timeline as quiet and never exposes provider errors", () => {
+  const valid = {data:{search_by_raw_query:{search_timeline:{timeline:{instructions:[]}}}}};
+  assert.equal(searchIssue(valid),"");
+  assert.equal(searchIssue({data:{}}),"SearchTimeline missing instructions");
+  for (const [code,expected] of [[88,"HTTP 429 X search"], [89,"X login required"], [403,"HTTP 403 X search"], [0,"SearchTimeline response error"]]) {
+    assert.equal(searchIssue({...valid,errors:[{code,message:"private data"}]}),expected);
+  }
+  assert.equal(searchIssue({errors:[{message:"Rate limit exceeded, private"}]}),"HTTP 429 X search");
 });

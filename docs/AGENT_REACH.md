@@ -36,7 +36,7 @@ node scripts/agent-reach-opencli.mjs --apply "$DEDICATED_HOME"
 node scripts/agent-reach-opencli.mjs --check "$DEDICATED_HOME"
 ```
 
-The installer verifies the adapter version and checksum and saves the original as `search.js.newsbeat-original`. The host wrapper calls `checkSearchAdapter(home)` before launching a search. A changed build needs review. The generic collector CLI alone does not install or enforce this adapter change.
+The installer verifies the adapter version and checksum and saves the original as `search.js.newsbeat-original`. The host wrapper calls `checkSearchAdapter(home)` before launching a search. The adapter also checks for login, quota and denial errors inside a successful HTTP response. A missing result structure is an error. It cannot certify an empty hour. A changed build needs review. The generic collector CLI alone does not install or enforce this adapter change.
 
 One invocation has a 75-second connector timeout, a 95-second child process limit and a separate ten-second upload limit. All three fit inside a two-minute lease. A timeout ends that attempt. The connector can request a longer wait before another search.
 
@@ -46,7 +46,7 @@ After an X rate limit the configured host waits until all cooldowns expire. Once
 
 ### Recovering a paused collector
 
-1. Check the host timer and the last search status separately. A configured timer can still be paused. A rate limit, expired login or platform denial requires attention before restarting.
+1. Check the host timer and the last search status separately. For `access_denied`, stop retries. Have the operator verify the dedicated account and ordinary X search access in the Agent Reach login window. Do not retry until access is restored. A configured timer can still be paused. A rate limit, expired login or platform denial requires attention before restarting.
 2. Distinguish a connector timeout, a process timeout and an inbox timeout. Only the last one reached the upload step. Keep the existing cooldown files when installing both collector scripts.
 3. After successful delivery, resume the existing timer. Check the saved attention snapshot after the next ten-minute refresh. Avoid forcing an extra scoring run. X posts appear under **Picks → X leads** only when they pass the freshness and relevance checks.
 

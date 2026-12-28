@@ -59,6 +59,8 @@ function diagnostic(error) {
   if (/\btemporarily paused\b/i.test(message)) return code + " (waiting for connector cooldown)";
   if (/\b(?:http\s*)?(?:401|403)\b|forbidden|unauthorized/i.test(message)) return code + " (access denied)";
   if (/timed? out|timeout|econn|enotfound|network|fetch failed/i.test(message)) return code + " (connection failed)";
+  if (/SearchTimeline missing instructions/i.test(message)) return code + " (missing search results)";
+  if (/SearchTimeline response error/i.test(message)) return code + " (search error)";
   if (/\b(?:searchtimeline|usertweets)\b/i.test(message)) return code + " (X timeline unavailable)";
   if (/command not found|not installed|missing dependency|cannot find module/i.test(message)) return code + " (check installation)";
   if (/unexpected|invalid json|parse error|not valid json/i.test(message)) return code + " (unexpected response)";
