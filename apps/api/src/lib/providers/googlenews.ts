@@ -17,7 +17,15 @@
  */
 import { assertFeedXml } from "./rss.js";
 
-export interface ProviderArticle { uri: string; url: string; title: string; body: string; dateTime: string; lang: string; source: { title: string; uri: string } }
+export interface ProviderArticle {
+  uri: string;
+  url: string;
+  title: string;
+  body: string;
+  dateTime: string;
+  lang: string;
+  source: { title: string; uri: string };
+}
 
 const ENDPOINT = "https://news.google.com/rss/search";
 const USER_AGENT = "Mozilla/5.0 (compatible; Newsbeat/1.0; +https://www.rarebird.network)";
@@ -40,7 +48,15 @@ function publisherUrlFromId(id: string): string | null {
   }
 }
 
-const decode = (s: string) => s.replace(/<!\[CDATA\[|\]\]>/g, "").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").trim();
+const decode = (s: string) =>
+  s
+    .replace(/<!\[CDATA\[|\]\]>/g, "")
+    .replace(/&amp;/g, "&")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .trim();
 
 function tag(block: string, name: string): string {
   const m = block.match(new RegExp(`<${name}[^>]*>([\\s\\S]*?)</${name}>`));
@@ -58,8 +74,13 @@ function tag(block: string, name: string): string {
  */
 function stripPublisherSuffix(title: string, publisher: string): string {
   const suffixes = [
-    ` - ${publisher}`, ` – ${publisher}`, ` | ${publisher}`, ` — ${publisher}`,
-    `-${publisher}`, `|${publisher}`, `–${publisher}`,
+    ` - ${publisher}`,
+    ` – ${publisher}`,
+    ` | ${publisher}`,
+    ` — ${publisher}`,
+    `-${publisher}`,
+    `|${publisher}`,
+    `–${publisher}`,
   ];
   let out = title.trim();
   for (const suffix of suffixes) {
@@ -69,7 +90,10 @@ function stripPublisherSuffix(title: string, publisher: string): string {
     }
   }
   // Separators left dangling by a partial strip.
-  return out.replace(/^[\s|–—-]+/, "").replace(/[\s|–—-]+$/, "").trim();
+  return out
+    .replace(/^[\s|–—-]+/, "")
+    .replace(/[\s|–—-]+$/, "")
+    .trim();
 }
 
 /**
@@ -112,9 +136,15 @@ export async function searchGoogleNews(
 ): Promise<ProviderArticle[]> {
   const when = options.when ?? "1d";
   const query = `when:${when} (${keywords.map((k) => `"${k}"`).join(" OR ")})`;
-  const url = ENDPOINT + "?" + new URLSearchParams({
-    q: query, hl: options.hl ?? "en-US", gl: options.gl ?? "US", ceid: options.ceid ?? "US:en",
-  });
+  const url =
+    ENDPOINT +
+    "?" +
+    new URLSearchParams({
+      q: query,
+      hl: options.hl ?? "en-US",
+      gl: options.gl ?? "US",
+      ceid: options.ceid ?? "US:en",
+    });
 
   // Google rate-limits (429) under load, and a 5xx is usually transient. Retry
   // rather than dropping a topic for the whole cycle — a silently skipped topic
@@ -127,7 +157,9 @@ export async function searchGoogleNews(
     try {
       const res = await fetchImpl(url, {
         headers: { "user-agent": USER_AGENT, accept: "application/rss+xml, application/xml" },
-        signal: AbortSignal.timeout(Math.max(1000, Math.min(20000, options.requestTimeoutMs ?? 20000))),
+        signal: AbortSignal.timeout(
+          Math.max(1000, Math.min(20000, options.requestTimeoutMs ?? 20000)),
+        ),
       });
       if (res.ok) {
         response = res;

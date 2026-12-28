@@ -15,38 +15,84 @@ export function createApi(options: { read?: () => Promise<Memory>; clock?: () =>
     c.header("Cache-Control", "no-store");
     await next();
   });
-  app.get("/health", c => c.json({ product: "Newsbeat", version: "core-1", collection_enabled: collectionEnabled(), scoring_enabled: scoringEnabled() }));
-  app.get("/search", c => {
+  app.get("/health", (c) =>
+    c.json({
+      product: "Newsbeat",
+      version: "core-1",
+      collection_enabled: collectionEnabled(),
+      scoring_enabled: scoringEnabled(),
+    }),
+  );
+  app.get("/search", (c) => {
     const query = c.req.query("q")?.trim() ?? "";
     if (query.length > 80) return c.json({ error: "query_too_long" }, 400);
     if (!query) return c.json({ stocks: [] });
     const lower = query.toLowerCase();
-    const matches = STOCKS.filter(s => s.ticker.toLowerCase() === lower || s.label.toLowerCase().includes(lower) || s.ticker.toLowerCase().startsWith(lower))
-      .sort((a, b) => Number(b.ticker.toLowerCase() === lower) - Number(a.ticker.toLowerCase() === lower)).slice(0, 10)
+    const matches = STOCKS.filter(
+      (s) =>
+        s.ticker.toLowerCase() === lower ||
+        s.label.toLowerCase().includes(lower) ||
+        s.ticker.toLowerCase().startsWith(lower),
+    )
+      .sort(
+        (a, b) =>
+          Number(b.ticker.toLowerCase() === lower) - Number(a.ticker.toLowerCase() === lower),
+      )
+      .slice(0, 10)
       .map(({ beat_id, ticker, label }) => ({ beat_id, ticker, label }));
     return c.json({ stocks: matches });
   });
-  app.get("/feed", async c => {
+  app.get("/feed", async (c) => {
     const symbol = c.req.query("symbol")?.trim().toUpperCase();
-    if (symbol && !/^[A-Z][A-Z0-9.\-]{0,9}$/.test(symbol)) return c.json({ error: "invalid_symbol" }, 400);
-    if (symbol && !STOCKS.some(s => s.ticker === symbol)) return c.json({ error: "unknown_symbol" }, 404);
+    if (symbol && !/^[A-Z][A-Z0-9.\-]{0,9}$/.test(symbol))
+      return c.json({ error: "invalid_symbol" }, 400);
+    if (symbol && !STOCKS.some((s) => s.ticker === symbol))
+      return c.json({ error: "unknown_symbol" }, 404);
     try {
       const now = (options.clock ?? Date.now)();
-      const feed = buildFeed(await (options.read ?? readMemory)(), now,
-        { collection: collectionEnabled(), scoring: scoringEnabled() }, symbol);
+      const feed = buildFeed(
+        await (options.read ?? readMemory)(),
+        now,
+        { collection: collectionEnabled(), scoring: scoringEnabled() },
+        symbol,
+      );
       // CDN caching ends before any evidence or market-state transition in this result.
       const deadlines = [
         ...(feed.generated_at ? [Date.parse(feed.generated_at) + 17 * 60_000] : []),
-        ...feed.reports.map(r => Date.parse(r.published_at) + 12 * 3600_000),
-        ...feed.signals.flatMap(s => [Date.parse(s.published_at) + 3600_000,
-          ...(s.market.quote ? [Date.parse(s.market.quote.observed_at) + 17 * 60_000, Date.parse(s.market.quote.observed_at) + 12 * 3600_000] : [])]),
-      ].filter(at => at > now);
-      const ttl = Math.min(30, ...deadlines.map(at => Math.floor((at - now) / 1000)));
-      c.header("Cache-Control", ttl > 0 ? `public, max-age=0, s-maxage=${ttl}, must-revalidate` : "no-store");
+        ...feed.reports.map((r) => Date.parse(r.published_at) + 12 * 3600_000),
+        ...feed.signals.flatMap((s) => [
+          Date.parse(s.published_at) + 3600_000,
+          ...(s.market.quote
+            ? [
+                Date.parse(s.market.quote.observed_at) + 17 * 60_000,
+                Date.parse(s.market.quote.observed_at) + 12 * 3600_000,
+              ]
+            : []),
+        ]),
+      ].filter((at) => at > now);
+      const ttl = Math.min(30, ...deadlines.map((at) => Math.floor((at - now) / 1000)));
+      c.header(
+        "Cache-Control",
+        ttl > 0 ? `public, max-age=0, s-maxage=${ttl}, must-revalidate` : "no-store",
+      );
       return c.json(feed);
-    } catch { c.header("Cache-Control", "no-store"); return c.json({ error: "feed_unavailable", message: "The saved news snapshot could not be read." }, 503); }
+    } catch {
+      c.header("Cache-Control", "no-store");
+      return c.json(
+        { error: "feed_unavailable", message: "The saved news snapshot could not be read." },
+        503,
+      );
+    }
   });
-  app.notFound(c => c.json({ error: "not_found", message: "Available read endpoints are /api/feed, /api/search and /api/health." }, 404));
+  app.notFound((c) =>
+    c.json(
+      {
+        error: "not_found",
+        message: "Available read endpoints are /api/feed, /api/search and /api/health.",
+      },
+      404,
+    ),
+  );
   return app;
 }
 export default createApi();

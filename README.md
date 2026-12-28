@@ -1,74 +1,126 @@
 <h1 align="center">newsbeat.</h1>
-<p align="center">Company news. Market context. Evidence first.</p>
-<p align="center"><a href="https://www.rarebird.network">Website</a> · <a href="https://www.rarebird.network/app">News desk</a> · <a href="docs/ARCHITECTURE.md">Architecture</a> · <a href="docs/LEGACY.md">Legacy project</a></p>
+<p align="center"><strong>Ask what happened. Know what matters.</strong></p>
+<p align="center">An open-source engine connecting developing company news to stock market signals.</p>
+<p align="center"><a href="examples/README.md">Run an example</a> · <a href="docs/USAGE.md">Use the engine</a> · <a href="docs/ARCHITECTURE.md">Architecture</a> · <a href="https://www.rarebird.network/app">News desk</a></p>
+<p align="center"><a href="https://github.com/thepeternemec/rarebird/actions/workflows/ci.yml"><img src="https://github.com/thepeternemec/rarebird/actions/workflows/ci.yml/badge.svg" alt="Core checks" /></a> · <a href="LICENSE">MIT licensed</a></p>
 
-Newsbeat connects recent company reporting to stock market observations. It preserves the original Google News RSS collector, company catalog and TypeSafe AI transport, with a small stock research app and a basic landing page.
+A company changes its guidance. A product is recalled. A major contract is announced. The useful question is what that development means for the company and how the market is responding.
 
-The research question is simple. **What is happening to this company, and has the market responded?**
+Newsbeat collects reporting, identifies the companies involved, uses **TypeSafe AI** to assess the evidence, and connects it to stock observations. The result is a structured finding with the original sources, timestamps and market context attached.
 
-## The core
+The goal is to help researchers notice material developments early and build market hypotheses they can test. You can use the engine in a research tool, read its feed from another application, or explore findings in the included news desk.
 
-- Collect recent headlines from Google News and direct publisher feeds.
-- Match reporting to a catalog of **1,528 US-listed companies** and remove repeat headlines before AI evaluation.
-- Use TypeSafe AI to check company identity, relevance, novelty, materiality and the direction of a development.
-- Attach observed stock data and distinguish developing news, measured market moves and reporting with an unconfirmed price reaction.
-- Keep publisher links, publication and discovery times, original model judgments and a rolling twelve-hour evidence window.
+## From a report to a finding
 
-The app has a company search, signal filters, source reporting and an evidence panel. It reads shared snapshots. Opening a page never starts collection or inference.
+```mermaid
+flowchart LR
+  News[Google News and publisher feeds] --> Match[Company matching and deduplication]
+  Match --> Evidence[TypeSafe AI evidence checks]
+  Evidence --> Signal[Source-linked stock findings]
+  Market[Stock price observations] --> Signal
+  Signal --> Use[News desk or your application]
+```
 
-## Run locally
+Each finding answers three questions.
+
+1. **What changed?** The original report, publisher and publication time.
+2. **Why does it matter?** Checks for company identity, relevance, novelty, materiality and the direction of the development.
+3. **Has the market responded?** Available observations from before and after the report, with their actual timestamps.
+
+Findings are grouped into **developing news**, **measured market moves** and **news watches**. A developing finding requires a recent, novel report and a small measured reaction across a valid observation window. When measurements are missing, the engine preserves that gap.
+
+The current engine supports a catalog of **1,528 US-listed companies**. Collection is bounded and coverage varies. Evidence ratings describe the reporting. Forecast accuracy and profitable trading performance have not been established.
+
+## Run it in a few commands
 
 Use Node.js 22+ and npm.
 
 ```sh
+git clone https://github.com/thepeternemec/rarebird.git
+cd rarebird
 npm ci
-npm run build
+npm run build:core
+npm run demo
+```
+
+The offline walkthrough shows a fictional NVIDIA report moving through company matching, evidence checks and a measured price response. **All demo news, scores and prices are clearly marked synthetic.** It uses no credentials, network requests or stored data.
+
+Read the complete validated output with one more command.
+
+```sh
+npm run --silent demo -- --json
+```
+
+Then open the optional frontend.
+
+```sh
 npm run dev
 ```
 
-Open `http://localhost:3000`. The app starts with an empty, paused feed. Local collection writes to `.newsbeat-data/` in the repository. No database or paid credentials are needed to build, test or open the app.
+Visit `http://localhost:3000`. The website opens with the saved feed available on your machine, or an explicit empty state until you collect data. The offline demo stays separate from the app's feed.
 
-To collect real reporting once, create `.env.local` from [.env.example](.env.example), set `NEWSBEAT_COLLECTION_ENABLED=true`, and run the collector from the repository root.
+## Collect real reporting
+
+Create a root `.env.local` from [.env.example](.env.example). Enable `NEWSBEAT_COLLECTION_ENABLED=true` and run one collection.
 
 ```sh
 npm run collect
 ```
 
-Google News works without an API key. Alpaca credentials enable stock observations. TypeSafe AI is optional and requires its own key, an explicit scoring flag and a durable usage reservation. The default limits are one model batch of at most four company/report matches per refresh, 144 questions and 12 calls per UTC day. Pending and failed attempts consume the limits.
+Google News RSS needs no API key. Existing Alpaca credentials add stock observations. TypeSafe scoring needs its own API key and `NEWSBEAT_SCORING_ENABLED=true`. Collection and scoring are separate switches. Collected reporting remains available when AI scoring is off.
 
-## Low usage by default
+The default batch uses three Google News searches, two publisher feeds and up to one stock snapshot request. AI evaluation is limited to four company/report matches per batch, 144 questions and 12 calls per UTC day. Failed and unresolved attempts count toward the caps.
 
-Collection and AI scoring default to disabled. The Vercel configuration contains **no cron schedules**. An operator can enable the collector and invoke the authenticated `/api/cron/refresh` handler. A conditional lease allows at most one collection attempt per fifteen-minute slot. Repeated reads and refresh button clicks never trigger it.
+The repository includes **no scheduled jobs**. Pages read saved data and never start collection or model requests. Local snapshots use JSON files. Production can use an existing private Vercel Blob store. The evidence window is twelve hours.
 
-A collection uses three Google News searches, two publisher feeds and at most one stock snapshot request for up to eighty mentioned companies. Name searches rotate through the catalog. This is bounded discovery, not a complete market scan.
+[Configuration and deployment](docs/DEVELOPMENT.md) · [Collection, scoring and timing rules](docs/ARCHITECTURE.md)
 
-Production uses Vercel Functions and an existing private Blob store. The core has no relational database, exchange, wallet, billing or social collector dependency. Blob is a metered service. Existing hosting plans and connected integrations are managed separately from this repository.
+## Use it in your own workflow
 
-## Three read endpoints
+| Your workflow                            | Start here                                                                                        |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Inspect how a report becomes a finding   | [Offline walkthrough](examples/news-to-signal.mjs)                                                |
+| Consume a saved company feed             | [Read-only feed client](examples/read-feed.mjs)                                                   |
+| Use the engine without the website       | [Reusable core module](apps/api/src/core.ts) and [usage guide](docs/USAGE.md)                     |
+| Add a source or improve company matching | [Provider collection](apps/api/src/lib/providers.ts) and [matching](apps/api/src/lib/matching.ts) |
+| Change the evidence questions            | [TypeSafe scoring criteria](apps/api/src/lib/scoring.ts)                                          |
 
-| Endpoint | Purpose |
-| --- | --- |
-| `GET /api/feed` | Saved evidence, selected signals and coverage. Optional `symbol=AAPL` scopes the result. |
-| `GET /api/search?q=Apple` | Resolve a company name or ticker. |
-| `GET /api/health` | Check the core version and collection switches. |
+The core module is available as `@rarebird/api/core` inside the cloned workspace. It exposes collection, matching, snapshot storage and signal selection independently of the frontend.
 
-See [architecture and signal rules](docs/ARCHITECTURE.md), [development and deployment](docs/DEVELOPMENT.md) and [contributing](CONTRIBUTING.md).
+For a local API server after building the core, run `npm run start:api`. It serves three read endpoints on port 3013.
 
-## Verification
+```sh
+curl 'http://localhost:3013/api/search?q=NVIDIA'
+curl 'http://localhost:3013/api/feed?symbol=NVDA'
+curl 'http://localhost:3013/api/health'
+```
+
+The same endpoints are mounted in the web app. Every feed includes its coverage and freshness state, including an explicit unavailable state before a collection has been published.
+
+## Work on the code
+
+| Location                       | Responsibility                                      |
+| ------------------------------ | --------------------------------------------------- |
+| `apps/api/src/core.ts`         | Public entry point for the reusable engine          |
+| `apps/api/src/lib/providers/`  | Google News RSS and publisher-feed parsing          |
+| `apps/api/src/lib/matching.ts` | Company identity candidates and duplicate filtering |
+| `apps/api/src/lib/scoring.ts`  | The questions sent to TypeSafe AI                   |
+| `apps/api/src/lib/signals.ts`  | Finding selection and measured market context       |
+| `packages/contracts/src/`      | Validated feed schemas and company catalog          |
+| `apps/web/`                    | Basic landing page and news desk                    |
+| `examples/`                    | Runnable examples and behavior checks               |
 
 ```sh
 npm run check
-# Start a local production server, then run the offline browser fixtures.
-npm run start -w rarebird-web -- --hostname 127.0.0.1 --port 3012
-PLAYWRIGHT_BASE_URL=http://127.0.0.1:3012 npm run test:ui
+npm run format
 ```
 
-Behavior checks cover source parsing, irrelevant matches, duplicates, observation timing, expiry, usage reservations and desktop/phone navigation. Browser fixtures contain test evidence and block external requests.
+The checks cover source parsing, matching, duplicates, observation timing, expiry, usage reservations and runnable examples. Separate browser fixtures cover desktop and phones. [Contributing](CONTRIBUTING.md) explains the workflow.
 
-## Legacy
+## The original idea, kept focused
 
-The complete former crypto and prediction-market product is preserved in [the legacy branch](https://github.com/thepeternemec/rarebird/tree/legacy/crypto-prediction-2026-12-28) and [the legacy tag](https://github.com/thepeternemec/rarebird/tree/legacy-prediction-desk-2026-12-28). The active product contains the company-news and stock-market core. Existing technical workspace identifiers retain `rarebird` to avoid another internal rename.
+The [October version](https://github.com/thepeternemec/rarebird/blob/b46287397914953c867a4b7f9b32e34053c8fb1f/README.md) described short, source-linked updates that research tools could use. [November's feed work](https://github.com/thepeternemec/rarebird/blob/794e35e5bc9c85fa3c5c91c140d1107f0a3f9f44/README.md) emphasized dependable collection, exact identities, provenance and freshness. Those principles shape the current core.
 
-Evidence ratings are semantic judgments. They do not establish causal relationships, calibrated return probabilities or guaranteed trading outcomes.
+The former product remains available in the [legacy archive](docs/LEGACY.md). Technical workspace names keep `rarebird` for compatibility. The active project remains Newsbeat.
 
-MIT licensed. See [LICENSE](LICENSE).
+[Documentation](docs/README.md) · [Report an issue](https://github.com/thepeternemec/rarebird/issues) · [Security](SECURITY.md) · [License](LICENSE)

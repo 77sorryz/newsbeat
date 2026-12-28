@@ -4,11 +4,16 @@ Use Node.js 22+ and npm workspaces from the repository root.
 
 ```sh
 npm ci
-npm run check
+npm run build:core
+npm run demo
 npm run dev
 ```
 
-The web app normally uses port 3000. No secrets are required to build or test. `.env.example` lists supported variables. Keep actual credentials in `.env.local` or the deployment's secret settings.
+The web app normally uses port 3000. The offline demo works without the web app and uses explicit synthetic fixtures. No secrets are required to build, test or run that example. `.env.example` lists supported variables. Keep actual credentials in the root `.env.local` or the deployment's secret settings.
+
+Run `npm run check` for formatting, production builds and behavior checks. `npm run format` applies the repository's formatter. `npm run build:core` builds only the contracts and engine when working without the frontend. `npm run start:api` serves the standalone API on port 3013 after building the core.
+
+The [usage guide](USAGE.md) documents the reusable engine entry point. The [examples](../examples/README.md) include an offline walkthrough and a read-only feed client.
 
 ## One local collection
 
@@ -18,7 +23,7 @@ Copy `.env.example` to `.env.local`. Set `NEWSBEAT_COLLECTION_ENABLED=true`. Lea
 npm run collect
 ```
 
-The command loads the root `.env.local` and writes local snapshots to `.newsbeat-data/`. Restart the development server if its environment changes. Existing local snapshots remain readable while collection is paused. Set an absolute `NEWSBEAT_DATA_DIR` to use another local directory. Do not commit snapshots.
+The command loads the root `.env.local` and writes local snapshots to `.newsbeat-data/`. The web app loads the same root configuration locally and preserves explicit shell settings. Hosted deployments use their deployment environment. Restart the development server if its environment changes. Existing local snapshots remain readable while collection is paused. Set an absolute `NEWSBEAT_DATA_DIR` to use another local directory. Do not commit snapshots.
 
 Stock quotes require `ALPACA_API_KEY` and `ALPACA_SECRET_KEY`. The existing `APCA_API_KEY_ID` and `APCA_API_SECRET_KEY` names also work. Quote availability and feed entitlement depend on that account. No trade orders are sent.
 

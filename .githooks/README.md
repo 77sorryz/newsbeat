@@ -2,10 +2,10 @@
 
 Newsbeat installs these hooks through the root `prepare` script during `npm ci` or `npm install`.
 
-| Hook | Purpose |
-| --- | --- |
+| Hook                     | Purpose                                                                        |
+| ------------------------ | ------------------------------------------------------------------------------ |
 | [pre-commit](pre-commit) | Builds the shared packages and API to catch compilation errors before a commit |
-| [pre-push](pre-push) | Rejects non-fast-forward updates to `main` to protect published history |
+| [pre-push](pre-push)     | Rejects non-fast-forward updates to `main` to protect published history        |
 
 Run commands from the repository root. The full build and tests remain separate checks:
 

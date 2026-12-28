@@ -14,7 +14,13 @@ export interface FeedItem {
 export function assertFeedXml(xml: string): void {
   let root = xml.slice(0, 8192).trimStart();
   while (root) {
-    const end = root.startsWith("<?") ? "?>" : root.startsWith("<!--") ? "-->" : root.startsWith("<!DOCTYPE") ? ">" : null;
+    const end = root.startsWith("<?")
+      ? "?>"
+      : root.startsWith("<!--")
+        ? "-->"
+        : root.startsWith("<!DOCTYPE")
+          ? ">"
+          : null;
     if (!end) break;
     const pos = root.indexOf(end);
     if (pos < 0) throw new Error("invalid_feed");
@@ -24,27 +30,46 @@ export function assertFeedXml(xml: string): void {
 }
 
 const ENTITIES: Record<string, string> = {
-  amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", ndash: "–", mdash: "—",
-  rsquo: "’", lsquo: "‘", ldquo: "“", rdquo: "”", hellip: "…", middot: "·", bull: "•",
+  amp: "&",
+  lt: "<",
+  gt: ">",
+  quot: '"',
+  apos: "'",
+  nbsp: " ",
+  ndash: "–",
+  mdash: "—",
+  rsquo: "’",
+  lsquo: "‘",
+  ldquo: "“",
+  rdquo: "”",
+  hellip: "…",
+  middot: "·",
+  bull: "•",
 };
 
 /** Feed text is publisher copy: decode the entities we emit back to, never execute markup. */
 export function decodeText(value: string): string {
-  return value
-    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
-    // Strip real markup before decoding, so a literal "&lt;tag&gt;" survives as text.
-    .replace(/<[^>]*>/g, " ")
-    .replace(/&#x([0-9a-f]+);/gi, (_, hex: string) => numericEntity(hex, 16))
-    .replace(/&#(\d+);/g, (_, dec: string) => numericEntity(dec, 10))
-    .replace(/&([a-z]+);/gi, (whole, name: string) => ENTITIES[name.toLowerCase()] ?? whole)
-    .replace(/\s+/g, " ")
-    .trim();
+  return (
+    value
+      .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
+      // Strip real markup before decoding, so a literal "&lt;tag&gt;" survives as text.
+      .replace(/<[^>]*>/g, " ")
+      .replace(/&#x([0-9a-f]+);/gi, (_, hex: string) => numericEntity(hex, 16))
+      .replace(/&#(\d+);/g, (_, dec: string) => numericEntity(dec, 10))
+      .replace(/&([a-z]+);/gi, (whole, name: string) => ENTITIES[name.toLowerCase()] ?? whole)
+      .replace(/\s+/g, " ")
+      .trim()
+  );
 }
 
 function numericEntity(value: string, radix: number): string {
   const code = Number.parseInt(value, radix);
-  return Number.isFinite(code) && code > 0 && code <= 0x10ffff && !(code >= 0xd800 && code <= 0xdfff)
-    ? String.fromCodePoint(code) : "\uFFFD";
+  return Number.isFinite(code) &&
+    code > 0 &&
+    code <= 0x10ffff &&
+    !(code >= 0xd800 && code <= 0xdfff)
+    ? String.fromCodePoint(code)
+    : "\uFFFD";
 }
 
 /** Bounded HTML-to-text for excerpts, including entity-encoded HTML in RSS descriptions. */
@@ -52,17 +77,24 @@ export function feedExcerpt(value: string, title: string): string {
   let text = value.slice(0, 65_536).replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1");
   // Decode a bounded number of layers before stripping active elements and all markup.
   for (let pass = 0; pass < 3; pass++) {
-    text = text.replace(/&#x([0-9a-f]+);/gi, (_, code: string) => numericEntity(code, 16))
+    text = text
+      .replace(/&#x([0-9a-f]+);/gi, (_, code: string) => numericEntity(code, 16))
       .replace(/&#(\d+);/g, (_, code: string) => numericEntity(code, 10))
       .replace(/&([a-z]+);/gi, (whole, name: string) => ENTITIES[name.toLowerCase()] ?? whole);
   }
-  text = text.replace(/<!--[\s\S]*?(?:-->|$)/g, " ")
+  text = text
+    .replace(/<!--[\s\S]*?(?:-->|$)/g, " ")
     .replace(/<(script|style|iframe|object|template)\b[^>]*>[\s\S]*?(?:<\/\1\s*>|$)/gi, " ")
     .replace(/<[^>]*(?:>|$)/g, " ")
     .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "")
-    .replace(/\s+/g, " ").trim();
+    .replace(/\s+/g, " ")
+    .trim();
   const plain = text.slice(0, 320).replace(/[\uD800-\uDBFF]$/u, "");
-  const comparable = (copy: string) => copy.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+  const comparable = (copy: string) =>
+    copy
+      .normalize("NFKC")
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}]+/gu, "");
   const key = comparable(plain);
   return key && key !== comparable(title) && key !== comparable(title.slice(0, 320)) ? plain : "";
 }
@@ -96,8 +128,9 @@ export function parseFeed(xml: string, publisher: string): FeedItem[] {
     const block = xml.slice(match.index, end + close.length);
     opening.lastIndex = end + close.length;
     const title = tag(block, ["title"]);
-    const atomLink = [...block.matchAll(/<link\b[^>]*\bhref\s*=\s*(["'])(.*?)\1[^>]*\/?\s*>/gi)]
-      .find(match => !/\brel\s*=\s*["'](?!alternate["'])/i.test(match[0]));
+    const atomLink = [
+      ...block.matchAll(/<link\b[^>]*\bhref\s*=\s*(["'])(.*?)\1[^>]*\/?\s*>/gi),
+    ].find((match) => !/\brel\s*=\s*["'](?!alternate["'])/i.test(match[0]));
     const link = tag(block, ["link"]) ?? (atomLink ? decodeText(atomLink[2]!) : null);
     const date = tag(block, ["pubDate", "published", "updated", "dc:date", "date"]);
     const guid = tag(block, ["guid", "id"]) ?? link;

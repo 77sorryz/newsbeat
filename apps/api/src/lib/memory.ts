@@ -9,34 +9,70 @@ export const REFRESH_MS = 15 * 60_000;
 export const MAX_SNAPSHOT_BYTES = 2_000_000;
 export const iso = (at: number) => new Date(at).toISOString();
 export const MemorySchema = z.object({
-  version: z.literal(1), epoch: z.string(), sequence: z.number().int().nonnegative(), generated_at: z.string().datetime().nullable(),
-  reports: z.array(ReportSchema).max(500), quotes: z.record(QuoteSchema),
+  version: z.literal(1),
+  epoch: z.string(),
+  sequence: z.number().int().nonnegative(),
+  generated_at: z.string().datetime().nullable(),
+  reports: z.array(ReportSchema).max(500),
+  quotes: z.record(QuoteSchema),
   samples: z.record(z.array(z.tuple([z.number(), z.number().finite().positive()])).max(12)),
   coverage: z.object({
-    news_requests: z.number().int().nonnegative(), news_sources: z.number().int().nonnegative(),
-    stock_quotes: z.number().int().nonnegative(), scoring: z.enum(["ready", "partial", "disabled", "unavailable"]),
-    notes: z.array(z.string()).max(12), reports_truncated: z.boolean(),
+    news_requests: z.number().int().nonnegative(),
+    news_sources: z.number().int().nonnegative(),
+    stock_quotes: z.number().int().nonnegative(),
+    scoring: z.enum(["ready", "partial", "disabled", "unavailable"]),
+    notes: z.array(z.string()).max(12),
+    reports_truncated: z.boolean(),
   }),
 });
 export type Memory = z.infer<typeof MemorySchema>;
-export const emptyMemory = (): Memory => ({ version: 1, epoch: randomUUID(), sequence: 0, generated_at: null,
-  reports: [], quotes: {}, samples: {}, coverage: { news_requests: 0, news_sources: 0, stock_quotes: 0,
-    scoring: "unavailable", notes: ["No collection has been published."], reports_truncated: false } });
+export const emptyMemory = (): Memory => ({
+  version: 1,
+  epoch: randomUUID(),
+  sequence: 0,
+  generated_at: null,
+  reports: [],
+  quotes: {},
+  samples: {},
+  coverage: {
+    news_requests: 0,
+    news_sources: 0,
+    stock_quotes: 0,
+    scoring: "unavailable",
+    notes: ["No collection has been published."],
+    reports_truncated: false,
+  },
+});
 export function pruneMemory(input: Memory, now: number): Memory {
-  const timely = (value: string) => Date.parse(value) <= now && Date.parse(value) > now - RETENTION_MS;
-  return { ...input,
-    reports: input.reports.filter(r => timely(r.published_at) && timely(r.first_seen_at)).map(r => ({ ...r,
-      scores: Object.fromEntries(Object.entries(r.scores).filter(([, j]) => timely(j.scored_at))) })),
-    quotes: Object.fromEntries(Object.entries(input.quotes).filter(([, q]) => timely(q.collected_at) && timely(q.observed_at))),
-    samples: Object.fromEntries(Object.entries(input.samples).map(([id, rows]) =>
-      [id, rows.filter(([at]) => at <= now && at > now - RETENTION_MS).slice(-12)])),
+  const timely = (value: string) =>
+    Date.parse(value) <= now && Date.parse(value) > now - RETENTION_MS;
+  return {
+    ...input,
+    reports: input.reports
+      .filter((r) => timely(r.published_at) && timely(r.first_seen_at))
+      .map((r) => ({
+        ...r,
+        scores: Object.fromEntries(Object.entries(r.scores).filter(([, j]) => timely(j.scored_at))),
+      })),
+    quotes: Object.fromEntries(
+      Object.entries(input.quotes).filter(
+        ([, q]) => timely(q.collected_at) && timely(q.observed_at),
+      ),
+    ),
+    samples: Object.fromEntries(
+      Object.entries(input.samples).map(([id, rows]) => [
+        id,
+        rows.filter(([at]) => at <= now && at > now - RETENTION_MS).slice(-12),
+      ]),
+    ),
   };
 }
 export function fitMemory(input: Memory, now: number): Memory {
   const memory = pruneMemory(structuredClone(input), now);
   while (Buffer.byteLength(JSON.stringify(memory)) > MAX_SNAPSHOT_BYTES) {
     if (!memory.reports.length) throw new Error("snapshot_too_large");
-    memory.reports.pop(); memory.coverage.reports_truncated = true;
+    memory.reports.pop();
+    memory.coverage.reports_truncated = true;
   }
   return MemorySchema.parse(memory);
 }

@@ -1,5 +1,9 @@
 # Changelog
 
+## Developer workflow and original project idea
+
+Restored the original October emphasis on source-linked answers and November's evidence and freshness principles in the README. Added a public engine entry point, a fully offline news-to-signal example, a validated feed client and an embedding guide. Local web and collector commands now share the root configuration. Formatting commands and example checks make the core easier to read, run and extend.
+
 ## 2026-12-28 · Return to the core
 
 Preserved the complete former product in the named legacy branch and release tag. The active code now focuses on company news, stock observations, TypeSafe evidence filtering, a stock research desk and a basic landing page.

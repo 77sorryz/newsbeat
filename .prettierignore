@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.next/
+.git/
+.vercel/
+.newsbeat-data/
+playwright-report/
+test-results/
+package-lock.json
+# Keep the large catalog as one readable company per line.
+packages/contracts/src/stocks.ts
