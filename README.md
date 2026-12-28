@@ -2,7 +2,7 @@
 <p align="center"><strong>Ask what happened. Know what matters.</strong></p>
 <p align="center">An open-source engine connecting developing company news to stock market signals.</p>
 <p align="center"><a href="examples/README.md">Run an example</a> · <a href="docs/USAGE.md">Use the engine</a> · <a href="docs/ARCHITECTURE.md">Architecture</a> · <a href="https://www.rarebird.network/app">News desk</a></p>
-<p align="center"><a href="https://github.com/thepeternemec/rarebird/actions/workflows/ci.yml"><img src="https://github.com/thepeternemec/rarebird/actions/workflows/ci.yml/badge.svg" alt="Core checks" /></a> · <a href="LICENSE">MIT licensed</a></p>
+<p align="center"><a href="https://github.com/thepeternemec/newsbeat/actions/workflows/ci.yml"><img src="https://github.com/thepeternemec/newsbeat/actions/workflows/ci.yml/badge.svg" alt="Core checks" /></a> · <a href="LICENSE">MIT licensed</a></p>
 
 A company changes its guidance. A product is recalled. A major contract is announced. The useful question is what that development means for the company and how the market is responding.
 
@@ -36,8 +36,8 @@ The current engine supports a catalog of **1,528 US-listed companies**. Collecti
 Use Node.js 22+ and npm.
 
 ```sh
-git clone https://github.com/thepeternemec/rarebird.git
-cd rarebird
+git clone https://github.com/thepeternemec/newsbeat.git
+cd newsbeat
 npm ci
 npm run build:core
 npm run demo
@@ -119,8 +119,8 @@ The checks cover source parsing, matching, duplicates, observation timing, expir
 
 ## The original idea, kept focused
 
-The [October version](https://github.com/thepeternemec/rarebird/blob/b46287397914953c867a4b7f9b32e34053c8fb1f/README.md) described short, source-linked updates that research tools could use. [November's feed work](https://github.com/thepeternemec/rarebird/blob/794e35e5bc9c85fa3c5c91c140d1107f0a3f9f44/README.md) emphasized dependable collection, exact identities, provenance and freshness. Those principles shape the current core.
+The [October version](https://github.com/thepeternemec/newsbeat/blob/b46287397914953c867a4b7f9b32e34053c8fb1f/README.md) described short, source-linked updates that research tools could use. [November's feed work](https://github.com/thepeternemec/newsbeat/blob/794e35e5bc9c85fa3c5c91c140d1107f0a3f9f44/README.md) emphasized dependable collection, exact identities, provenance and freshness. Those principles shape the current core.
 
 The former product remains available in the [legacy archive](docs/LEGACY.md). Technical workspace names keep `rarebird` for compatibility. The active project remains Newsbeat.
 
-[Documentation](docs/README.md) · [Report an issue](https://github.com/thepeternemec/rarebird/issues) · [Security](SECURITY.md) · [License](LICENSE)
+[Documentation](docs/README.md) · [Report an issue](https://github.com/thepeternemec/newsbeat/issues) · [Security](SECURITY.md) · [License](LICENSE)

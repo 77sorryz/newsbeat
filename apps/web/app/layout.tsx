@@ -64,7 +64,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           </a>
           <nav aria-label="Main navigation">
             <a href="/#approach">The approach</a>
-            <a href="https://github.com/thepeternemec/rarebird" target="_blank" rel="noreferrer">
+            <a href="https://github.com/thepeternemec/newsbeat" target="_blank" rel="noreferrer">
               GitHub <span aria-hidden="true">↗</span>
             </a>
             <a href="/app" className="nav-app">
@@ -83,7 +83,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <div className="footer-links">
             <a href="/about">Method & limits</a>
             <a href="mailto:hello@rarebird.network">Contact</a>
-            <a href="https://github.com/thepeternemec/rarebird" target="_blank" rel="noreferrer">
+            <a href="https://github.com/thepeternemec/newsbeat" target="_blank" rel="noreferrer">
               Source code ↗
             </a>
           </div>

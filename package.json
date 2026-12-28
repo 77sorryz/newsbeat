@@ -40,7 +40,7 @@
   "homepage": "https://www.rarebird.network",
   "repository": {
     "type": "git",
-    "url": "https://github.com/thepeternemec/rarebird.git"
+    "url": "https://github.com/thepeternemec/newsbeat.git"
   },
   "devDependencies": {
     "prettier": "3.10.3"
