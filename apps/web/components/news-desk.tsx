@@ -322,7 +322,7 @@ export default function NewsDesk() {
                     ? "News is being collected. TypeSafe AI scoring is off, so reports are listed below without an AI signal."
                     : "A signal needs accepted company evidence. Missing scores or market observations are shown as gaps."}
               </p>
-              <a href="/about">Read the method ↗</a>
+              <a href="/#example">See a sample signal →</a>
             </div>
           ) : (
             signals.map((signal) => (

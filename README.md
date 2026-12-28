@@ -1,7 +1,7 @@
 <h1 align="center">newsbeat.</h1>
 <p align="center"><strong>Ask what happened. Know what matters.</strong></p>
 <p align="center">An open-source engine connecting developing company news to stock market signals.</p>
-<p align="center"><a href="examples/README.md">Run an example</a> · <a href="docs/USAGE.md">Use the engine</a> · <a href="docs/ARCHITECTURE.md">Architecture</a> · <a href="https://www.rarebird.network/app">News desk</a></p>
+<p align="center"><a href="examples/README.md">Run an example</a> · <a href="docs/USAGE.md">Use the engine</a> · <a href="docs/ARCHITECTURE.md">Architecture</a> · <a href="https://news-beat.vercel.app/app">News desk</a></p>
 <p align="center"><a href="https://github.com/thepeternemec/newsbeat/actions/workflows/ci.yml"><img src="https://github.com/thepeternemec/newsbeat/actions/workflows/ci.yml/badge.svg" alt="Core checks" /></a> · <a href="LICENSE">MIT licensed</a></p>
 
 A company changes its guidance. A product is recalled. A major contract is announced. The useful question is what that development means for the company and how the market is responding.
@@ -58,6 +58,8 @@ npm run dev
 ```
 
 Visit `http://localhost:3000`. The website opens with the saved feed available on your machine, or an explicit empty state until you collect data. The offline demo stays separate from the app's feed.
+
+Use **Get the feed** on the home page to copy a cURL, JavaScript (Node.js) or Python request for the current host. **Run request** reads the saved snapshot once. If a hosted deployment limits automated requests, use the local app’s examples.
 
 ## Collect real reporting
 
