@@ -27,11 +27,28 @@ The **Social** filter appears when a visible finding leads with an accepted X po
 node scripts/agent-reach.mjs --x
 ```
 
-The [shared source list](../apps/api/src/lib/agent-reach-sources.json) allows one bounded X search of selected regulator, issuer and protocol accounts. [X search](https://github.com/Panniantong/Agent-Reach/blob/v1.6.2/agent_reach/channels/twitter.py) is experimental. These ranked samples can miss new posts. No engagement counts go into the signal.
+The [shared source list](../apps/api/src/lib/agent-reach-sources.json) allows one bounded X search of selected regulator, issuer and protocol accounts. [X search](https://github.com/Panniantong/Agent-Reach/blob/v1.6.2/agent_reach/channels/twitter.py) is experimental. A bounded sample can miss new posts. No engagement counts go into the signal.
+
+The collector asks for eight results. OpenCLI 2.0.3 can otherwise follow up to 100 pages when fewer than eight posts match. On the dedicated operator installation we select Latest and cap the search at a single page. To reproduce the installation, supply the root of the isolated Agent Reach home, never a shared or system installation.
+
+```sh
+node scripts/agent-reach-opencli.mjs --apply "$DEDICATED_HOME"
+node scripts/agent-reach-opencli.mjs --check "$DEDICATED_HOME"
+```
+
+The installer verifies the adapter version and checksum and saves the original as `search.js.newsbeat-original`. The host wrapper calls `checkSearchAdapter(home)` before launching a search. A changed build needs review. The generic collector CLI alone does not install or enforce this adapter change.
+
+One invocation has a 75-second connector timeout, a 95-second child process limit and a separate ten-second upload limit. All three fit inside a two-minute lease. A timeout ends that attempt. The connector can request a longer wait before another search.
 
 Use the CLI entry point or `guardedCollection` in the operator wrapper. Run both with the same isolated home directory. A short local lease prevents overlapping browser runs. The collector stores only the next allowed timestamps in `~/.rarebird/agent-reach/collector-cooldown.json`. Manual checks and scheduled uploads share a ten-minute minimum interval. An inbox HTTP 429 extends the upload cooldown using Retry-After. An X rate limit pauses searches for at least an hour or the longer delay supplied by the connector. When a cooldown is active the command prints the next permitted time without starting a search. After a search, Agent Reach 1.6 can explicitly report no rows. The collector records this as `no-rows`, keeps the ten-minute spacing and sends nothing. This result cannot verify a working X feed.
 
-If X rate-limits the search, pause the collector timer and wait for access to recover. A failed search sends nothing to Newsbeat. The operator command reports fixed diagnostic labels without printing upstream messages. Respect any connector cooldown and verify with a single dry check before resuming the timer. Check the source status separately from the number of accepted signals.
+After an X rate limit the configured host waits until all cooldowns expire. Once verified, the timer allows one recovery attempt within the following twelve hours. Another failure or an inconclusive recovery pauses collection until reviewed. A manual pause always wins. A failed search sends nothing to Newsbeat. The operator command reports fixed diagnostic labels without printing upstream messages. Respect the wait shown by the guard. On an already configured host, use one authorized upload attempt to check the search and inbox together. A 202 receipt confirms delivery. Check the next scheduled snapshot for the number of posts selected and accepted. No posts, a missing inbox and a rejected submission have different causes.
+
+### Recovering a paused collector
+
+1. Check the host timer and the last search status separately. A configured timer can still be paused. A rate limit, expired login or platform denial requires attention before restarting.
+2. Distinguish a connector timeout, a process timeout and an inbox timeout. Only the last one reached the upload step. Keep the existing cooldown files when installing both collector scripts.
+3. After successful delivery, resume the existing timer. Check the saved attention snapshot after the next ten-minute refresh. Avoid forcing an extra scoring run. X posts appear under **Picks → X leads** only when they pass the freshness and relevance checks.
 
 ## Enable production
 

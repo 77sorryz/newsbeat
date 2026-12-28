@@ -1,8 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { checkSearchAdapter } from "../../../scripts/agent-reach-opencli.mjs";
 import { guardedCollection, collectAgentReach } from "../../../scripts/agent-reach.mjs";
 
 const now = Date.parse("2026-12-21T11:00:00.000Z");
@@ -23,8 +24,9 @@ test("collector requires --x and previews one bounded X search without sending",
     assert.equal(bin, "agent-reach");
     assert.equal(options.shell, false);
     assert.deepEqual(options.env, { HOME: env.HOME, PATH: env.PATH });
-    assert.ok(options.timeout <= 45_000 && options.maxBuffer <= 512 * 1024);
-    assert.deepEqual(argv.slice(3), ["--backend", "opencli", "--limit", "16", "--timeout", "35"]);
+    assert.equal(options.timeout, 95_000);
+    assert.ok(options.maxBuffer <= 512 * 1024);
+    assert.deepEqual(argv.slice(3), ["--backend", "opencli", "--limit", "8", "--timeout", "75"]);
     commands.push(argv.slice(0, 3));
     return reply(argv, [x(now - 501)]);
   };
@@ -168,5 +170,57 @@ test("only Agent Reach's exact empty X search response is neutral, with no uploa
     {error:{code:"UPSTREAM_BROKEN",message:"connection failed"}}]) {
     sample+=610000;
     await assert.rejects(guardedCollection(["--x","--send"], {...options, clock:()=>sample}), /UPSTREAM_BROKEN/);
+  }
+});
+
+test("a timeout at each stage produces a bounded diagnostic and no second search or upload", async t => {
+  for (const [stage, label] of [["outer", "process timeout"], ["agent", "TIMEOUT"], ["inbox", "upload timed out"]]) {
+    const HOME = mkdtempSync(join(tmpdir(), "nb-collector-"));
+    t.after(() => rmSync(HOME, {recursive:true, force:true}));
+    let calls = 0, uploads = 0;
+    const options = { ...fixture, env:{...env, HOME}, exec:async (_,args) => {
+      calls++;
+      if (stage === "outer") throw {killed:true,signal:"SIGKILL",stdout:"private",stderr:"raw diagnostics"};
+      if (stage === "agent") throw reply(args,[],{ok:false,error:{code:"TIMEOUT",message:"private",retry_after_seconds:900}});
+      return reply(args,[x(now-1000)]);
+    }, request:async () => {
+      uploads++;
+      throw new DOMException("private","TimeoutError");
+    }};
+    await assert.rejects(guardedCollection(["--x", "--send"],options),err =>
+      err.message.includes(label) && !/private|raw diagnostics/.test(err.message));
+    const retry = await guardedCollection(["--x","--send"],options);
+    assert.equal(retry.reason,"cooldown");
+    assert.equal(retry.retryAt,iso(now+(stage==="agent"?900:600)*1000));
+    assert.equal(calls,1);
+    assert.equal(uploads,stage==="inbox"?1:0);
+  }
+});
+
+test("wrapped upstream limits stop the timer before a second search", async t => {
+  const HOME = mkdtempSync(join(tmpdir(),"nb-x-limit-"));
+  t.after(() => rmSync(HOME,{recursive:true,force:true}));
+  let calls=0;
+  const options={...fixture,env:{...env,HOME},exec:async (_,args) => {
+    calls++;
+    throw reply(args,[],{ok:false,error:{code:"UPSTREAM_BROKEN",message:"HTTP 429 private"}});
+  }};
+  await assert.rejects(guardedCollection(["--x","--send"],options),/^Error: twitter stopped: RATE_LIMITED$/);
+  assert.equal((await guardedCollection(["--x"],options)).reason,"x-rate-limited");
+  assert.equal(calls,1);
+});
+
+test("adapter preflight refuses an unknown version or edited build without overwriting it", t => {
+  const home = mkdtempSync(join(tmpdir(),"nb-adapter-"));
+  t.after(() => rmSync(home,{recursive:true, force:true}));
+  const pkg = join(home, ".agent-reach/tools/npm-global/lib/node_modules/@jackwener/opencli");
+  const file = join(pkg, "clis/twitter/search.js");
+  mkdirSync(join(pkg, "clis/twitter"), {recursive:true});
+  const original = "const MAX_PAGINATION_PAGES = 100;";
+  writeFileSync(file,original);
+  for (const version of ["2.0.4", "2.0.3"]) {
+    writeFileSync(join(pkg,"package.json"), JSON.stringify({name:"@jackwener/opencli", version}));
+    for (const apply of [false,true]) assert.throws(() => checkSearchAdapter(home,apply), /Review/);
+    assert.equal(readFileSync(file,"utf8"),original);
   }
 });

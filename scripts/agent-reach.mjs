@@ -11,7 +11,14 @@ import { promisify } from "node:util";
 const sources = JSON.parse(readFileSync(new URL("../apps/api/src/lib/agent-reach-sources.json", import.meta.url), "utf8"));
 const endpoint = "https://www.rarebird.network/api/internal/agent-reach";
 const hour = 3600_000;
+// Ask for a small first page. OpenCLI may paginate to satisfy a large limit.
+// Keep the independent wire limit for validation of an upstream over-return.
+const sampleSize = 8;
 const maxPosts = 16;
+// OpenCLI allows 60 s for a browser command. Leave room for cold startup,
+// Agent Reach cleanup and the upload inside the 120 s process lease.
+const connectorSeconds = 75;
+const processTimeoutMs = 95_000;
 const limitBytes = 24 * 1024;
 const failureCodes = new Set(["NEED_LOGIN", "NEED_SETUP", "RATE_LIMITED", "PLATFORM_BLOCKED", "BUSY", "TIMEOUT", "UPSTREAM_BROKEN", "BAD_INPUT", "NOT_FOUND"]);
 
@@ -61,23 +68,32 @@ class EmptySearch extends Error {}
 async function readX(job, exec, env, limits) {
   const [channel, action] = job;
   const options = {
-    shell: false, timeout: 45_000, killSignal: "SIGKILL", maxBuffer: 512 * 1024, encoding: "utf8",
+    shell: false, timeout: processTimeoutMs, killSignal: "SIGKILL", maxBuffer: 512 * 1024, encoding: "utf8",
     env: Object.fromEntries(["PATH", "HOME", "USER", "TMPDIR", "LANG", "LC_ALL"].filter(key => env[key]).map(key => [key, env[key]])),
   };
-  const argv = [...job, "--backend", "opencli", "--limit", String(maxPosts), "--timeout", "35"];
+  const argv = [...job, "--backend", "opencli", "--limit", String(sampleSize), "--timeout", String(connectorSeconds)];
   let stdout, failed = false;
   try {
     ({ stdout } = await exec("agent-reach", argv, options));
   } catch (error) {
     // CLI errors may return a JSON envelope and a nonzero exit. Never log stderr.
     if (error.code === "ENOENT") throw new Error("Agent Reach CLI is unavailable");
+    if (error.code === "ETIMEDOUT" || (error.killed && error.signal === options.killSignal)) {
+      throw new Error("Agent Reach process timeout");
+    }
     stdout = error.stdout;
     failed = true;
   }
   let result;
   try { result = JSON.parse(stdout); } catch { throw new Error(channel + " returned no valid Agent Reach response"); }
   if (failed || result?.ok !== true || result.error) {
-    if (result?.error?.code === "RATE_LIMITED") limits?.xRateLimited(result.error.retry_after_seconds);
+    const upstream = result?.error;
+    if (upstream?.code === "RATE_LIMITED" || (upstream?.code === "UPSTREAM_BROKEN" &&
+        /\b(?:HTTP\s*429|Too many requests)\b/i.test(upstream.message ?? ""))) {
+      limits?.xRateLimited(upstream.retry_after_seconds);
+      throw new Error("twitter stopped: RATE_LIMITED");
+    }
+    if (upstream?.retry_after_seconds != null) limits?.deferSearch(upstream.retry_after_seconds);
     // Agent Reach 1.6 reports a quiet search as an error. Never upload
     // this as a verified empty inbox or count it as a collector outage.
     const empty = result?.schema_version === 1 && result.ok === false &&
@@ -145,7 +161,10 @@ export async function collectAgentReach(args, {
       method: "POST", redirect: "error", signal: AbortSignal.timeout(10_000),
       headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
       body: JSON.stringify(batch),
-    }).catch(() => { throw new Error("Social upload failed"); });
+    }).catch(error => {
+      if (error?.name === "TimeoutError") throw new Error("Social upload timed out");
+      throw new Error("Social upload failed");
+    });
     if (response.status === 429) limits?.uploadRateLimited(response.headers.get("retry-after"));
     if (!response.ok) throw new Error("Social upload rejected (HTTP " + response.status + ")");
   }

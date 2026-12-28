@@ -5,7 +5,7 @@ import { join } from "node:path";
 
 const minute = 60_000;
 const spacing = 10 * minute;
-const lease = 2 * minute; // the CLI and upload timeouts are 45s and 10s
+const lease = 2 * minute; // 95s child + 10s upload, with 15s for cleanup
 const maxTime = 8.64e15;
 const valid = n => Number.isSafeInteger(n) && n >= 0 && n <= maxTime;
 const invalid = () => new Error("Invalid collector cooldown state");
@@ -81,6 +81,14 @@ export async function withCollectorGuard({ directory, send, clock = Date.now }, 
     save();
     const value = await run({
       nextSearchAt: state.search,
+      deferSearch(seconds) {
+        const at = clock();
+        const until = deadline(seconds, at, 0);
+        if (until > state.search) {
+          state.search = until;
+          save();
+        }
+      },
       xRateLimited(seconds) {
         const at = clock();
         state.x = Math.max(state.x, at + 60 * minute, deadline(seconds, at, 60 * minute));
