@@ -39,7 +39,7 @@ test("collector requires --x and previews one bounded X search without sending",
   assert.equal(commands.length, 1);
   assert.deepEqual(commands[0].slice(0, 2), ["twitter", "search"]);
   assert.match(commands[0][2], /from:solanastatus/);
-  assert.match(commands[0][2], /since_time:\d+/);
+  assert.doesNotMatch(commands[0][2], /since_time:/);
   assert.match(commands[0][2], /-filter:nativeretweets -filter:replies/);
   assert.equal(batch.version, 1);
   assert.equal(batch.collected_at, iso(now));
@@ -223,4 +223,16 @@ test("adapter preflight refuses an unknown version or edited build without overw
     for (const apply of [false,true]) assert.throws(() => checkSearchAdapter(home,apply), /Review/);
     assert.equal(readFileSync(file,"utf8"),original);
   }
+});
+
+test("Latest can prove a quiet source without forwarding old or future posts", async () => {
+  let uploads = 0;
+  const exec = async (_, args) => reply(args,[x(now-8*3600_000),x(now-3600_000),x(now+100)]);
+  const request = async (_, opts) => {
+    uploads++;
+    assert.deepEqual(JSON.parse(opts.body).posts, []);
+    return new Response(null, {status:202});
+  };
+  await collectAgentReach(["--x","--send"],{...fixture,exec,request});
+  assert.equal(uploads,1);
 });

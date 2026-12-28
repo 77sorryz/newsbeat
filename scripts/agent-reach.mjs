@@ -22,9 +22,11 @@ const processTimeoutMs = 95_000;
 const limitBytes = 24 * 1024;
 const failureCodes = new Set(["NEED_LOGIN", "NEED_SETUP", "RATE_LIMITED", "PLATFORM_BLOCKED", "BUSY", "TIMEOUT", "UPSTREAM_BROKEN", "BAD_INPUT", "NOT_FOUND"]);
 
-function xSearch(now) {
+// Fetch the latest page even during a quiet hour. A valid older row proves
+// the search worked. The post ID supplies the one-hour cutoff before upload.
+function xSearch() {
   const handles = sources.x.map(handle => "from:" + handle).join(" OR ");
-  return ["twitter", "search", "(" + handles + ") -filter:nativeretweets -filter:replies since_time:" + Math.floor((now - hour) / 1000)];
+  return ["twitter", "search", "(" + handles + ") -filter:nativeretweets -filter:replies"];
 }
 
 // Agent Reach 1.6 normalizes OpenCLI rows in items. Never forward raw rows,
@@ -146,7 +148,7 @@ export async function collectAgentReach(args, {
 } = {}) {
   const { send, token } = checkOptions(args, env);
   const seen = new Map();
-  for (const post of await readX(xSearch(clock()), exec, env, limits)) {
+  for (const post of await readX(xSearch(), exec, env, limits)) {
     if (!seen.has(post.url)) seen.set(post.url, post);
   }
   const now = clock();
