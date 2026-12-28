@@ -82,3 +82,41 @@ test('full TypeSafe trace exposes all low/zero judgments, exact JSON and request
   const failed=renderToStaticMarkup(createElement(TypeSafeTrace,{record}));
   assert.match(failed,/No validated answer/); assert.doesNotMatch(failed,/0\.0%/);
 });
+
+test("all deterministic fixtures obey the shared response schema and nested malformed data is rejected", () => {
+  for (const mode of ["ready", "pending", "not_configured", "empty", "unavailable", "stale", "budget_exhausted", "failed"]) assert.equal(contracts.EventFlowResponseSchema.safeParse(fixture.eventFixture(mode)).success, true, mode);
+  const invalid = fixture.eventFixture(); invalid.events[0].reports[0].topics = null;
+  assert.equal(contracts.EventFlowResponseSchema.safeParse(invalid).success, false);
+});
+test("probability formatting never fabricates null, invalid or out-of-range judgments", () => {
+  for (const value of [null, undefined, NaN, Infinity, -.1, 1.1, "0.9"]) assert.equal(formatting.probability(value), "Not scored");
+  assert.equal(formatting.probability(0), "0.0%");
+  assert.equal(formatting.probability(.973), "97.3%");
+  assert.equal(formatting.probability(1), "100.0%");
+});
+test("mapping display routes use shared thresholds at boundaries and never route missing or failed scores", () => {
+  const topic = fixture.eventFixture().events[0].reports[0].topics[0];
+  const route = (identity, relevance, status = "scored") => traderRoute({ ...topic, identity_probability: identity, relevance_probability: relevance, status });
+  assert.equal(route(.85, .70), "accepted");
+  assert.equal(route(.849999, .70), "review");
+  assert.equal(route(.85, .699999), "review");
+  assert.equal(route(.50, .50), "review");
+  assert.equal(route(.499999, .99), "excluded");
+  assert.equal(route(.99, .499999), "excluded");
+  assert.equal(route(.01, .99), "excluded");
+  for (const status of ["pending", "failed"]) assert.equal(route(.99, .99, status), "unscored");
+  for (const missing of [null, undefined, NaN, Infinity, -1, 2]) { assert.equal(route(missing, .99), "unscored"); assert.equal(route(.99, missing), "unscored"); }
+});
+test("source links reject executable protocols", () => {
+  assert.equal(formatting.sourceHref("https://example.com/original?q=1"), "https://example.com/original?q=1");
+  for (const url of ["javascript:alert(1)", "data:text/html,hello", "/relative", "not a URL"]) assert.equal(formatting.sourceHref(url), undefined);
+});
+
+test("an invalid source URL cannot become a link in the trader evidence panel", () => {
+  const data = fixture.eventFixture();
+  for (const row of data.events[0].reports) row.url = "javascript:alert(1)";
+  const story = traderEvidence(apple, [], data, now).stories[0];
+  assert.ok(story);
+  const html = renderToStaticMarkup(createElement(TraderReportDetail, { story, ticker: "AAPL" }));
+  assert.doesNotMatch(html, /javascript:|Read original report/);
+});

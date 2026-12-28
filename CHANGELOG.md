@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-28
+
+- Newsbeat brings Polymarket and Kalshi analysis, news picks and paper trading together in the [prediction desk](https://www.rarebird.network/dashboard).
+- The X collector limits each search to one page and checks freshness locally. Access errors stop retries. X coverage depends on an authorized session.
+- Retired the unused visitor demo endpoint, legacy panels and obsolete database setup guides. The market feeds and five public MCP and REST operations retain their existing names.
+
 ## 2026-11-30
 
 - Refocused repository documentation and the build roadmap on feed collection, source quality and incremental access for AI agents.

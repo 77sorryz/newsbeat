@@ -110,11 +110,9 @@ The control file retains at most two UTC days of small attempt IDs, job hashes, 
 
 ## Configuration and activation
 
-Create a private Blob store in `iad1` and connect it to the Newsbeat Vercel project. Keep its credentials server-side. The SDK uses the connected `BLOB_STORE_ID` and Vercel OIDC; a long-lived read-write token is not needed. An optional server-only `BLOB_READ_WRITE_TOKEN` can support local development. No browser token or direct upload endpoint is needed. `.env.example` lists the complete active pipeline settings. `DATABASE_URL`, Supabase SQL URLs and the retired worker flags are not read by this runtime.
+Connect a private Blob store in `iad1` to the Newsbeat Vercel project. Keep credentials server-side. The SDK uses the connected `BLOB_STORE_ID` and Vercel OIDC. An optional server-only `BLOB_READ_WRITE_TOKEN` supports local development. See the [example configuration](../.env.example) for settings.
 
-Production uses the connected private Blob store and existing provider credentials. Public access is controlled by `deployment-mode.json`; background work is controlled separately by the single Vercel cron and two pipeline switches. Turning off `RAREBIRD_PIPELINE_ENABLED` stops all provider/model work on the next authenticated invocation. Never enable preview pipelines or restore the removed minute schedules.
-
-The deployed app runs without Supabase or OAuth credentials. Earlier account records remain separate from the Vercel snapshot store.
+The [deployment settings](../deployment-mode.json) control public access. The [Vercel schedule](../apps/web/vercel.json) invokes two jobs. Setting `RAREBIRD_PIPELINE_ENABLED=false` and redeploying stops scheduled provider work. Setting `RAREBIRD_SCORING_ENABLED=false` disables scheduled AI scoring. The optional [Agent Reach collector](AGENT_REACH.md) and [on-demand analysis](PREDICTION_OPENINGS.md#authentication-and-activation) have their own controls. See [pausing](PAUSED.md) for the exact behavior.
 
 ## Validation
 

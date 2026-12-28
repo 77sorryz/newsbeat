@@ -2,7 +2,6 @@ import { test, expect } from "./fixtures";
 import { expectNoHorizontalOverflow } from "./assertions";
 
 test("stock and crypto signals remain reachable alongside prediction markets", async ({ page, api }) => {
-  await page.route("**/api/run", route => route.fulfill({ json: { active: false, active_until: null } }));
   await page.route("**/api/markets", route => route.fulfill({ json: { markets: [] } }));
   await page.goto("/app/markets");
   const navigation = page.getByRole("navigation", { name: "Newsbeat workspace", exact: true });

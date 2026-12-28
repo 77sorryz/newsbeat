@@ -9,8 +9,7 @@ out/
 apps/web/public/ocr/
 
 # env & secrets
-.env
-.env.*
+.env*
 !.env.example
 
 # logs & os
@@ -23,5 +22,3 @@ test-results/
 
 # vercel
 .vercel/
-.vercel
-.env*

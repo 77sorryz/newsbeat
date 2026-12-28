@@ -1,6 +1,6 @@
 # Development
 
-Node.js 22+, npm workspaces. No database, Docker service, migrations or paid provider calls are required to build and test.
+Use Node.js 22 or newer and npm from the repository root.
 
 ```sh
 npm ci
@@ -8,10 +8,16 @@ npm run check
 npm run dev
 ```
 
-`packages/contracts` holds catalog identities, Zod contracts and pure evidence policies. `apps/api` contains bounded collectors, Jev validation, Blob coordination and the five read capabilities. `apps/web` contains the existing stock/crypto workspace and marketing site. The retired SQL package and continuous worker are removed.
+`npm run check` builds the workspaces and runs the offline tests. System tests use an in-memory object store and simulated provider responses. You can build and test without database setup, production credentials or paid requests.
 
-Optional settings are in `.env.example`; copy it to `apps/web/.env.local` for local Next.js development. Keep both pipeline switches false. Development and preview cannot start the production scheduler. System tests inject a fake object store and offline provider transport, never production credentials.
+## Source layout
 
-Public access stays paused through `deployment-mode.json`. For local workspace design testing only, temporarily set `landingOnly` false, rebuild and use Playwright's local fixtures. Restore the paused file before committing. `playwright.config.ts` refuses production URLs; the normal committed configuration selects the maintenance desktop/mobile matrix. Do not start background services or enable live cron to run tests.
+- [Contracts](../packages/contracts) define the identity catalog, schemas and evidence policies.
+- [API](../apps/api) handles bounded collection, TypeSafe AI validation, private Blob coordination and read-only requests.
+- [Web](../apps/web) contains the website, prediction desk, analyzer, paper trading, signal views and HTTP handlers.
 
-Read [VERCEL_SNAPSHOTS.md](VERCEL_SNAPSHOTS.md) before configuring Blob or running an operator-controlled trial. No original dataset is required or migrated.
+For optional local settings, copy [the example configuration](../.env.example) to `apps/web/.env.local`. Keep the pipeline and scoring switches off for development. See [runtime controls](VERCEL_SNAPSHOTS.md) for deployment settings.
+
+## Browser checks
+
+Start the local app with `RAREBIRD_HYPERLIQUID_UI=true` for the venue fixtures and leave collection and scoring disabled. Set `PLAYWRIGHT_BASE_URL` to its loopback URL and follow the [browser suite guide](../apps/web/e2e/README.md). Playwright refuses remote targets. It runs the normal app suite when `landingOnly` is false and the maintenance suite when true. The [deployment settings](../deployment-mode.json) currently enable the public app.

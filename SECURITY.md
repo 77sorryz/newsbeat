@@ -4,14 +4,13 @@ Report exploitable vulnerabilities privately to **contact@rarebird.network**. In
 
 ## Scope
 
-The application, API, collection workers, model worker, database access and deployment configuration are in scope. Provider content is untrusted input. Report dependency vulnerabilities with the affected path and a reproducible impact where possible.
+Reports can cover the Newsbeat website and app, public REST and MCP interfaces, market collectors, AI analysis, storage and deployment configuration.
 
 ## Credential boundaries
 
-- Keep database, Alpaca, model-publication, webhook, OAuth and provider credentials server-side in ignored environment files or deployment secrets.
-- Public REST/MCP reads do not configure receivers or authorize model publication.
-- Account API keys are stored as hashes. Optional GitHub OAuth stores account identity needed for key issuance; do not assume the service holds no account information.
-- Verify raw-body HMAC signatures and deduplicate signed webhook events at receivers.
-- Treat news text, URLs and generated interpretations as untrusted data, and check timestamps, coverage and expiry before downstream actions.
+- Store provider keys, cron secrets, private Blob credentials and collector tokens in server-side configuration. Keep them out of source control, frontend bundles and screenshots.
+- Use an isolated profile for optional X collection. Browser sessions stay on the operator host. Send only approved public posts through the authenticated inbox.
+- Keep scheduled collection and model budgets separate from public snapshot reads. Sign-in, account keys and payments are disabled.
+- Treat headlines, posts, market questions and URLs as untrusted input. Keep attribution and validate links and timestamps before presenting evidence.
 
-See [stock operations](docs/STOCK-OPERATIONS.md), [development configuration](docs/DEVELOPMENT.md) and [agent contracts](AGENTS.md) for configuration and trust boundaries.
+See [deployment and storage](docs/VERCEL_SNAPSHOTS.md), [X collection](docs/AGENT_REACH.md) and [agent contracts](AGENTS.md).

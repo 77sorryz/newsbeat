@@ -1,33 +1,31 @@
 name: Topic request
-description: Propose a beat for the catalog. This is the most useful thing you can contribute.
+description: Request a stock or crypto asset for the Newsbeat catalog.
 labels: ["topic", "good first issue"]
 body:
   - type: markdown
     attributes:
       value: |
-        The catalog holds over 2000 topics and the list is open. A good topic is
-        something a machine would poll on a schedule and act on — not something a
-        human would browse. Ingestion matches on the name in the headline, so the
-        company or asset name matters more than the ticker: a serious story names it.
+        Include the issuer or project name and ticker. For tickers shared by
+        multiple assets, include an exchange or network so we can identify it.
   - type: input
     id: label
     attributes:
-      label: Topic name
-      placeholder: HBM supply
+      label: Asset name and ticker
+      placeholder: NVIDIA (NVDA)
     validations:
       required: true
   - type: textarea
     id: why
     attributes:
-      label: Why would an agent poll this?
+      label: What news or market activity would you follow?
       description: What decision does it feed, and how often would it change?
     validations:
       required: true
   - type: input
     id: concepts
     attributes:
-      label: Concept URIs, if you have them
-      placeholder: http://en.wikipedia.org/wiki/High_Bandwidth_Memory
+      label: Official website or listing
+      placeholder: https://www.nvidia.com/
   - type: input
     id: sources
     attributes:

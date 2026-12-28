@@ -1,10 +1,8 @@
 # Prediction openings
 
-The front door is one feed. `/` and `/app` render the same `PredictionFrontpage`
-surface from the same saved snapshots. It puts stocks, crypto, Polymarket and
-Hyperliquid in one reading order instead of four disconnected lists.
+Start at `/dashboard` to check a market link or screenshot, review news picks or practice a trade. Open `/app` for the signal feed. The [interface guide](UI-REFRESH.md) maps the main routes.
 
-## The one feed
+## The signal feed
 
 `apps/web/lib/prediction-openings.ts` is a pure, shared builder. It consumes
 only the already-public attention feed and the combined `/api/markets` read:
@@ -14,11 +12,7 @@ only the already-public attention feed and the combined `/api/markets` read:
 - live Hyperliquid contracts from the normalized saved book; and
 - the browser's own read timestamp, so expired evidence is withheld.
 
-The default view shows up to six signals with representation across the
-available markets. Developing stories lead, followed by the remaining
-signals in evidence-quality and saved priority order. The Developing filter
-includes qualifying signals beyond the first six. Each opening sends at most
-three distinct evidence items to Jev.
+The feed ranks saved candidates and lets readers filter by market, source or watchlist. Each opening sends at most three distinct evidence items to Jev.
 
 ## What counts as developing
 
@@ -54,22 +48,9 @@ Failed reads require an explicit retry. No polling or model calls run on expiry.
 
 ## User-driven questions and watching
 
-The “Ask your own question” field searches the full current candidate index —
-not only the six cards chosen for the front page. A ticker, company/coin name,
-market question, keyword or pasted market link is matched locally against
-subjects, titles, the positive case, venue and accepted evidence headlines. A
-single ordinary match opens directly. Broad development questions such as
-“What’s hot in crypto?” always show local results for the reader to choose. A submitted query with no match says so and lists what kinds of input
-the saved snapshot can answer instead of inventing an answer. The question text
-is shown verbatim in the opening dialog (“You asked”).
+Search a ticker, company, coin, market question or link against the saved candidate index. Search shows up to five local matches. A single ordinary match opens a preview. The reader chooses among matches for broad questions.
 
-Stars on the cards and **Watch this** in the dialog use the same local watchlist. Watches hold only the candidate id,
-title, subject, last verdict and market value in localStorage for this browser
-(up to 12). On a new snapshot the watch strip compares the current verdict and
-market value with what was saved: changed reads are marked, removed candidates
-are labelled “not in this snapshot”, and clicking a live watch opens it again.
-There are no background notifications or server-side watch records, and the
-browser storage failure path never blocks the feed.
+Stars on the cards and the watch control in the dialog use the same local watchlist. The browser stores up to twelve entries. When the snapshot changes, the watch strip flags changes and labels missing candidates. There are no server-side watch records or background notifications.
 
 ## Finding and sharing a signal
 

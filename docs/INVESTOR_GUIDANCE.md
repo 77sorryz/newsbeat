@@ -52,26 +52,8 @@ verified resolution match. Only the explicit **Check market fit** action runs
 the existing paid judge; after it returns, its summary and linked count feed
 the same guidance card.
 
-## Faster, broader news collection
+## Where the reports come from
 
-The ten-minute collection lease and its existing safety boundaries are
-unchanged. Inside each cycle:
+The [main feed](VERCEL_SNAPSHOTS.md#main-feed) collects reporting on a ten-minute schedule. The [low usage policy](VERCEL_SNAPSHOTS.md#low-usage-production-collection) limits headline matching, duplicate checks and TypeSafe AI work. A headline must pass the asset and evidence checks before it can support a read.
 
-- five crypto-native publisher feeds (The Block, Bitcoin Magazine,
-  CryptoSlate, CryptoPotato, Cryptopolitan) join the original four;
-- CNBC Markets and MarketWatch Top Stories add broad stock context;
-- four grouped asset queries cover 24 catalog assets per cycle instead of
-  eight single-asset queries;
-- the two existing thematic queries cover more earnings, guidance, legal,
-  stablecoin, listing and protocol terms; and
-- Google queries run at concurrency four while publisher feeds can use eight
-  slots, and both groups run in parallel with market-price requests.
-
-The collector still uses the existing bounded fetch, no immediate retries,
-the same 100-second collection deadline and the same 10-minute schedule.
-Coverage is not identity proof: headlines must pass the existing name map
-before they reach an asset feed. `news_collection` in the refresh result
-records duration, request count, successes and the Google/feed split.
-
-The repository's `npm run check` remains the full gate; the focused guidance
-tests run with `node --test apps/web/tests/investor-guidance.test.mjs`.
+Run `npm run check` for the full offline suite.

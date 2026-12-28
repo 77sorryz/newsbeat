@@ -27,7 +27,7 @@ body:
     id: route
     attributes:
       label: Endpoint
-      placeholder: POST /v1/poll
+      placeholder: GET /api/v3/attention
   - type: textarea
     id: response
     attributes:
@@ -40,8 +40,8 @@ body:
       label: Area
       options:
         - API response or contract
-        - Ingestion or a pack's contents
-        - Billing, balance or receipts
+        - News, market coverage or freshness
+        - Market analysis or paper trading
         - Docs or the website
         - Something else
     validations:

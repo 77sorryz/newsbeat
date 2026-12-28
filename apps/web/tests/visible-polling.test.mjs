@@ -92,24 +92,6 @@ test("only same-deployment anonymous reads use the cache facade; explicit refres
   assert.equal(publicSnapshotUrl("/api", "/v2/markets"), "/api/public/snapshots/markets");
   assert.equal(publicSnapshotUrl("/api", "/v2/markets", true), "/api/v2/markets");
 });
-test("stock reader replaces its minute timer with an aged scan or earlier alert deadline", async () => {
-  const originalWindow = globalThis.window, originalFetch = globalThis.fetch;
-  globalThis.window = { location: { origin: "https://app.test" }, setInterval };
-  const effects = []; let reader, cleanup;
-  try {
-    const { useStockScreen } = load("../components/site/use-stock-screen.ts", {
-      react: { useState: initial => [initial, () => {}], useCallback: fn => fn, useEffect: fn => effects.push(fn) },
-      "@/lib/public-snapshot-url": { publicSnapshotUrl }, "@/lib/visible-polling": { startVisiblePolling: fn => { reader = fn; return () => {}; } }, "./content": { API_BASE: "/api" },
-    });
-    const now = Date.now(), payload = { source: { last_scan_at: new Date(now - 40000).toISOString() }, coverage: [], recent: [], active: [] };
-    globalThis.fetch = async () => Response.json(payload);
-    useStockScreen(); cleanup = effects[0]();
-    assert.equal(await reader(new AbortController().signal, true), now + 50000);
-    payload.active.push({ valid_until: new Date(now + 20000).toISOString(), expires_at: new Date(now + 40000).toISOString() });
-    assert.equal(await reader(new AbortController().signal, false), now + 20000);
-  } finally { cleanup?.(); globalThis.window = originalWindow; globalThis.fetch = originalFetch; }
-});
-
 test("shared attention reader omits credentials, rejects wrong-class rows and bypasses cache for a manual refresh", async () => {
   const originalWindow = globalThis.window, originalFetch = globalThis.fetch;
   globalThis.window = { location: { origin: "https://app.test" }, setInterval };

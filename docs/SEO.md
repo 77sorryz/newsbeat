@@ -1,55 +1,19 @@
 # Search visibility
 
-Newsbeat's preferred site URL is `https://www.rarebird.network`. Public pages use
-individual titles, descriptions, canonical URLs and matching Open Graph/Twitter
-metadata. Copy describes stock and crypto intelligence, TypeSafe AI evidence,
-MCP and REST without claiming investment returns or complete market coverage.
+Newsbeat uses `https://www.rarebird.network` as its canonical origin. [Site metadata](../apps/web/lib/seo.ts) defines the site directory, titles, canonical URLs, structured data and social cards. Public pages use the [Newsbeat preview image](../apps/web/public/brand/newsbeat-social.png).
 
-`apps/web/lib/seo.ts` owns the public sitemap route list and the metadata helper.
-The sitemap contains 21 actual public pages, including the intelligence guide
-and privacy notice. Redirects, account flows and API endpoints are excluded.
-Do not add generated ticker pages or query variants without useful independent
-content. Do not generate modification dates from deployment time.
+## When adding a public page
 
-The site layout publishes Organization and WebSite JSON-LD from public brand
-facts. The connection screen's metadata lives in a server layout so its client
-component can stay interactive. Google can read the metadata without JavaScript.
-The shared image describes both stocks and crypto and the evidence product.
-A stable `/share-card` image is generated once at build time and explicitly
-included on every page, including nested routes.
-Streaming metadata is disabled through Next.js `htmlLimitedBots: /.*/`, so every
-client receives canonical and social tags in the initial head. Metadata is static
-and performs no database reads; this avoids depending on JavaScript relocation.
+1. Add the page to `SITE_DIRECTORY` so the human-readable directory and XML sitemap stay aligned. Exclude redirect aliases, filtered variants, private routes and API endpoints.
+2. Use `pageMetadata` with a unique title, useful description and canonical path. Keep provider calls out of metadata generation.
+3. Check the [crawler rules](../apps/web/app/robots.ts) and rendered HTML. The crawler rules exclude API and authentication handlers. Authorization stays on the server.
 
-`robots.txt` allows public content and required rendering assets and excludes
-API/auth handler crawling. Legacy sign-in and account URLs redirect to the public stock workspace. Robots rules do not provide
-access control; account and API authorization remain server responsibilities.
+## Local verification
 
-## Checks
+Follow the [development guide](DEVELOPMENT.md) to build the app. With the local server running, adjust the loopback URL below to match its port.
 
-- Build: `npm run build`.
-- Contracts: `node --test apps/web/tests/*.test.mjs`.
-- Against a running local production build: `PLAYWRIGHT_BASE_URL=http://127.0.0.1:3024 npm run test:ui -w rarebird-web -- e2e/seo.spec.ts --project=desktop-dark`.
+```sh
+PLAYWRIGHT_BASE_URL=http://127.0.0.1:3012 npm run test:ui -w rarebird-web -- e2e/seo.spec.ts --project=desktop-dark
+```
 
-The crawler checks disable JavaScript and inspect the actual HTML from every
-sitemap route, including canonical/social consistency, unique titles, structured
-data, crawl rules and sign-in noindex. They also verify that sitemap entries do
-not redirect. Metadata helpers perform no database or provider reads.
-
-## Google Search Console
-
-Property: `sc-domain:rarebird.network`.
-
-Submit `https://www.rarebird.network/sitemap.xml`, inspect the homepage and run a
-live URL test after material search changes. Google's stored inspection on
-December 8, 2026 showed the homepage indexed and a successful smartphone crawl on
-December 6, while the property had no manually submitted sitemap yet. Stored
-inspection data can predate a deployment; live tests and indexing requests do not
-guarantee when Google will update a result.
-
-Weekly monitoring is scheduled for Mondays at 09:00 Europe/Ljubljana in the
-original Codex chat. Compare completed reporting periods using property totals,
-not summed page impressions. The initial December 8 report had 0 clicks and 2
-property impressions, with chart data only for December 5–6; this is insufficient
-for a meaningful growth or ranking trend. Record data freshness and missing
-query data rather than interpreting either as zero demand.
+The [SEO tests](../apps/web/e2e/seo.spec.ts) inspect server HTML with JavaScript disabled. Check that the [public sitemap](https://www.rarebird.network/sitemap.xml) lists the expected pages after deployment. Use the `sc-domain:rarebird.network` property in Google Search Console for indexing and traffic reports.

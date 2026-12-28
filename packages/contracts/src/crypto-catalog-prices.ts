@@ -1,7 +1,7 @@
 /** Frozen provider identities; never resolve a live quote by ticker or rank.
  * Only unique normalized name+symbol pairs from the source list are linked.
  * Ambiguous or absent identities stay null, not guessed. This is provider-list
- * identity evidence, not chain/contract verification. See docs/CRYPTO_PRICES.md.
+ * identity evidence, not chain/contract verification. See docs/VERCEL_SNAPSHOTS.md.
  */
 export interface CryptoCatalogPriceIdentity {
   beat_id: string;

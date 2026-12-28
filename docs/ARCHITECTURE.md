@@ -1,7 +1,14 @@
 # Architecture
 
-Newsbeat's current implementation is the [Vercel snapshot runtime](VERCEL_SNAPSHOTS.md). It replaces the previous SQL application stores, minute workers and read-side billing/telemetry writes with private Blob snapshots, conditional batch coordination and cached reads.
+Newsbeat runs as a single Vercel deployment. Two [scheduled handlers](../apps/web/vercel.json) update private Blob snapshots.
 
-There is one ten-minute batch, a twelve-hour evidence serving window and five shared MCP/REST capabilities. The existing trader workspace reads the same saved findings. Public access and live collection remain paused. No old dataset is migrated.
+| Schedule | Work |
+| --- | --- |
+| Every ten minutes | The main feed updates market quotes and reporting. When enabled, it checks the private X inbox and scores a bounded set of candidates with TypeSafe AI. |
+| Every minute | A separate worker compares short-duration crypto contracts on Kalshi and Polymarket without AI calls. |
 
-Read [CORE_API.md](CORE_API.md) for consumers and [DEVELOPMENT.md](DEVELOPMENT.md) to build locally.
+The prediction desk and the [five MCP and REST operations](CORE_API.md) reuse saved data. Reads check timestamps and enforce a twelve-hour evidence window. Individual prices, posts and contracts can expire sooner.
+
+The [optional X collector](AGENT_REACH.md) runs outside Vercel. Its posts must pass freshness and relevance checks. The [live odds relay](VERCEL_SNAPSHOTS.md#watch-live) and [user-requested briefs](PREDICTION_OPENINGS.md) have separate controls.
+
+Public access and the ten-minute feed can be [paused independently](PAUSED.md). See [Vercel snapshots](VERCEL_SNAPSHOTS.md) for storage, leases and spending limits, or [development](DEVELOPMENT.md) to run locally.

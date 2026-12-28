@@ -1,9 +1,13 @@
 # Public access and pausing
 
-Free early access uses `deployment-mode.json` with `landingOnly: false`. App, API and MCP access are open. The sign-in toolbar entry and OAuth routes stay disabled independently of market access.
+The [deployment settings](../deployment-mode.json) currently set `landingOnly` to `false`. This opens public access to the app, API and MCP. Sign-in remains disabled.
 
-To restore the maintenance page, set `landingOnly: true` and deploy. This pauses public app/API/MCP routes, including their deep links. An Authorization-bearing request to the exact `/api/cron/refresh` path can still reach its separately protected Node handler.
+## Pause public access
 
-To stop provider and model work, set `RAREBIRD_PIPELINE_ENABLED=false` and deploy, or disable project cron scheduling. The public access flag does not control background collection. The runtime has only one ten-minute cron; never restore the retired minute schedules. Preview pipelines are refused even if flags are supplied.
+Set `landingOnly` to `true` and deploy. The middleware serves the maintenance view for covered app routes and returns HTTP 503 for API calls. The authenticated main refresh handler at `/api/cron/refresh` remains reachable for operator trials. The one-minute crypto odds handler is blocked in this mode.
 
-There is no production SQL migration step or old dataset requirement. The public app uses no authentication service. See [activation and cost limits](VERCEL_SNAPSHOTS.md).
+## Pause collection
+
+Set `RAREBIRD_PIPELINE_ENABLED=false` and redeploy to stop scheduled provider work. To stop only the one-minute odds job, set `RAREBIRD_CRYPTO_ODDS_ENABLED=false`. The [cron schedule](../apps/web/vercel.json) still invokes disabled handlers until the corresponding schedule is removed or disabled.
+
+The [X collector](AGENT_REACH.md) runs on its own host. Stop its timer separately. Review [on-demand briefs](PREDICTION_OPENINGS.md#authentication-and-activation) and [live odds](VERCEL_SNAPSHOTS.md#watch-live) when changing usage limits.

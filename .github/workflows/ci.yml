@@ -32,6 +32,10 @@ jobs:
 
       - name: Verify rendered desktop and mobile interfaces
         env:
+          # Render both venue filters against Playwright's local fixtures.
+          RAREBIRD_HYPERLIQUID_UI: "true"
+          RAREBIRD_PIPELINE_ENABLED: "false"
+          RAREBIRD_SCORING_ENABLED: "false"
           PLAYWRIGHT_BASE_URL: http://127.0.0.1:3012
           PLAYWRIGHT_OUTPUT_DIR: ${{ runner.temp }}/rarebird-playwright-results
         run: |

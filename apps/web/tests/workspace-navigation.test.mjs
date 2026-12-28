@@ -30,23 +30,6 @@ const selection = load("lib/workspace-selection.ts");
 const legacy = load("lib/legacy-market-link.ts");
 const navigation = load("lib/navigation.ts");
 
-test("a measured hold stays visible without becoming a setup; a failed or stale read hides it", () => {
-  const Coverage = load("components/site/stock-screen-coverage.tsx").default;
-  const at = "2026-11-25T16:00:00Z", stock = { symbol: "NVDA", label: "NVIDIA", beat_id: "b_bb964843350e" };
-  const feed = { status: "data_hold", universe: [stock], source: { last_scan_at: at },
-    coverage_counts: { screened: 0, held: 1, warming_up: 0, with_measurement: 1 },
-    coverage: [{ ...stock, state: "data_hold", reason: "Spread exceeds the screening limit.",
-      baseline: { contiguous_minutes: 66, required_minutes: 66, missing_between_minutes: 0 },
-      metrics: { relative_return_bps: 40, measured_at: at } }] };
-  const render = readHold => renderToStaticMarkup(createElement(Coverage, { feed, readHold }));
-  const held = render(null);
-  for (const text of ["0 screened", "+0.40%", "Data hold", "Spread exceeds", "66 / 66"]) assert.ok(held.includes(text), text);
-  for (const reason of ["Scan is stale", "Read failed"]) {
-    const stale = render(reason);
-    assert.ok(stale.includes(reason)); assert.ok(!stale.includes("+0.40%") && !stale.includes("66 / 66"));
-  }
-});
-
 test("market navigation keeps stock and crypto selections in the unified app", () => {
   assert.equal(links.workspaceMarketHref("equity"), "/app/stocks");
   assert.equal(links.workspaceMarketHref("crypto"), "/app/crypto");
@@ -113,16 +96,6 @@ test("crypto identities route to crypto even when linked from a stock view", () 
   assert.equal(selection.tickerWorkspaceHref({ ticker: "BTC" }), "/app/crypto?beat=b_06c91290de1c");
   assert.equal(links.legacyResearchHref({ beat: "b_06c91290de1c" }), "/app/crypto?beat=b_06c91290de1c");
   assert.equal(selection.workspaceSelection({ market: "equity", beat: "b_06c91290de1c" }).market, "crypto");
-});
-
-test("unified agent preview applies expiry and data holds to retained setups", () => {
-  const { terminalAlert } = load("lib/market-terminal-data.ts");
-  const now = Date.parse("2026-11-29T16:00:00Z");
-  const alert = { state: "active", closed_at: null, valid_until: "2026-11-29T16:01:00Z", expires_at: "2026-11-29T16:05:00Z" };
-  const feed = { status: "monitoring" };
-  assert.equal(terminalAlert(alert, feed, now, false).state, "active");
-  for (const held of [terminalAlert(alert, feed, now, true), terminalAlert(alert, { status: "market_closed" }, now, false), terminalAlert(alert, feed, now + 61000, false)]) assert.equal(held.state, "data_hold");
-  assert.equal(terminalAlert(alert, feed, now + 301000, false).state, "expired");
 });
 
 test("coverage rows without a catalog id open the correct stock directly", () => {

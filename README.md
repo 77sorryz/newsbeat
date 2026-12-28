@@ -2,10 +2,20 @@
 <p align="center"><strong>Check Polymarket and Kalshi questions against recent news, compare odds and practice with virtual funds.</strong></p>
 <p align="center">
   <a href="https://www.rarebird.network/dashboard">Open Newsbeat</a> ·
+  <a href="docs/README.md">Guides</a> ·
   <a href="docs/CORE_API.md">MCP &amp; REST</a> ·
   <a href="docs/VERCEL_SNAPSHOTS.md">Architecture</a> ·
   <a href="docs/DEVELOPMENT.md">Development</a>
 </p>
+
+| What do you want to check? | Start here |
+| --- | --- |
+| What does the evidence say about a contract? | [Analyze a link, question or screenshot](https://www.rarebird.network/app/analyze) |
+| What’s developing right now? | [News picks](https://www.rarebird.network/dashboard#picks) and [market attention](https://www.rarebird.network/app) |
+| How do the two venues price the same question? | [Compare odds and settlement rules](https://www.rarebird.network/app/markets) |
+| How would a position play out? | [Paper trading](https://www.rarebird.network/dashboard#paper) |
+
+## What moves the feed
 
 **Market attention** brings news discoveries and market moves into one feed. Newsbeat uses Jev from TypeSafe AI to match reports to the right stock or coin and score relevance, novelty and materiality. For supported assets, it compares prices around publication with contract odds on Polymarket or Hyperliquid.
 
@@ -23,7 +33,7 @@ Open `/dashboard` for news picks and paper trading, or go straight to `/app/anal
 
 Check the outcome, deadline, rules and sources before selecting **Analyze this market**. Only the contract ID and report IDs go to Newsbeat. The server verifies the match again before using the shared AI allowance. Missing news or incomplete rules leave the question open. A direction describes how the evidence bears on the selected outcome and does not estimate its probability.
 
-**X leads** in `/dashboard#picks` shows recent public posts that passed the stock or crypto relevance checks. Open the original, compare related Polymarket and Kalshi questions, and check the settlement terms. A match means the question mentions the same asset. Newsbeat keeps each post separate from the publisher evidence used for an AI brief. See [Agent Reach setup, limits and troubleshooting](docs/AGENT_REACH.md).
+**X leads** is an optional filter in [News picks](https://www.rarebird.network/dashboard#picks). It shows recent public posts that pass stock or crypto relevance checks. Check the inbox status for the latest collection result. An unavailable inbox means X coverage is missing. Open the original, compare related Polymarket and Kalshi questions, and check the settlement terms. A match means the question mentions the same asset. Newsbeat keeps each post separate from the publisher evidence used for an AI brief. See [Agent Reach setup, limits and troubleshooting](docs/AGENT_REACH.md).
 
 **Paper trading** uses virtual funds and saves positions in this browser. It opens at the displayed ask and closes at a fresh bid for the same outcome. The simulation excludes fees, slippage and automatic settlement. It never submits orders to a venue.
 
@@ -102,4 +112,4 @@ npm run dev
 
 Collection and scoring are off by default. For local configuration, copy [`.env.example`](.env.example) to `apps/web/.env.local`. See the [development guide](docs/DEVELOPMENT.md) for the workspace layout and test workflow.
 
-[Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [MIT license](LICENSE)
+[Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [MIT license](LICENSE)
