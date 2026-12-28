@@ -107,7 +107,7 @@ export async function collectProviders(
       const response = await request(feed.url, {
         headers: {
           Accept: "application/rss+xml, application/xml",
-          "User-Agent": "Newsbeat/1.0 (+https://www.rarebird.network)",
+          "User-Agent": "Newsbeat/1.0 (+https://news-beat.vercel.app)",
         },
       });
       if (!response.ok) throw new Error("news_source_unavailable");

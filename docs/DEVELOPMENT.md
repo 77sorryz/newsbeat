@@ -33,7 +33,15 @@ Enable TypeSafe only when intended. Set `TYPESAFE_API_KEY`, `NEWSBEAT_SCORING_EN
 
 The project root is `apps/web`, with the build and install commands running at the monorepo root. The root build command is `npm run build`. The install command is `npm ci`. The repository keeps the existing technical workspace names.
 
-An existing private Blob store supplies `BLOB_READ_WRITE_TOKEN`. There is no Neon or Supabase runtime dependency. A deployment without storage shows an unavailable feed rather than starting an alternative service.
+Connect an existing private Vercel Blob store to the deployment. The SDK uses `BLOB_STORE_ID` and the deployment’s OIDC identity. Legacy `BLOB_READ_WRITE_TOKEN` credentials still work. A store ID alone leaves local collection on disk. There is no Neon or Supabase runtime dependency. A deployment without storage shows an unavailable feed rather than starting an alternative service.
+
+### One-time news check
+
+For a deployment whose private store accepts only hosted identities, `scripts/import-once.mjs` can publish a recent local RSS check after the production build. Leave `NEWSBEAT_RSS_IMPORT` unset for normal deployments. For a single release, supply base64-encoded JSON with the full Git SHA in `commit`, collection time in milliseconds in `checkedAt`, request counts in `checks` and `successful`, and up to 50 `articles` containing only `title`, `url`, `source` and `published_at`. Remove the temporary input after deployment. Never commit news batches or credentials.
+
+The importer ignores other commits, previews, batches older than 15 minutes and snapshots already published. It rechecks article URLs and company matches locally and uses the existing publication lease. It makes no news, stock or model requests. The usual 12-hour evidence window applies.
+
+### Scheduled collection
 
 The supplied `vercel.json` has no cron entries. To operate a scheduled collector later, explicitly configure the production flags and `CRON_SECRET`, then add a schedule of no more than one run per fifteen minutes. An authenticated GET to `/api/cron/refresh` can also run one collection. The handler requires `Authorization: Bearer <CRON_SECRET>` and checks the collection flag. Keep the token out of URLs and browser code.
 

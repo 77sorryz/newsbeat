@@ -352,6 +352,10 @@ img {
   align-items: center;
   gap: 8px;
 }
+.desk-layout[hidden],
+.filter-tabs[hidden] {
+  display: none;
+}
 .desk-controls {
   display: flex;
   align-items: center;

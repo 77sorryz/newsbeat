@@ -125,6 +125,7 @@ export default function NewsDesk() {
   const signals = available.filter((s) => filter === "all" || s.kind === filter);
   const reports =
     feed?.reports.filter((r) => Date.parse(r.published_at) + 12 * 3600_000 > now) ?? [];
+  const reportingOnly = !loading && !failed && reports.length > 0 && !available.length;
   const current = available.find((s) => s.id === selected);
   const snapshotCurrent =
     !!feed?.generated_at &&
@@ -233,7 +234,12 @@ export default function NewsDesk() {
         </span>
       </div>
       <div className="desk-controls">
-        <div className="filter-tabs" role="group" aria-label="Filter signals">
+        <div
+          className="filter-tabs"
+          hidden={reportingOnly}
+          role="group"
+          aria-label="Filter signals"
+        >
           {[
             ["all", "All signals"],
             ["developing", "Developing"],
@@ -284,7 +290,7 @@ export default function NewsDesk() {
           <button onClick={() => choose(null)}>Show all companies ×</button>
         </div>
       )}
-      <div className="desk-layout">
+      <div className="desk-layout" hidden={reportingOnly}>
         <section className="signal-list" aria-labelledby="signals-heading" aria-busy={loading}>
           <div className="list-heading">
             <h2 id="signals-heading">Market attention</h2>
@@ -517,8 +523,9 @@ export default function NewsDesk() {
           </span>
         </div>
         <p className="reports-intro">
-          Retrieval candidates from the last twelve hours. Reports without accepted AI scores remain
-          unverified company matches.
+          {reportingOnly && "No qualifying signals in this snapshot. "}
+          These headlines matched company names in the last 12 hours. Open a headline to check the
+          original reporting.
         </p>
         {reports.length ? (
           <ul>

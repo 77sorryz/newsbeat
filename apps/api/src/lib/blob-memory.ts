@@ -352,11 +352,23 @@ export function storageFailure(error: unknown): string {
   return /^[A-Za-z]{1,60}Error$/.test(name) ? name : "storage_error";
 }
 
+// On Vercel the SDK can obtain the OIDC token from request context.
+// A store ID by itself must never switch a local collector to cloud storage.
+export function blobConfigured(env: Record<string, string | undefined> = process.env) {
+  return Boolean(
+    env.BLOB_READ_WRITE_TOKEN?.trim() ||
+    (env.BLOB_STORE_ID?.trim() &&
+      (env.VERCEL_ENV === "production" ||
+        env.VERCEL_ENV === "preview" ||
+        env.VERCEL_OIDC_TOKEN?.trim())),
+  );
+}
+
 let cached: { until: number; task: Promise<Memory> } | undefined;
 /** Read coalescing is an optimization, never a lock, ledger or source of truth. */
 export async function readMemory(): Promise<Memory> {
   const now = Date.now();
-  if (process.env.VERCEL_ENV && !process.env.BLOB_READ_WRITE_TOKEN) return emptyMemory();
+  if (process.env.VERCEL_ENV && !blobConfigured()) return emptyMemory();
   if (!cached || cached.until <= now) {
     const task = (async () => {
       // Regional read-through cache. Eviction or cache failure only costs a Blob read; it cannot start a collector.
@@ -385,7 +397,7 @@ export async function readMemory(): Promise<Memory> {
 }
 
 function defaultStore(): ObjectStore {
-  if (process.env.BLOB_READ_WRITE_TOKEN) return new VercelObjectStore();
+  if (blobConfigured()) return new VercelObjectStore();
   if (process.env.VERCEL_ENV) throw new Error("storage_not_configured");
   return new FileObjectStore(process.env.NEWSBEAT_DATA_DIR);
 }

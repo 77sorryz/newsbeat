@@ -6,7 +6,7 @@ import { createApi } from "../index.js";
 import { emptyMemory, iso, pruneMemory, RETENTION_MS, REFRESH_MS, type Memory } from "./memory.js";
 import { matchStocks, makeReport, deduplicate } from "./matching.js";
 import { buildFeed } from "./signals.js";
-import { MemoryRepository, type ObjectStore } from "./blob-memory.js";
+import { blobConfigured, MemoryRepository, type ObjectStore } from "./blob-memory.js";
 import { refreshMemory, runRefresh } from "./refresh.js";
 import { collectProviders, parseStockSnapshot } from "./providers.js";
 import { scoringInput } from "./scoring.js";
@@ -395,6 +395,25 @@ test("normal reads have no collection or inference side effects and old product 
     assert.equal((await api.request(path)).status, 404);
   assert.equal((await api.request("/api/feed", { method: "POST" })).status, 404);
 });
+test("Dow index coverage does not tag the chemical company", () => {
+  const hasDow = (title: string) => matchStocks(title).some((s) => s.ticker === "DOW");
+  assert.equal(hasDow("Dogs of the Dow lag the S&P 500"), false);
+  assert.equal(hasDow("Dow Jones gains on earnings"), false);
+  assert.equal(hasDow("Dow Inc reports earnings as the Dow rises"), true);
+  assert.equal(hasDow("$DOW outpaces the Dow"), true);
+});
+
+test("hosted Blob uses the connected store without requiring a legacy token", () => {
+  const store = { BLOB_STORE_ID: "store_test" };
+  assert.equal(blobConfigured({ ...store, VERCEL_ENV: "production" }), true);
+  assert.equal(blobConfigured({ ...store, VERCEL_ENV: "preview" }), true);
+  assert.equal(blobConfigured({ ...store, VERCEL_OIDC_TOKEN: "test" }), true);
+  assert.equal(blobConfigured({ BLOB_READ_WRITE_TOKEN: "test" }), true);
+  assert.equal(blobConfigured(store), false);
+  assert.equal(blobConfigured({ VERCEL_ENV: "production", BLOB_STORE_ID: " " }), false);
+  assert.equal(blobConfigured({ VERCEL_OIDC_TOKEN: "test" }), false);
+});
+
 test("collection is disabled by default regardless of legacy pipeline flags", async () => {
   const saved = process.env.NEWSBEAT_COLLECTION_ENABLED;
   delete process.env.NEWSBEAT_COLLECTION_ENABLED;

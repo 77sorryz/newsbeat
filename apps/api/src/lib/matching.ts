@@ -31,6 +31,13 @@ export function matchStocks(title: string): Stock[] {
   let remaining = title;
   for (const { stock, name, pattern } of aliases) {
     if (!pattern.test(remaining)) continue;
+    // The index and its investing strategies are not evidence about Dow Inc.
+    if (
+      stock.ticker === "DOW" &&
+      /\b(?:Dogs of the Dow|Dow Jones|Dow Industrials|Dow 30|the Dow)\b/i.test(title) &&
+      !/\bDow (?:Inc|Chemical)\b/i.test(title)
+    )
+      continue;
     if (
       stock.ticker === "AAPL" &&
       /\b(?:apple[- ](?:snails?|soda|juice|pie|orchards?|cider|trees?)|golden apple)\b/i.test(

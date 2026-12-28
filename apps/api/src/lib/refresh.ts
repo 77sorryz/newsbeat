@@ -1,4 +1,4 @@
-import { MemoryRepository } from "./blob-memory.js";
+import { blobConfigured, MemoryRepository } from "./blob-memory.js";
 import { iso, pruneMemory, type Memory } from "./memory.js";
 import { collectProviders, type Collection } from "./providers.js";
 import { deduplicate, developing, eligibleForScoring, mappingId } from "./matching.js";
@@ -142,7 +142,7 @@ export async function runRefresh() {
   if (!collectionEnabled()) return { status: "disabled" as const };
   if (process.env.VERCEL_ENV && process.env.VERCEL_ENV !== "production")
     return { status: "preview_disabled" as const };
-  if (process.env.VERCEL_ENV && !process.env.BLOB_READ_WRITE_TOKEN)
+  if (process.env.VERCEL_ENV && !blobConfigured())
     return { status: "storage_not_configured" as const };
   return refreshMemory(new MemoryRepository(), {
     scoring: scoringEnabled() && typesafeConfigured(),

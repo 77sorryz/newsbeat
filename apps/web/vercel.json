@@ -1,6 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "crons": [],
-  "buildCommand": "cd ../.. && npm run build",
+  "buildCommand": "cd ../.. && npm run build && node scripts/import-once.mjs",
   "regions": ["iad1"]
 }

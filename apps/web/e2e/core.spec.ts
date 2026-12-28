@@ -150,6 +150,25 @@ test("a failed request clears the previous finding in the feed console", async (
   await expect(panel).not.toContainText(snapshot.signals[0]!.headline);
   expect(reads).toBe(2);
 });
+test("a news-only snapshot leads with reporting while scoring is paused", async ({ page }) => {
+  const snapshot = feed();
+  snapshot.signals = [];
+  snapshot.reports[0]!.scores = {};
+  snapshot.coverage.scored_matches = 0;
+  snapshot.coverage.scoring = "disabled";
+  await page.route("**/api/feed**", (route) => route.fulfill({ json: snapshot }));
+  await page.goto("/app");
+  await expect(page.getByRole("heading", { name: "Collected reporting" })).toBeVisible();
+  await expect(page.getByText("Unscored", { exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Apple raises guidance/ })).toHaveAttribute(
+    "href",
+    "https://example.test/article",
+  );
+  await expect(page.getByRole("group", { name: "Filter signals" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Market attention" })).toHaveCount(0);
+  await expect(page.getByRole("search")).toBeVisible();
+  await fits(page);
+});
 test("a finding shows original evidence and measured response without model calls", async ({
   page,
 }) => {

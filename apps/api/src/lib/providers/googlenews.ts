@@ -28,7 +28,7 @@ export interface ProviderArticle {
 }
 
 const ENDPOINT = "https://news.google.com/rss/search";
-const USER_AGENT = "Mozilla/5.0 (compatible; Newsbeat/1.0; +https://www.rarebird.network)";
+const USER_AGENT = "Mozilla/5.0 (compatible; Newsbeat/1.0; +https://news-beat.vercel.app)";
 
 /** Google's article ids are base64 of a protobuf that usually contains the URL. */
 function publisherUrlFromId(id: string): string | null {
