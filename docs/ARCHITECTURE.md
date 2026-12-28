@@ -1,14 +1,45 @@
-# Architecture
+# The news and market core
 
-Newsbeat runs as a single Vercel deployment. Two [scheduled handlers](../apps/web/vercel.json) update private Blob snapshots.
+Three workspaces make one app. `packages/contracts` defines validated evidence and a preserved stock catalog. `apps/api` collects reporting, filters it, scores a bounded set of matches and publishes a snapshot. `apps/web` serves the news desk and landing page.
 
-| Schedule | Work |
-| --- | --- |
-| Every ten minutes | The main feed updates market quotes and reporting. When enabled, it checks the private X inbox and scores a bounded set of candidates with TypeSafe AI. |
-| Every minute | A separate worker compares short-duration crypto contracts on Kalshi and Polymarket without AI calls. |
+## Collection
 
-The prediction desk and the [five MCP and REST operations](CORE_API.md) reuse saved data. Reads check timestamps and enforce a twelve-hour evidence window. Individual prices, posts and contracts can expire sooner.
+The original Google News RSS parser remains in `apps/api/src/lib/providers/googlenews.ts`. Three grouped searches read recent reports. Two direct publisher feeds add company reporting. Source failures are counted separately from a successful empty feed.
 
-The [optional X collector](AGENT_REACH.md) runs outside Vercel. Its posts must pass freshness and relevance checks. The [live odds relay](VERCEL_SNAPSHOTS.md#watch-live) and [user-requested briefs](PREDICTION_OPENINGS.md) have separate controls.
+Matching uses company names, distinctive aliases and explicit ticker contexts. Fruit references and ambiguous ordinary words are filtered. Normalized duplicate headlines retain their earliest discovery time and saved judgments. This removes exact and normalized repeats. Paraphrased coverage can remain distinct and is supplied as context for the novelty judgment.
 
-Public access and the ten-minute feed can be [paused independently](PAUSED.md). See [Vercel snapshots](VERCEL_SNAPSHOTS.md) for storage, leases and spending limits, or [development](DEVELOPMENT.md) to run locally.
+Alpaca supplies one bounded stock snapshot request for up to eighty mentioned companies. Each quote preserves its provider, feed, instrument, original observation time and collection time. An old daily close never acquires the current collection time as its observation time.
+
+## TypeSafe AI
+
+The preserved transport validates all requested answers, ranges, returned keys and duplicate JSON members. It runs only with a committed reservation. A batch contains at most four report/company pairs and six questions per pair. Novel, concrete reports from the last two hours enter the scoring queue first.
+
+The default UTC-day caps are 144 questions and 12 HTTP calls. Failed and unresolved attempts remain counted. Reserved report/company jobs cannot be retried automatically under a different batch hash. Cached results avoid another provider request.
+
+The six judgments are company identity, relevance, novelty, materiality, favorable development and adverse development. Accepted evidence requires identity of at least 0.90, relevance of 0.65 and materiality of 0.40. Unscored reporting remains visible with an explicit label. No model is called from a public read endpoint.
+
+## Signal selection
+
+Accepted reports are grouped by company and ranked by materiality, novelty and recency. The strongest report supplies the headline and the original source remains attached.
+
+- A developing signal needs novelty of at least 0.65, a report less than one hour old, a price observation within thirty minutes before publication and a current observation after discovery. Absolute measured movement must be below 0.35%.
+- A measured-move signal has comparable pre/post observations and an absolute change of at least 0.5%.
+- A news watch has accepted material evidence with no qualifying early measurement or confirmed move.
+
+No missing price or missing baseline counts as evidence that the market has not moved. These rules identify research conditions. They do not predict a future return or establish that a headline caused a move.
+
+## Persistence and coordination
+
+Production uses an existing private Vercel Blob store. The preserved conditional lease and immutable snapshot publisher now use the isolated `newsbeat/core/v1/` namespace. Former product snapshots cannot enter this core.
+
+The control document holds a fifteen-minute reservation and bounded paid-attempt receipts. A separate public pointer selects an immutable snapshot, keeping accounting out of public feed reads. Workers recheck lease ownership before publication. Lost write acknowledgments are resolved by reading committed state.
+
+Evidence expires after twelve hours on every read. Quotes also retain original timestamps and become last observations after seventeen minutes. Snapshots contain at most 500 reports, twelve recent samples per company and 2 MB of JSON. Old immutable snapshots are deleted after successful replacement. Blob TTL provides one-day physical cleanup for orphaned snapshots. A twelve-hour serving window does not mean every storage object is physically removed at twelve hours.
+
+Local development uses atomic JSON files in `.newsbeat-data/`. It requires no database. Local object locks are intended for development. After a process crash, a leftover `.lock` directory may need to be removed once the collector has stopped.
+
+## Operating switches
+
+`NEWSBEAT_COLLECTION_ENABLED` and `NEWSBEAT_SCORING_ENABLED` default to false. The source configuration schedules no jobs. Old product flags do not enable this collector. Preview deployments cannot run collection.
+
+Public routes are `/api/feed`, `/api/search` and `/api/health`. The authenticated `/api/cron/refresh` route is for an operator. All reads preserve expiry and coverage. The app reads once per visit or explicit refresh and expires evidence locally without polling.

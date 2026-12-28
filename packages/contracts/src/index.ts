@@ -1,38 +1,56 @@
-/**
- * Every wire shape, as a zod schema. Single source of truth for the REST
- * routes, the MCP tools and the worker.
- */
-export * from "./beats.js";
-export * from "./packs.js";
-export * from "./errors.js";
-export * from "./seed.js";
-export * from "./news.js";
-export * from "./operations.js";
-export * from "./market.js";
-export * from "./crypto-catalog-prices.js";
-export * from "./intelligence.js";
-export * from "./quantitative.js";
-export * from "./collection.js";
+import { z } from "zod";
+export { STOCKS } from "./stocks.js";
 
-export * from "./research.js";
-export * from "./investment.js";
-export * from "./token-intelligence.js";
-export * from "./market-briefing.js";
-export * from "./catalysts.js";
-export * from "./discovery.js";
-export * from "./agent.js";
+export type Stock = { beat_id: string; ticker: string; label: string; keywords: string[] };
+const timestamp = z.string().datetime();
+const score = z.number().finite().min(0).max(1);
+export const JudgmentSchema = z.object({
+  identity: score, relevance: score, novelty: score, materiality: score,
+  favorable: score, adverse: score, model: z.string().max(200),
+  request_hash: z.string(), scored_at: timestamp, sequence: z.number().int().nonnegative(),
+});
+export type Judgment = z.infer<typeof JudgmentSchema>;
+export const ReportSchema = z.object({
+  id: z.string(), title: z.string().min(12).max(500), url: z.string().url().max(1000), source: z.string().min(1).max(120),
+  published_at: timestamp, first_seen_at: timestamp, candidates: z.array(z.string()).max(4),
+  scores: z.record(JudgmentSchema),
+});
+export type Report = z.infer<typeof ReportSchema>;
+export const QuoteSchema = z.object({
+  beat_id: z.string(), symbol: z.string(), price: z.number().finite().positive(),
+  observed_at: timestamp, collected_at: timestamp, provider: z.literal("alpaca"),
+  source_url: z.string().url(), kind: z.enum(["trade", "minute_close", "daily_close"]),
+  feed: z.enum(["iex", "sip"]), prior_close: z.number().finite().positive().nullable(),
+  change_percent: z.number().finite().nullable(),
+});
+export type Quote = z.infer<typeof QuoteSchema>;
+export const SignalSchema = z.object({
+  id: z.string(), beat_id: z.string(), ticker: z.string(), company: z.string(),
+  kind: z.enum(["developing", "market_move", "news_watch"]), headline: z.string(), context: z.string(),
+  catalyst: z.string(), direction: z.enum(["favorable", "adverse", "mixed"]),
+  priority: z.number().finite(), published_at: timestamp, expires_at: timestamp,
+  evidence: z.array(ReportSchema).max(5), judgment: JudgmentSchema,
+  market: z.object({
+    quote: QuoteSchema.nullable(), status: z.enum(["current", "last_observation", "unavailable"]),
+    reaction_percent: z.number().finite().nullable(), reaction_start: timestamp.nullable(), reaction_end: timestamp.nullable(),
+    baseline_at: timestamp.nullable(),
+  }),
+});
+export type Signal = z.infer<typeof SignalSchema>;
+export const FeedSchema = z.object({
+  version: z.literal(1), generated_at: timestamp.nullable(), expires_at: timestamp.nullable(),
+  status: z.enum(["current", "stale", "unavailable"]),
+  coverage: z.object({
+    collection_enabled: z.boolean(), scoring_enabled: z.boolean(),
+    source_checks: z.number().int().nonnegative(), sources_ok: z.number().int().nonnegative(),
+    reports: z.number().int().nonnegative(), scored_matches: z.number().int().nonnegative(),
+    pending_matches: z.number().int().nonnegative(), quotes: z.number().int().nonnegative(),
+    scoring: z.enum(["ready", "partial", "disabled", "unavailable"]), notes: z.array(z.string()),
+  }),
+  signals: z.array(SignalSchema).max(80), reports: z.array(ReportSchema).max(100),
+});
+export type Feed = z.infer<typeof FeedSchema>;
 
-
-export * from "./stock-screener.js";
-export * from "./asset-engine.js";
-export * from "./reference.js";
-export * from "./event-flow.js";
-export * from "./event-grouping.js";
-export * from "./typesafe-data.js";
-export * from "./stock-attention.js";
-export * from "./market-spotlight.js";
-export * from "./attention-assessment.js";
-
-export * from "./core.js";
-
-export * from "./evidence-quality.js";
+// These are semantic evidence filters, not probabilities of future returns.
+export const useful = (j: Judgment | undefined): j is Judgment =>
+  !!j && j.identity >= .90 && j.relevance >= .65 && j.materiality >= .40;

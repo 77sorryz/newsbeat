@@ -1,30 +1,20 @@
 {
   "name": "rarebird-web",
   "version": "0.2.0",
-  "description": "Newsbeat prediction desk, market analyzer and paper trading.",
+  "description": "Newsbeat news desk and basic landing page.",
   "private": true,
   "scripts": {
-    "predev": "node scripts/prepare-ocr.mjs",
     "dev": "next dev",
-    "prebuild": "node scripts/prepare-ocr.mjs",
-    "build": "next build",
+    "build": "node ../../scripts/clean-build.mjs .next && next build",
     "start": "next start",
-    "test": "node --test tests/*.test.mjs",
     "test:ui": "playwright test"
   },
   "dependencies": {
     "@rarebird/api": "0.2.0",
-    "@tailwindcss/postcss": "^4.3.3",
-    "@tesseract.js-data/eng": "1.0.0",
-    "@vercel/analytics": "^2.0.1",
-    "lucide-react": "^1.44.0",
     "next": "^15.5.29",
-    "postcss": "^8.5.34",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "tailwindcss": "^4.3.3",
-    "tesseract.js-core": "7.0.0",
-    "zod": "^3.24.1"
+    "@rarebird/contracts": "0.2.0"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.1",

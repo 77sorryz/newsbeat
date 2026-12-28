@@ -22,3 +22,6 @@ test-results/
 
 # vercel
 .vercel/
+
+# Local snapshots
+.newsbeat-data/

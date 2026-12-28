@@ -1,17 +1,9 @@
 # Contributing to Newsbeat
 
-Use Node.js 22+ and npm workspaces. No database or paid credentials are needed.
+Use Node.js 22+ and npm workspaces. Run `npm ci` and `npm run check` from the repository root. Start the website with `npm run dev`. No credentials or database are needed to build, test or open the app.
 
-```sh
-npm ci
-npm run check
-npm run dev
-```
+Active code lives in `packages/contracts`, `apps/api` and `apps/web`. Read [architecture](docs/ARCHITECTURE.md) and [development](docs/DEVELOPMENT.md) before changing the collector. Keep source attribution, identity, original judgments, freshness and expiry. Changes to paid-call coordination, deduplication and signal timing need behavior checks.
 
-Active code lives in `packages/contracts`, `apps/api` and `apps/web`. Keep the stock/crypto UI, MCP and REST on the same saved evidence. Preserve exact identities, original scores, source timestamps, partial coverage and expiry. Never turn semantic judgments into unsupported future-price probabilities.
+Public reads never trigger collection or inference. Collection and scoring require separate explicit switches. Keep schedules and production flags unchanged when testing. Use only a local server for browser fixtures and keep credentials out of commits, diagnostics and screenshots.
 
-Read [the architecture](docs/VERCEL_SNAPSHOTS.md) before changing collection, coordination or retention. Paid calls require durable reservations and explicit production-only flags. Public reads must not collect, call a model or write metering/telemetry counters. Keep the public launch pause and live pipeline flags unchanged when testing.
-
-Tests use offline providers and an in-memory object store. Changes to freshness, cursor ordering, identity, duplicate filtering and spend coordination need corresponding behavior checks. Use Playwright only against a local test server. Do not copy production credentials or source history into fixtures.
-
-MIT license. Pull requests should explain the concrete behavior change, relevant tests and limitations.
+Published history and the [legacy archive](docs/LEGACY.md) are preserved. Pull requests should explain the resulting behavior, verification and material limitations. MIT licensed.

@@ -1,34 +1,26 @@
 {
   "name": "@rarebird/contracts",
   "version": "0.2.0",
-  "description": "Canonical Newsbeat schemas: beats, packs, receipts, errors, tools, seed catalog.",
+  "description": "Stock catalog and validated Newsbeat evidence schemas.",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
-  "exports": {
-    ".": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.js"
-    },
-    "./attention-assessment": {
-      "types": "./dist/attention-assessment.d.ts",
-      "import": "./dist/attention-assessment.js"
-    },
-    "./token-intelligence": {
-      "types": "./dist/token-intelligence.d.ts",
-      "import": "./dist/token-intelligence.js"
-    }
-  },
   "files": [
     "dist"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.json"
+    "build": "node ../../scripts/clean-build.mjs dist && tsc -p tsconfig.json"
   },
   "dependencies": {
     "zod": "^3.24.1"
   },
   "devDependencies": {
     "typescript": "^5.7.2"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
   }
 }

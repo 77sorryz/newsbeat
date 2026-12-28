@@ -1,5 +1,5 @@
 name: Topic request
-description: Request a stock or crypto asset for the Newsbeat catalog.
+description: Request a company for the Newsbeat catalog.
 labels: ["topic", "good first issue"]
 body:
   - type: markdown
@@ -17,7 +17,7 @@ body:
   - type: textarea
     id: why
     attributes:
-      label: What news or market activity would you follow?
+      label: What company development would you follow?
       description: What decision does it feed, and how often would it change?
     validations:
       required: true

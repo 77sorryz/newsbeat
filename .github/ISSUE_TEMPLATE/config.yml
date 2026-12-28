@@ -1,8 +1,5 @@
 blank_issues_enabled: true
 contact_links:
-  - name: Read the state of the project first
-    url: https://github.com/thepeternemec/rarebird/blob/main/docs/STATUS.md
-    about: Current features, coverage and limitations.
-  - name: API reference
-    url: https://www.rarebird.network/docs/connect
-    about: Connect to the public REST and MCP interfaces.
+  - name: Core architecture and limits
+    url: https://github.com/thepeternemec/rarebird/blob/main/docs/ARCHITECTURE.md
+    about: Read the current collector, scoring and stock signal rules.

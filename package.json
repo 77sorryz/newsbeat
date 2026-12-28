@@ -2,7 +2,7 @@
   "name": "rarebird",
   "version": "0.2.0",
   "private": true,
-  "description": "Newsbeat brings together prediction markets, source-linked news, stock and crypto signals, and read-only tools for agents.",
+  "description": "Company news connected to stock market observations, with bounded TypeSafe AI evidence filtering.",
   "license": "MIT",
   "engines": {
     "node": ">=22"
@@ -14,24 +14,23 @@
   "scripts": {
     "build": "npm run build:packages && npm run build -w @rarebird/api && npm run build -w rarebird-web",
     "build:packages": "npm run build -w @rarebird/contracts",
-    "test": "npm run build:packages && npm run build -w @rarebird/api && node --test packages/contracts/dist/*.test.js apps/api/dist/lib/*.test.js apps/api/dist/lib/providers/*.test.js && node --test apps/web/tests/*.test.mjs",
+    "test": "npm run build:packages && npm run build -w @rarebird/api && node --test packages/contracts/dist/*.test.js apps/api/dist/lib/*.test.js apps/api/dist/lib/providers/*.test.js",
     "dev": "npm run dev -w rarebird-web",
     "check": "npm run build && npm test",
-    "prepare": "git config core.hooksPath .githooks || true"
+    "prepare": "git config core.hooksPath .githooks || true",
+    "collect": "npm run build:packages && npm run build -w @rarebird/api && node --env-file-if-exists=.env.local apps/api/dist/collect.js",
+    "test:ui": "npm run test:ui -w rarebird-web"
   },
   "allowScripts": {
     "esbuild@0.28.2": true
   },
   "keywords": [
-    "feed-collection",
-    "ai-agents",
-    "mcp",
+    "news",
     "rss",
-    "news-api",
+    "stocks",
     "market-data",
-    "equities",
-    "crypto",
-    "change-monitoring"
+    "typesafe-ai",
+    "research"
   ],
   "homepage": "https://www.rarebird.network",
   "repository": {

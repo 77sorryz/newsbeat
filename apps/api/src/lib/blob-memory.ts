@@ -1,11 +1,12 @@
+import { FileObjectStore } from "./file-store.js";
 import { get, put, del, BlobPreconditionFailedError } from "@vercel/blob";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { getCache } from "@vercel/functions";
 import { MemorySchema, emptyMemory, pruneMemory, fitMemory, MAX_SNAPSHOT_BYTES, REFRESH_MS, iso, type Memory } from "./memory.js";
 
-const CONTROL = "rarebird/v1/control.json";
-const CURRENT = "rarebird/v1/current.json";
+const CONTROL = "newsbeat/core/v1/control.json";
+const CURRENT = "newsbeat/core/v1/current.json";
 const PointerSchema = z.object({ version: z.literal(1), bucket: z.number(), path: z.string(), last_success_at: z.string() }).strict();
 const ControlSchema = z.object({ version: z.literal(1), bucket: z.number(), lease: z.object({ owner: z.string(), until: z.number() }).nullable(),
   snapshot: z.string().nullable(), published_bucket: z.number().default(-1), last_success_at: z.string().nullable(),
@@ -22,8 +23,8 @@ export class VercelObjectStore implements ObjectStore {
   async read(path: string) {
     // Immutable snapshots are cached by version; control/lease/receipt reads always go to consistent origin storage.
     let cache: ReturnType<typeof getCache> | null = null;
-    if (path.startsWith("rarebird/v1/snapshots/") && process.env.VERCEL_ENV === "production") {
-      try { cache = getCache({ namespace: "rarebird-immutable-snapshots-v1" }); } catch {}
+    if (path.startsWith("newsbeat/core/v1/snapshots/") && process.env.VERCEL_ENV === "production") {
+      try { cache = getCache({ namespace: "newsbeat-core-immutable-v1" }); } catch {}
       const entry = await cache?.get(path).catch(() => null);
       if (entry && typeof entry === "object" && "value" in entry && entry.value && typeof entry.value === "object" && "etag" in entry && typeof entry.etag === "string") return { text: JSON.stringify(entry.value), etag: entry.etag };
     }
@@ -52,7 +53,7 @@ export class VercelObjectStore implements ObjectStore {
 }
 export const blobConflict = (error: unknown) => error instanceof BlobPreconditionFailedError || (error instanceof Error && error.message === "conflict");
 export class MemoryRepository {
-  constructor(public store: ObjectStore = new VercelObjectStore(), public clock: () => number = Date.now) {}
+  constructor(public store: ObjectStore = defaultStore(), public clock: () => number = Date.now) {}
   async control() {
     const row = await this.store.read(CONTROL);
     return { value: row ? ControlSchema.parse(JSON.parse(row.text)) : { version: 1 as const, bucket: -1, published_bucket: -1, lease: null, snapshot: null, last_success_at: null, attempts: [] }, etag: row?.etag ?? null };
@@ -138,7 +139,7 @@ export class MemoryLease {
     const current = await this.owned(), parsed = MemorySchema.parse(fitMemory(memory, this.repo.clock())), text = JSON.stringify(parsed);
     if (!parsed.generated_at || Date.parse(parsed.generated_at) > this.repo.clock()) throw new Error("invalid_snapshot_clock");
     if (Buffer.byteLength(text) > MAX_SNAPSHOT_BYTES) throw new Error("snapshot_too_large");
-    const path = `rarebird/v1/snapshots/${this.owner}.json`;
+    const path = `newsbeat/core/v1/snapshots/${this.owner}.json`;
     await this.repo.store.write(path, text, null, 1);
     try {
       // Recheck ownership after upload. The conditional pointer write fences a timed-out worker.
@@ -174,11 +175,12 @@ let cached: { until: number; task: Promise<Memory> } | undefined;
 /** Read coalescing is an optimization, never a lock, ledger or source of truth. */
 export async function readMemory(): Promise<Memory> {
   const now = Date.now();
+  if (process.env.VERCEL_ENV && !process.env.BLOB_READ_WRITE_TOKEN) return emptyMemory();
   if (!cached || cached.until <= now) {
     const task = (async () => {
       // Regional read-through cache. Eviction or cache failure only costs a Blob read; it cannot start a collector.
       let regional: ReturnType<typeof getCache> | null = null;
-      try { if (process.env.VERCEL_ENV === "production") regional = getCache({ namespace: "rarebird-snapshots-v1" }); } catch { /* Blob remains authoritative. */ }
+      try { if (process.env.VERCEL_ENV === "production") regional = getCache({ namespace: "newsbeat-core-read-v1" }); } catch { /* Blob remains authoritative. */ }
       const entry = await regional?.get("memory").catch(() => null);
       if (entry) { const parsed = MemorySchema.safeParse(entry); if (parsed.success) return parsed.data; }
       const memory = await new MemoryRepository().read();
@@ -189,4 +191,10 @@ export async function readMemory(): Promise<Memory> {
     task.catch(() => { if (cached?.task === task) cached = undefined; });
   }
   return pruneMemory(await cached.task, Date.now());
+}
+
+function defaultStore(): ObjectStore {
+  if (process.env.BLOB_READ_WRITE_TOKEN) return new VercelObjectStore();
+  if (process.env.VERCEL_ENV) throw new Error("storage_not_configured");
+  return new FileObjectStore(process.env.NEWSBEAT_DATA_DIR);
 }

@@ -1,6 +1,6 @@
-# Development
+# Development and operation
 
-Use Node.js 22 or newer and npm from the repository root.
+Use Node.js 22+ and npm workspaces from the repository root.
 
 ```sh
 npm ci
@@ -8,16 +8,34 @@ npm run check
 npm run dev
 ```
 
-`npm run check` builds the workspaces and runs the offline tests. System tests use an in-memory object store and simulated provider responses. You can build and test without database setup, production credentials or paid requests.
+The web app normally uses port 3000. No secrets are required to build or test. `.env.example` lists supported variables. Keep actual credentials in `.env.local` or the deployment's secret settings.
 
-## Source layout
+## One local collection
 
-- [Contracts](../packages/contracts) define the identity catalog, schemas and evidence policies.
-- [API](../apps/api) handles bounded collection, TypeSafe AI validation, private Blob coordination and read-only requests.
-- [Web](../apps/web) contains the website, prediction desk, analyzer, paper trading, signal views and HTTP handlers.
+Copy `.env.example` to `.env.local`. Set `NEWSBEAT_COLLECTION_ENABLED=true`. Leave `NEWSBEAT_SCORING_ENABLED=false` to collect public RSS without paid inference.
 
-For optional local settings, copy [the example configuration](../.env.example) to `apps/web/.env.local`. Keep the pipeline and scoring switches off for development. See [runtime controls](VERCEL_SNAPSHOTS.md) for deployment settings.
+```sh
+npm run collect
+```
+
+The command loads the root `.env.local` and writes local snapshots to `.newsbeat-data/`. Restart the development server if its environment changes. Existing local snapshots remain readable while collection is paused. Set an absolute `NEWSBEAT_DATA_DIR` to use another local directory. Do not commit snapshots.
+
+Stock quotes require `ALPACA_API_KEY` and `ALPACA_SECRET_KEY`. The existing `APCA_API_KEY_ID` and `APCA_API_SECRET_KEY` names also work. Quote availability and feed entitlement depend on that account. No trade orders are sent.
+
+Enable TypeSafe only when intended. Set `TYPESAFE_API_KEY`, `NEWSBEAT_SCORING_ENABLED=true` and the selected `TYPESAFE_MODEL`. The default model is the preserved `jev-1.14.0`. The core validates the provider's original output. Model availability depends on the operator's account. Daily limits default to 144 questions and 12 calls, including failures and unresolved reservations.
+
+## Vercel
+
+The project root is `apps/web`, with the build and install commands running at the monorepo root. The root build command is `npm run build`. The install command is `npm ci`. The repository keeps the existing technical workspace names.
+
+An existing private Blob store supplies `BLOB_READ_WRITE_TOKEN`. There is no Neon or Supabase runtime dependency. A deployment without storage shows an unavailable feed rather than starting an alternative service.
+
+The supplied `vercel.json` has no cron entries. To operate a scheduled collector later, explicitly configure the production flags and `CRON_SECRET`, then add a schedule of no more than one run per fifteen minutes. An authenticated GET to `/api/cron/refresh` can also run one collection. The handler requires `Authorization: Bearer <CRON_SECRET>` and checks the collection flag. Keep the token out of URLs and browser code.
+
+Pushing the rebuilt main branch may deploy through the existing Vercel Git integration. It does not enable scheduled collection, scoring, X timers, sign-in or billing. Hosting plans, old resources and integrations are managed separately. This cleanup does not cancel paid service subscriptions.
 
 ## Browser checks
 
-Start the local app with `RAREBIRD_HYPERLIQUID_UI=true` for the venue fixtures and leave collection and scoring disabled. Set `PLAYWRIGHT_BASE_URL` to its loopback URL and follow the [browser suite guide](../apps/web/e2e/README.md). Playwright refuses remote targets. It runs the normal app suite when `landingOnly` is false and the maintenance suite when true. The [deployment settings](../deployment-mode.json) currently enable the public app.
+Install Chromium once with `npm exec -w rarebird-web -- playwright install chromium`. Start a local production build on port 3012 and run `PLAYWRIGHT_BASE_URL=http://127.0.0.1:3012 npm run test:ui` in another terminal. Fixtures block external requests and test desktop, 390-pixel phones and 320-pixel phones.
+
+`PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` can reuse an existing browser. `PLAYWRIGHT_OUTPUT_DIR` changes the temporary diagnostics destination.

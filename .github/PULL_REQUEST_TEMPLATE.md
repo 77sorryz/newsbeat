@@ -1,12 +1,7 @@
-## What changed?
+## Change
 
-Describe the user-visible change and link the relevant issue.
+Describe the concrete behavior and the problem it solves.
 
-## How did you check it?
+## Verification
 
-- [ ] `npm run check` passes with the offline fixtures.
-- [ ] Interface changes were checked on mobile and desktop.
-- [ ] API changes include updated contracts and tests.
-- [ ] Source attribution, freshness checks and usage limits still hold.
-- [ ] The [README](../README.md), [API guide](../docs/CORE_API.md) and [status](../docs/STATUS.md) describe the behavior shipped.
-- [ ] No private credentials, browser sessions or article bodies were added.
+List the checks run and any material limitations. Confirm whether collection switches or paid usage changed.

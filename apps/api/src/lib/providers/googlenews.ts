@@ -15,12 +15,12 @@
  *    recover the publisher's own URL from the article id, and fall back to the
  *    redirect when we cannot. `source` is always the publisher.
  */
-import { assertFeedXml } from "./cryptofeeds.js";
+import { assertFeedXml } from "./rss.js";
 
 export interface ProviderArticle { uri: string; url: string; title: string; body: string; dateTime: string; lang: string; source: { title: string; uri: string } }
 
 const ENDPOINT = "https://news.google.com/rss/search";
-const USER_AGENT = "Mozilla/5.0 (compatible; Rarebird/0.1; +https://www.rarebird.network)";
+const USER_AGENT = "Mozilla/5.0 (compatible; Newsbeat/1.0; +https://www.rarebird.network)";
 
 /** Google's article ids are base64 of a protobuf that usually contains the URL. */
 function publisherUrlFromId(id: string): string | null {
