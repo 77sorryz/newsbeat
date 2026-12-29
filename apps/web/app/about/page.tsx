@@ -1,60 +1,128 @@
 import type { Metadata } from "next";
-export const metadata: Metadata = { title: "Method & limits", alternates: { canonical: "/about" } };
+import { Icon } from "@/components/icons";
+import "./about.css";
+
+export const metadata: Metadata = {
+  title: "How Newsbeat works",
+  description:
+    "How Newsbeat matches company headlines to U.S. stocks and measures market reactions.",
+  alternates: { canonical: "/about" },
+};
+
 export default function About() {
   return (
-    <main id="main" className="shell prose">
-      <p className="eyebrow">Method & limits</p>
-      <h1>
-        The story and
-        <br />
-        the measurement.
-      </h1>
-      <p>
-        Newsbeat collects recent company headlines, matches them to a preserved catalog of 1,528
-        US-listed companies, and connects them to available stock observations.
-      </p>
-      <h2>Sources come first.</h2>
-      <p>
-        Google News RSS and direct publisher feeds provide headlines and publication times. Newsbeat
-        does not claim to read a complete article when only a headline is available. The publisher
-        link remains attached to every report.
-      </p>
-      <h2>AI scores describe evidence.</h2>
-      <p>
-        When enabled, TypeSafe AI checks identity, relevance, novelty, materiality and the direction
-        of a development. Signals require at least 0.90 identity, 0.65 relevance and 0.40
-        materiality. These semantic scores are not calibrated probabilities of a price change.
-      </p>
-      <h2>Early is a measured condition.</h2>
-      <p>
-        A developing signal needs a novel, material report from the last hour, a stock observation
-        from before publication and a current observation collected after discovery. A measured
-        change below 0.35% qualifies as a small reaction. Missing observations cannot establish an
-        early signal. A move of at least 0.5% is labelled as a measured move.
-      </p>
-      <h2>Freshness is visible.</h2>
-      <p>
-        Evidence expires after twelve hours. Current quotes must be no more than seventeen minutes
-        old. Older measurements show their original timestamps. The app does not infer a live price
-        from an old observation.
-      </p>
-      <h2>How updates work</h2>
-      <p>
-        An editor publishes each batch manually. Refresh checks for the newest batch. Story times
-        come from publishers and appear in UTC. The activity chart counts stories by publication
-        time in the selected window ending at the last update.
-      </p>
-      <p>
-        Bookmarks live in this browser. Stories disappear from Saved when they expire. The
-        illustrations represent industries and may differ from the products in the articles.
-      </p>
-      <p>
-        Coverage varies. Not every company or publisher is checked on each pass. Headlines near
-        price changes may be unrelated, and no signal guarantees a trade outcome.
-      </p>
-      <a className="primary-button" href="/app">
-        Go to the desk ↗
-      </a>
+    <main id="main" className="shell method">
+      <header className="method-lead">
+        <div>
+          <p className="eyebrow">Methodology</p>
+          <h1>How Newsbeat works</h1>
+          <p className="method-deck">
+            Follow a company from the first headline to the market’s response. Newsbeat brings the
+            original reporting and available stock data together by ticker.
+          </p>
+          <a href="/">
+            Read market news <Icon name="arrow" size={20} />
+          </a>
+        </div>
+        <figure>
+          <div className="method-art" />
+          <figcaption>Financial district · AI illustration</figcaption>
+        </figure>
+      </header>
+      <div className="method-columns">
+        <div className="method-copy">
+          <section>
+            <h2>Where the news comes from</h2>
+            <p>
+              Newsbeat collects headlines from Google News and publishers’ RSS feeds. It checks
+              company names and tickers against a list of 1,528 U.S.-listed companies and groups
+              duplicate reports.
+            </p>
+            <p>
+              Each headline links to its publisher. The time beside it is when the publisher
+              released the story. Coverage varies by edition, and a name match can be wrong.
+            </p>
+          </section>
+          <section>
+            <h2>How to read a signal</h2>
+            <p>
+              When scoring is enabled, TypeSafe AI assesses how closely a report relates to a
+              company, what’s new and how much it could matter. A report needs scores of at least
+              0.90 for company identity, 0.65 for relevance and 0.40 for materiality to qualify.
+            </p>
+            <dl>
+              <div>
+                <dt>Developing</dt>
+                <dd>
+                  A report less than an hour old scores at least 0.65 for novelty and the stock has
+                  moved less than 0.35% in either direction.
+                </dd>
+              </div>
+              <div>
+                <dt>Market move</dt>
+                <dd>
+                  The stock has risen or fallen by at least 0.5% since the observation before
+                  publication.
+                </dd>
+              </div>
+              <div>
+                <dt>News watch</dt>
+                <dd>
+                  The report qualifies, but the available price data places it in neither category.
+                  That includes stories without a comparable pair of quotes.
+                </dd>
+              </div>
+            </dl>
+          </section>
+          <section>
+            <h2>What the price change tells you</h2>
+            <p>
+              Newsbeat compares a quote taken within 30 minutes before publication with a quote
+              recorded at or after discovery. The second quote must be no more than 17 minutes old.
+            </p>
+            <p>
+              Timing alone can’t establish that a headline caused a move. The scores describe the
+              reporting and don’t predict returns.
+            </p>
+          </section>
+        </div>
+        <aside>
+          <h2>Edition guide</h2>
+          <dl>
+            <div>
+              <dt>Coverage</dt>
+              <dd>U.S. stocks</dd>
+            </div>
+            <div>
+              <dt>Company directory</dt>
+              <dd>1,528</dd>
+            </div>
+            <div>
+              <dt>Story window</dt>
+              <dd>12 hours</dd>
+            </div>
+            <div>
+              <dt>All times</dt>
+              <dd>UTC</dd>
+            </div>
+            <div>
+              <dt>Updates</dt>
+              <dd>Manual</dd>
+            </div>
+          </dl>
+          <p>
+            Refresh checks for a newer edition. Saved stories stay in this browser until 12 hours
+            after publication.
+          </p>
+          <p>Industry illustrations are AI-generated and don’t depict the events reported.</p>
+          <a href="/app">
+            Company research <Icon name="arrow" />
+          </a>
+          <a href="/developers">
+            Feed API <Icon name="arrow" />
+          </a>
+        </aside>
+      </div>
     </main>
   );
 }

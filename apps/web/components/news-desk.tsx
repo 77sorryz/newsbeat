@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { Icon } from "./icons";
 import { usePublishedFeed } from "./use-published-feed";
 import { STOCKS, type Signal } from "@rarebird/contracts";
 
@@ -58,6 +59,7 @@ export default function NewsDesk() {
   const signals = available.filter((s) => filter === "all" || s.kind === filter);
   const reports =
     feed?.reports.filter((r) => Date.parse(r.published_at) + 12 * 3600_000 > now) ?? [];
+  const hasScores = reports.some((r) => Object.keys(r.scores).length > 0);
   const reportingOnly = !loading && !failed && reports.length > 0 && !available.length;
   const current = available.find((s) => s.id === selected);
   const snapshotCurrent =
@@ -135,66 +137,14 @@ export default function NewsDesk() {
   return (
     <>
       <div className="desk-heading">
-        <div>
-          <h1>
-            {stock ? (STOCKS.find((s) => s.ticker === stock)?.label ?? stock) : "Company research"}
-          </h1>
-          <p>
-            {stock
-              ? "Recent reporting and available stock observations for " + stock + "."
-              : "Search by company name or ticker to review recent reports and market reactions."}
-          </p>
-        </div>
-        <button
-          className="secondary-button"
-          disabled={loading}
-          onClick={() => {
-            setSelected(null);
-            refresh();
-          }}
-          aria-label="Refresh saved snapshot"
-        >
-          {loading ? "Reading…" : "Refresh snapshot"} <span aria-hidden="true">↻</span>
-        </button>
-      </div>
-      <div className="desk-status" role="status">
-        <span>
-          <i className={snapshotCurrent ? "status-dot" : "status-dot inactive"} />
-          {loading
-            ? "Reading the saved feed"
-            : failed
-              ? "Snapshot unavailable"
-              : feed?.generated_at
-                ? `${snapshotCurrent ? "Latest collection" : "Last collection"} · ${time(feed.generated_at)}`
-                : "No collection published"}
-        </span>
-        <span>
-          {feed?.coverage.collection_enabled ? "Collection enabled" : "Manual collection"}
-          {feed?.coverage.scoring_enabled ? " · AI scoring enabled" : " · AI scoring off"}
-        </span>
-      </div>
-      <div className="desk-controls">
-        <div
-          className="filter-tabs"
-          hidden={reportingOnly}
-          role="group"
-          aria-label="Filter signals"
-        >
-          {[
-            ["all", "All signals"],
-            ["developing", "Developing"],
-            ["market_move", "Measured moves"],
-            ["news_watch", "News watches"],
-          ].map(([value, name]) => (
-            <button key={value} aria-pressed={filter === value} onClick={() => setFilter(value!)}>
-              {name}
-            </button>
-          ))}
-        </div>
+        <h1>
+          {stock ? (STOCKS.find((s) => s.ticker === stock)?.label ?? stock) : "Company research"}
+        </h1>
         <form className="company-search" role="search" onSubmit={search}>
           <label className="visually-hidden" htmlFor="company-query">
             Find a company or ticker
           </label>
+          <Icon name="search" size={18} />
           <input
             id="company-query"
             value={query}
@@ -207,6 +157,45 @@ export default function NewsDesk() {
             {searching ? "…" : "Find"}
           </button>
         </form>
+      </div>
+      <div className="desk-status" role="status">
+        <span>
+          {loading
+            ? "Reading the saved feed"
+            : failed
+              ? "Snapshot unavailable"
+              : feed?.generated_at
+                ? `${snapshotCurrent ? "Updated" : "Last update"} · ${time(feed.generated_at)}`
+                : "No collection published"}
+          <button
+            className="desk-refresh"
+            title="Check for a newer edition"
+            disabled={loading}
+            onClick={() => {
+              setSelected(null);
+              refresh();
+            }}
+            aria-label="Refresh saved snapshot"
+          >
+            <Icon name="refresh" size={17} />
+          </button>
+        </span>
+        <span>
+          {feed?.coverage.collection_enabled ? "Collection enabled" : "Manual collection"}
+          {feed?.coverage.scoring_enabled ? " · AI scoring enabled" : " · AI scoring off"}
+        </span>
+      </div>
+      <div className="filter-tabs" hidden={reportingOnly} role="group" aria-label="Filter signals">
+        {[
+          ["all", "All signals"],
+          ["developing", "Developing"],
+          ["market_move", "Measured moves"],
+          ["news_watch", "News watches"],
+        ].map(([value, name]) => (
+          <button key={value} aria-pressed={filter === value} onClick={() => setFilter(value!)}>
+            {name}
+          </button>
+        ))}
       </div>
       {results.length > 0 && (
         <div className="search-results" aria-label="Company results">
@@ -240,30 +229,23 @@ export default function NewsDesk() {
           </div>
           {loading ? (
             <div className="desk-empty">
-              <p className="eyebrow">Reading saved evidence</p>
-              <h3>One moment.</h3>
-              <p>Loading the latest published collection.</p>
+              <h3>Loading reports…</h3>
             </div>
           ) : failed ? (
             <div className="desk-empty">
-              <p className="eyebrow">Feed unavailable</p>
               <h3>The snapshot could not be read.</h3>
               <p>Refresh to try the saved feed again.</p>
             </div>
           ) : signals.length === 0 ? (
             <div className="desk-empty">
-              <span className="empty-mark" aria-hidden="true">
-                ＋
-              </span>
-              <p className="eyebrow">Evidence first</p>
               <h3>
                 {feed?.generated_at
                   ? "No current signals in this view."
-                  : "Ready for the next collection."}
+                  : "No published reports yet."}
               </h3>
               <p>
                 {!feed?.coverage.collection_enabled
-                  ? "The collector is paused. Published signals will appear here when the news engine is enabled."
+                  ? "An editor publishes each edition manually. Refresh to check for a new one."
                   : feed.coverage.scoring === "disabled"
                     ? "News is being collected. TypeSafe AI scoring is off, so reports are listed below without an AI signal."
                     : "A signal needs accepted company evidence. Missing scores or market observations are shown as gaps."}
@@ -427,29 +409,13 @@ export default function NewsDesk() {
             </>
           ) : (
             <>
-              <p className="eyebrow">Research view</p>
-              <h2 id="research-title">
-                The evidence
-                <br />
-                behind the story.
-              </h2>
+              <h2 id="research-title">Evidence</h2>
               <p className="panel-intro">
-                Open a finding to see the company development, original reporting and available
-                market response together.
+                Select a finding to compare the original reporting with any stock observations from
+                before and after publication.
               </p>
-              <ol className="research-checks">
-                <li>
-                  <span>01</span>What changed?
-                </li>
-                <li>
-                  <span>02</span>Which company is affected?
-                </li>
-                <li>
-                  <span>03</span>Has the market responded?
-                </li>
-              </ol>
               <a className="text-button" href="/about">
-                Method & limits ↗
+                Read the methodology →
               </a>
             </>
           )}
@@ -459,23 +425,52 @@ export default function NewsDesk() {
         <div className="list-heading">
           <h2 id="reports-heading">Collected reporting</h2>
           <span>
-            {reports.length} recent {reports.length === 1 ? "report" : "reports"}
+            {reports.length} {reports.length === 1 ? "report" : "reports"} · 12h
+            {reports.length > 0 && !hasScores && (
+              <>
+                {" "}
+                · <span>Unscored</span>
+              </>
+            )}
           </span>
         </div>
-        <p className="reports-intro">
-          Headlines from the past 12 hours. Select a ticker to focus on one company or a headline to
-          open the original story.
-        </p>
         {reports.length ? (
-          <ul>
-            {reports.map((report) => (
-              <li key={report.id}>
-                <span className="report-publisher">
-                  {report.source}
-                  <small>{time(report.published_at)}</small>
-                </span>
-                <div className="research-headline">
-                  <div className="research-symbols">
+          <table className="report-table" aria-labelledby="reports-heading">
+            <thead>
+              <tr>
+                <th scope="col" className="report-time">
+                  Published
+                </th>
+                <th scope="col" className="report-company">
+                  Company
+                </th>
+                <th scope="col">Headline</th>
+                <th scope="col" className="report-publisher">
+                  Publisher
+                </th>
+                {hasScores && (
+                  <th scope="col" className="report-state">
+                    AI review
+                  </th>
+                )}
+              </tr>
+            </thead>
+            <tbody>
+              {reports.map((report) => (
+                <tr key={report.id}>
+                  <td className="report-time">
+                    <time dateTime={report.published_at}>
+                      {report.published_at.slice(11, 16)} UTC
+                      <small>
+                        {new Date(report.published_at).toLocaleDateString("en-US", {
+                          month: "short",
+                          day: "numeric",
+                          timeZone: "UTC",
+                        })}
+                      </small>
+                    </time>
+                  </td>
+                  <td className="report-company">
                     {report.candidates.map((id) => {
                       const company = companies.get(id);
                       return (
@@ -483,25 +478,35 @@ export default function NewsDesk() {
                           <button
                             type="button"
                             key={id}
+                            aria-label={company.ticker}
+                            title={"Filter by " + company.label}
                             aria-pressed={stock === company.ticker}
                             onClick={() => choose(stock === company.ticker ? null : company.ticker)}
                           >
-                            {company.ticker}
+                            <strong>{company.ticker}</strong>
+                            <span>{company.label}</span>
                           </button>
                         )
                       );
                     })}
-                  </div>
-                  <a href={report.url} target="_blank" rel="noreferrer">
-                    {report.title} <span aria-hidden="true">↗</span>
-                  </a>
-                </div>
-                <span className="report-state">
-                  {Object.keys(report.scores).length ? "Scored" : "Unscored"}
-                </span>
-              </li>
-            ))}
-          </ul>
+                  </td>
+                  <td className="research-headline">
+                    <a href={report.url} target="_blank" rel="noreferrer">
+                      {report.title}
+                      {"\u00a0"}
+                      <Icon name="external" size={14} />
+                    </a>
+                  </td>
+                  <td className="report-publisher">{report.source}</td>
+                  {hasScores && (
+                    <td className="report-state">
+                      {Object.keys(report.scores).length ? "Scored" : "Unscored"}
+                    </td>
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
         ) : (
           <p className="no-report">
             {loading

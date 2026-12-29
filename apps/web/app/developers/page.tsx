@@ -27,20 +27,26 @@ export default function Developers() {
   return (
     <main id="main" className="developer-docs">
       <header className="shell api-intro">
-        <p className="eyebrow">Developers</p>
         <h1>Newsbeat API</h1>
         <p>
-          Read U.S. company news as JSON. Each report includes the headline, publisher link and
-          publication time. No API key required.
+          Get U.S. company headlines, publisher links and timestamps in JSON. No API key required.
         </p>
       </header>
-      <FeedConsole />
+      <section className="shell api-section" id="feed" aria-labelledby="request-title">
+        <div>
+          <h2 id="request-title">Read the feed</h2>
+          <p>
+            Run a request to preview the latest edition. An editor publishes each batch manually.
+          </p>
+        </div>
+        <FeedConsole />
+      </section>
       <section className="shell api-section" aria-labelledby="endpoints-title">
         <div>
           <h2 id="endpoints-title">Endpoints</h2>
           <p>
-            Feed requests return the latest saved snapshot. Check <code>generated_at</code> for its
-            age. Reports expire after 12 hours.
+            Check <code>generated_at</code> for the edition time. Each story expires 12 hours after
+            publication.
           </p>
         </div>
         <ul className="api-endpoints">
@@ -58,11 +64,10 @@ export default function Developers() {
       </section>
       <section className="shell api-section" id="approach" aria-labelledby="approach-title">
         <div>
-          <h2 id="approach-title">How it works</h2>
+          <h2 id="approach-title">Market signals</h2>
           <p>
-            Find company headlines in <code>reports</code>. When scoring is enabled, Newsbeat groups
-            qualifying stories by ticker in <code>signals</code> and includes any available stock
-            observations.
+            Headlines appear in <code>reports</code>. When scoring is on, Newsbeat groups qualifying
+            stories by ticker in <code>signals</code> and includes available stock observations.
           </p>
           <a href="/about">
             Read the methodology <Icon name="arrow" size={16} />
@@ -86,8 +91,8 @@ export default function Developers() {
                 <div>
                   <h3>Check the evidence</h3>
                   <p>
-                    TypeSafe AI scores how relevant the story is to the company and how much new
-                    information it contains.
+                    TypeSafe AI measures how closely the story relates to the company and how much
+                    new information it adds.
                   </p>
                   <samp>
                     Relevance {signal.judgment.relevance} · Novelty {signal.judgment.novelty}
@@ -103,8 +108,8 @@ export default function Developers() {
                       "The price reaction can’t be measured from these observations."
                     ) : (
                       <>
-                        The price changed by {signal.market.reaction_percent.toFixed(2)}% between
-                        the two observations.
+                        The stock moved {signal.market.reaction_percent.toFixed(2)}% between
+                        observations.
                       </>
                     )}
                   </p>

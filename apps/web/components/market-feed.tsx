@@ -63,7 +63,7 @@ function CompanyLinks({ report }: { report: Report }) {
           href={"/app?stock=" + encodeURIComponent(stock.ticker)}
           title={"Research " + stock.label}
         >
-          {stock.ticker}
+          {stock.ticker} <span>{stock.label}</span>
         </a>
       ))}
     </div>
@@ -90,12 +90,9 @@ function Story({
   return (
     <article className={lead ? "lead-story" : "wire-story"}>
       {lead && (
-        <a
-          {...links}
-          className={"story-art art-" + illustration(report)}
-          aria-hidden
-          tabIndex={-1}
-        />
+        <a {...links} className={"story-art art-" + illustration(report)} aria-hidden tabIndex={-1}>
+          <span>AI illustration</span>
+        </a>
       )}
       <div className="story-copy">
         <div className="story-byline">
@@ -159,10 +156,7 @@ function Activity({ reports, at }: { reports: Report[]; at: number }) {
   return (
     <section className="wire-activity" aria-label="News volume">
       <div className="wire-cap">
-        <h2>
-          <Icon name="activity" size={19} />
-          News activity
-        </h2>
+        <h2>News activity</h2>
         <div className="chart-periods" role="group" aria-label="Activity window">
           {[3, 12].map((h) => (
             <button type="button" key={h} aria-pressed={h === hours} onClick={() => setHours(h)}>
@@ -226,6 +220,10 @@ function Companies({
     <section className="wire-companies">
       <div className="wire-cap">
         <h2>Companies in the news</h2>
+      </div>
+      <div className="company-columns" aria-hidden="true">
+        <span>Ticker</span>
+        <span>Company</span>
         <span>Stories</span>
       </div>
       {companies.slice(0, showAll ? undefined : 7).map(([stock, count]) => (
@@ -236,17 +234,9 @@ function Companies({
           aria-pressed={stock.ticker === chosen}
           onClick={() => select(stock.ticker === chosen ? "" : stock.ticker)}
         >
-          <span
-            className="company-avatar"
-            data-tone={parseInt(stock.beat_id.slice(-4), 16) % 7}
-            aria-hidden
-          >
-            {stock.label.slice(0, 1)}
-          </span>
           <strong>{stock.ticker}</strong>
           <span className="company-name">{stock.label}</span>
           <span className="company-count">{count}</span>
-          <Icon name="right" size={15} />
         </button>
       ))}
       {companies.length > 7 && (
@@ -337,6 +327,7 @@ export default function MarketFeed() {
   const filtering = !!(term || source || ticker);
   const lead = !filtering && !savedView ? selected[0] : undefined;
   const list = lead ? selected.slice(1) : selected;
+  const frontPage = !!lead && list.length >= 3;
   const renderStory = (r: Report) => (
     <Story
       key={r.id}
@@ -435,7 +426,9 @@ export default function MarketFeed() {
         </div>
       ) : failed || !reports.length || !scope.length ? (
         <section className="wire-empty">
-          <div className="story-art art-market" aria-hidden />
+          <div className="story-art art-market" aria-hidden>
+            <span>AI illustration</span>
+          </div>
           <div>
             <h2>
               {failed
@@ -450,10 +443,10 @@ export default function MarketFeed() {
               {failed
                 ? "Check your connection and try the published feed again."
                 : !reports.length
-                  ? "Newsbeat shows stories from the last 12 hours. " +
+                  ? "Headlines stay on the feed for 12 hours. " +
                     (coverage?.collection_enabled
                       ? "Check back for the next update."
-                      : "Collection is manual. New stories appear when a batch is published.")
+                      : "An editor publishes each edition manually.")
                   : "Use the bookmark beside a headline to save it in this browser for the rest of its 12-hour window."}
             </p>
             {savedView && !failed ? (
@@ -470,14 +463,14 @@ export default function MarketFeed() {
         </section>
       ) : (
         <div className="wire-grid">
-          <div className="story-column">
+          <div className={frontPage ? "story-column front-page" : "story-column"}>
             {lead && renderStory(lead)}
             {(list.length > 0 || !lead) && (
               <section className="wire-list">
                 <div className="wire-toolbar">
                   <h2>
                     {filtering ? "Results" : savedView ? "Bookmarks" : "More headlines"}{" "}
-                    <span>{list.length}</span>
+                    {!frontPage && <span>{list.length}</span>}
                   </h2>
                   <div className="wire-options">
                     <label className="company-option">
@@ -529,35 +522,43 @@ export default function MarketFeed() {
                     </button>
                   </div>
                 )}
-                {list.slice(0, limit).map(renderStory)}
+                {list.slice(0, frontPage ? 4 : limit).map(renderStory)}
                 {!list.length && (
                   <p className="wire-missing" role="status">
                     No headlines match these filters. Try another company or source.
                   </p>
                 )}
-                {list.length > limit && (
-                  <button
-                    type="button"
-                    className="more-stories"
-                    onClick={() => setLimit((n) => n + 20)}
-                  >
-                    Show more headlines <Icon name="down" />
-                  </button>
-                )}
               </section>
+            )}
+            {frontPage && list.length > 4 && (
+              <section className="earlier wire-list">
+                <h2>Earlier headlines</h2>
+                {list.slice(4, limit).map(renderStory)}
+              </section>
+            )}
+            {list.length > limit && (
+              <button
+                type="button"
+                className="more-stories"
+                onClick={() => setLimit((n) => n + 20)}
+              >
+                Show more headlines <Icon name="down" />
+              </button>
             )}
           </div>
           <aside className="wire-side" aria-label="Edition overview">
+            {companies.length > 0 && (
+              <Companies
+                companies={companies}
+                chosen={ticker}
+                select={(s) => {
+                  setTicker(s);
+                  setLimit(20);
+                  if (window.matchMedia("(max-width: 1000px)").matches) window.scrollTo({ top: 0 });
+                }}
+              />
+            )}
             <Activity reports={scope} at={publishedAt} key={savedView ? "saved" : "all"} />
-            <Companies
-              companies={companies}
-              chosen={ticker}
-              select={(s) => {
-                setTicker(s);
-                setLimit(20);
-                if (window.matchMedia("(max-width: 940px)").matches) window.scrollTo({ top: 0 });
-              }}
-            />
             <p className="wire-notes">
               {savedView
                 ? "Saved in this browser until each story expires."

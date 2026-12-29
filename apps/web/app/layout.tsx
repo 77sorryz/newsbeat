@@ -9,11 +9,11 @@ export const metadata: Metadata = {
   alternates: { canonical: "/" },
   icons: {
     icon: [
-      { url: "/brand/newsbeat-32.png?v=beat2", sizes: "32x32" },
-      { url: "/favicon.ico?v=beat2", sizes: "16x16 32x32 48x48 64x64" },
-      { url: "/brand/newsbeat.svg?v=beat2", type: "image/svg+xml", sizes: "any" },
+      { url: "/brand/newsbeat-32.png?v=press1", sizes: "32x32" },
+      { url: "/favicon.ico?v=press1", sizes: "16x16 32x32 48x48 64x64" },
+      { url: "/brand/newsbeat.svg?v=press1", type: "image/svg+xml", sizes: "any" },
     ],
-    apple: "/apple-touch-icon.png?v=beat2",
+    apple: "/apple-touch-icon.png?v=press1",
   },
   openGraph: {
     type: "website",
@@ -59,7 +59,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <footer className="site-footer shell">
           <div>
             <a className="footer-name" href="/">
-              newsbeat
+              Newsbeat
             </a>
             <span>U.S. company news</span>
           </div>
@@ -71,7 +71,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               Source code ↗
             </a>
           </div>
-          <p>Headlines link to their publishers. Ticker matches can be wrong.</p>
+          <p>Times in UTC. Company matches may contain errors.</p>
         </footer>
       </body>
     </html>

@@ -112,7 +112,7 @@ test("the homepage leads with the latest reporting, original links and measured 
     "href",
     "https://example.test/ford",
   );
-  await expect(second.getByRole("link", { name: "F", exact: true })).toHaveAttribute(
+  await expect(second.getByRole("link", { name: "F Ford", exact: true })).toHaveAttribute(
     "href",
     "/app?stock=F",
   );
@@ -122,6 +122,40 @@ test("the homepage leads with the latest reporting, original links and measured 
   );
   await fits(page);
   expect(requests).toEqual(["GET /api/feed"]);
+});
+
+test("a full edition keeps the lead, headlines and older reports in order without extra requests", async ({
+  page,
+}) => {
+  const extras = Array.from({ length: 22 }, (_, i) =>
+    makeReport(
+      "Ford assembly plant update " + (i + 1),
+      "https://example.test/plant-" + i,
+      "TEST ONLY Motor Report",
+      iso(NOW - (15 + i) * 60000),
+      NOW - 60000,
+    )!,
+  );
+  const edition = feed(...extras);
+  let reads = 0;
+  await page.route("**/api/**", (route) => {
+    reads++;
+    return route.fulfill({ json: edition });
+  });
+  await page.goto("/");
+  const stories = page.getByRole("article");
+  await expect(stories).toHaveCount(21);
+  await expect(stories.first()).toContainText("Apple raises guidance");
+  await expect(stories.nth(4)).toContainText("plant update 4");
+  await expect(stories.nth(5)).toContainText("plant update 5");
+  await page.getByRole("button", { name: "Show more headlines" }).click();
+  await expect(stories).toHaveCount(23);
+  await expect(stories.last()).toContainText("plant update 22");
+  await page.getByLabel("Filter by source").selectOption("TEST ONLY Motor Report");
+  await expect(stories).toHaveCount(20);
+  await expect(stories.first()).toContainText("plant update 1");
+  await fits(page);
+  expect(reads).toBe(1);
 });
 
 test("ticker search, company and source filters use the same local edition", async ({ page }) => {
@@ -408,7 +442,7 @@ test("evidence expires locally without polling or paid requests", async ({ page 
 });
 test("the public sitemap and links expose only the core product", async ({ page, request }) => {
   await page.goto("/about");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("The story andthe measurement.");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("How Newsbeat works");
   await fits(page);
   const map = await request.get("/sitemap.xml");
   expect(map.status()).toBe(200);

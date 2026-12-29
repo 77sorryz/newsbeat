@@ -37,7 +37,7 @@ function ResponsePreview({ feed }: { feed: Feed }) {
       </div>
       {feed.status === "unavailable" ? (
         <p>
-          {!feed.coverage.collection_enabled ? "Collection is paused. " : ""}The desk will show
+          {!feed.coverage.collection_enabled ? "Collection is manual. " : ""}The desk will show
           results once a snapshot is saved. <a href="#example">Explore the offline example →</a>
         </p>
       ) : (
@@ -118,36 +118,22 @@ export default function FeedConsole() {
   }
 
   return (
-    <section className="terminal shell" id="feed" aria-label="Feed API">
-      <div className="terminal-top">
-        <h2>
-          <Icon name="terminal" size={20} />
-          Feed API
-        </h2>
-        <div role="group" aria-label="Code language" className="languages">
-          {languages.map((lang) => (
-            <button
-              key={lang}
-              aria-pressed={lang === language}
-              onClick={() => {
-                setLanguage(lang);
-                setCopy("Copy");
-              }}
-            >
-              {lang}
-            </button>
-          ))}
-        </div>
-        <button
-          className="run"
-          onClick={readFeed}
-          disabled={result === "loading"}
-          aria-label="Run request"
-        >
-          <Icon name="play" size={15} />
-          {result === "loading" ? "Reading…" : "Run request"}
-        </button>
+    <div className="api-console">
+      <div role="group" aria-label="Code language" className="languages">
+        {languages.map((lang) => (
+          <button
+            key={lang}
+            aria-pressed={lang === language}
+            onClick={() => {
+              setLanguage(lang);
+              setCopy("Copy");
+            }}
+          >
+            {lang}
+          </button>
+        ))}
       </div>
+
       <div className="command">
         {language === "cURL" && (
           <span className="prompt" aria-hidden="true">
@@ -169,13 +155,18 @@ export default function FeedConsole() {
               )}
           </code>
         </pre>
+      </div>
+      <div className="api-actions">
         <button
-          className="copy"
-          data-message={copy !== "Copy"}
-          aria-label="Copy code"
-          title="Copy code"
-          onClick={copySnippet}
+          className="run"
+          onClick={readFeed}
+          disabled={result === "loading"}
+          aria-label="Run request"
         >
+          <Icon name="play" size={15} />
+          {result === "loading" ? "Reading…" : "Run request"}
+        </button>
+        <button className="copy" aria-label="Copy code" title="Copy code" onClick={copySnippet}>
           <Icon name={copy === "Copied" ? "check" : "copy"} size={17} />
           <span role="status">{copy}</span>
         </button>
@@ -198,6 +189,6 @@ export default function FeedConsole() {
         {result && typeof result === "object" && <ResponsePreview feed={result} />}
         {result === "loading" && <p className="result-notice">Reading saved snapshot…</p>}
       </div>
-    </section>
+    </div>
   );
 }

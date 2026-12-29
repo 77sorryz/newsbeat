@@ -8,7 +8,6 @@ export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
 export default function Image() {
-  const accent = "#ff702e";
   return new ImageResponse(
     <div
       style={{
@@ -16,53 +15,46 @@ export default function Image() {
         flexDirection: "column",
         width: "100%",
         height: "100%",
-        padding: 72,
-        background: "#090a0b",
-        color: "#f5f4f2",
+        background: "white",
+        color: "#080808",
       }}
     >
-      <div style={{ fontSize: 42, fontWeight: 700, letterSpacing: -2 }}>newsbeat</div>
       <div
         style={{
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
-          marginTop: 60,
+          background: "#080808",
+          color: "white",
+          padding: "18px 56px 27px",
         }}
       >
+        <span style={{ fontWeight: 700, fontSize: 72, letterSpacing: -5 }}>Newsbeat</span>
+        <span style={{ fontSize: 28 }}>U.S. Edition</span>
+      </div>
+      <div style={{ display: "flex", flexDirection: "column", padding: "46px 56px", height: 478 }}>
+        <div style={{ fontSize: 32, color: "#003cdd", fontWeight: 700 }}>MARKETS</div>
         <div
           style={{
-            display: "flex",
-            flexDirection: "column",
-            fontSize: 88,
+            marginTop: 16,
+            fontSize: 112,
             fontWeight: 700,
             lineHeight: 1.04,
             letterSpacing: -6,
           }}
         >
-          <div>Company news.</div>
-          <div style={{ color: accent }}>By ticker.</div>
+          Company news and market reactions
         </div>
-        <div style={{ display: "flex", alignItems: "center", height: 270 }}>
-          {[30, 76, 45, 130, 220, 116, 270, 182, 72, 126, 60, 30].map((height, index) => (
-            <div
-              key={index}
-              style={{ width: 16, marginLeft: 12, height, background: accent, borderRadius: 3 }}
-            />
-          ))}
+        <div
+          style={{
+            marginTop: "auto",
+            borderTop: "5px solid #080808",
+            paddingTop: 16,
+            fontSize: 30,
+          }}
+        >
+          Headlines, sources and stock data by ticker
         </div>
-      </div>
-      <div
-        style={{
-          display: "flex",
-          marginTop: "auto",
-          borderTop: "1px solid #444",
-          paddingTop: 24,
-          color: "#c2c2c2",
-          fontSize: 26,
-        }}
-      >
-        Source-linked reporting on U.S. stocks
       </div>
     </div>,
     size,

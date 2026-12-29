@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import NewsDesk from "@/components/news-desk";
+import "./research.css";
+
 export const metadata: Metadata = {
-  title: "News desk",
+  title: "Company research",
   alternates: { canonical: "/app" },
   description:
     "Research developing company news with TypeSafe AI evidence and measured stock market context.",
