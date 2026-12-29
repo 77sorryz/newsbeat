@@ -4,18 +4,32 @@
   font-display: swap;
   font-weight: 100 900;
 }
+@font-face {
+  font-family: "Plex Condensed";
+  src: url("/fonts/ibm-plex-sans-condensed-latin-400.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
 :root {
-  --ink: #f3f5f6;
-  --muted: #99a5ad;
-  --line: #363d44;
-  --paper: #030506;
-  --surface: #11151a;
-  --warm: #1a222b;
-  --accent: #ffab26;
-  --blue: #63ceff;
-  --green: #41da8b;
-  --red: #ff655e;
-  --mono: "Geist Mono", "SFMono-Regular", Consolas, monospace;
+  --ink: #f5f5f5;
+  --muted: #ababab;
+  --line: #444;
+  --paper: #000;
+  --surface: #141414;
+  --warm: #292929;
+  --accent: #ff9f00;
+  --blue: #49d7ff;
+  --green: #28e568;
+  --red: #ff5656;
+  --title-bar: #850d0d;
+  --key: #ffce35;
+  --mono: "Bloomberg Fixed Unicode N", "Bloomberg Fixed Unicode", "Geist Mono", Consolas, monospace;
+  --text:
+    "Bloomberg Prop Unicode N", "Bloomberg Prop Unicode", "Plex Condensed", "Arial Narrow", Arial,
+    sans-serif;
+  font-synthesis: none;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   color-scheme: dark;
   background: var(--paper);
   color: var(--ink);
@@ -24,7 +38,7 @@
 }
 * {
   box-sizing: border-box;
-  scrollbar-color: #48525e var(--surface);
+  scrollbar-color: #555 var(--surface);
   scrollbar-width: thin;
 }
 body {
@@ -68,6 +82,17 @@ a {
 a:hover {
   text-decoration: underline;
   text-underline-offset: 3px;
+}
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+th,
+b,
+strong {
+  font-weight: 400;
 }
 h1,
 h2,
@@ -119,13 +144,13 @@ svg {
 .site-header {
   position: relative;
   z-index: 5;
-  background: #0b0e11;
-  border-bottom: 1px solid #44494d;
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
 }
 .site-header .shell {
   display: flex;
   align-items: center;
-  min-height: 51px;
+  min-height: 44px;
   gap: clamp(20px, 2.4vw, 48px);
 }
 .site-header a:hover {
@@ -136,9 +161,7 @@ svg {
   align-items: center;
   gap: 9px;
   line-height: 1;
-  font-size: 23px;
-  letter-spacing: -0.055em;
-  font-weight: 840;
+  font-size: 21px;
   text-transform: uppercase;
 }
 .wordmark svg {
@@ -160,20 +183,19 @@ svg {
   font-size: 13px;
   padding-inline: clamp(12px, 1.3vw, 23px);
   text-transform: uppercase;
-  font-weight: 600;
-  color: #d5dade;
-  box-shadow: inset 1px 0 #252b2f;
+  color: var(--ink);
+  box-shadow: inset 1px 0 #353535;
 }
 .site-header nav a:last-child {
-  border-right: 1px solid #252b2f;
+  border-right: 1px solid #353535;
 }
 .site-header nav a:hover {
-  background: #252b30;
+  background: var(--warm);
 }
 .site-header nav a[aria-current] {
-  background: #211b0f;
-  box-shadow: inset 0 -3px var(--accent);
-  color: var(--accent);
+  background: var(--warm);
+  box-shadow: inset 0 -2px var(--accent);
+  color: var(--ink);
 }
 .site-header kbd {
   display: grid;
@@ -182,13 +204,11 @@ svg {
   font-size: 12px;
   min-width: 19px;
   height: 19px;
-  background: #283039;
-  color: #c5cdd4;
-  font-weight: 600;
+  background: var(--key);
+  color: #000;
 }
-.site-header [aria-current] kbd {
-  background: var(--accent);
-  color: #110f06;
+.site-header [data-key="?"] kbd {
+  background: var(--green);
 }
 .desk-clock {
   display: flex;
@@ -203,11 +223,10 @@ svg {
 }
 .desk-clock b {
   color: var(--ink);
-  font-weight: 550;
 }
 .desk-clock span + span {
   padding-left: 17px;
-  border-left: 1px solid #404850;
+  border-left: 1px solid var(--line);
 }
 .desk-clock span:last-child b {
   color: var(--accent);
@@ -215,7 +234,6 @@ svg {
 .eyebrow {
   color: var(--accent);
   font-size: 12px;
-  font-weight: 650;
   text-transform: uppercase;
 }
 .status-dot {
@@ -237,11 +255,10 @@ svg {
   min-height: 34px;
   padding: 5px 12px;
   font-size: 13px;
-  font-weight: 650;
 }
 .primary-button {
   background: var(--accent);
-  color: #030506;
+  color: var(--paper);
 }
 .primary-button:hover {
   background: #ffc46b;
@@ -277,7 +294,7 @@ svg {
   margin-left: auto;
 }
 .site-footer a {
-  color: #b6c1ca;
+  color: #c6c6c6;
 }
 .site-footer a:hover {
   color: var(--blue);
@@ -322,7 +339,6 @@ svg {
   .site-header nav a {
     font-size: 12px;
     padding-inline: 9px;
-    letter-spacing: -0.03em;
   }
   .wordmark {
     font-size: 20px;
@@ -372,7 +388,7 @@ svg {
     position: absolute;
     inset: 100% 0 auto;
     padding: 6px 10px 12px;
-    background: #0b0e11;
+    background: var(--paper);
     border-bottom: 1px solid var(--line);
   }
   .site-header nav[data-open="true"] {

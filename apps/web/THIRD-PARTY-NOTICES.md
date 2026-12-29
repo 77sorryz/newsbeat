@@ -1,3 +1,6 @@
 # Third-party interface assets
 
-The locally hosted Geist Sans and Geist Mono WOFF2 fonts are distributed under the SIL Open Font License 1.1. The complete [license notice](public/fonts/OFL.txt) is retained with the fonts. See the [Geist font project](https://github.com/vercel/geist-font).
+Both fonts are hosted locally and distributed under the SIL Open Font License 1.1.
+
+- [Geist Mono](https://github.com/vercel/geist-font) · [License](public/fonts/OFL.txt)
+- [IBM Plex Sans Condensed](https://github.com/IBM/plex) · [License](public/fonts/Plex-OFL.txt)

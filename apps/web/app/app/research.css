@@ -32,9 +32,8 @@
   gap: 5px 12px;
 }
 .desk-heading h1 {
-  font: 700 20px/1.2 var(--mono);
+  font: 20px/1.2 var(--mono);
   text-transform: uppercase;
-  letter-spacing: -0.025em;
   color: var(--ink);
   min-width: 0;
 }
@@ -51,7 +50,7 @@
 }
 .company-search kbd {
   color: var(--accent);
-  font: bold 16px var(--mono);
+  font: 16px var(--mono);
 }
 .company-search input {
   width: 100%;
@@ -71,7 +70,6 @@
   background: var(--accent);
   color: var(--paper);
   min-height: 34px;
-  font-weight: 700;
   padding: 4px 16px;
   font-size: 13px;
   text-transform: uppercase;
@@ -124,7 +122,6 @@
 }
 .filter-tabs button {
   border: 1px solid var(--line);
-  font-weight: 550;
   text-transform: uppercase;
   color: var(--blue);
 }
@@ -179,19 +176,22 @@
   min-height: 32px;
   flex-wrap: wrap;
 }
+.list-heading {
+  background: var(--title-bar);
+}
 .list-heading h2,
 .panel-top {
-  font: 650 14px/1.3 var(--mono);
+  font: 14px/1.3 var(--mono);
   letter-spacing: 0.025em;
   text-transform: uppercase;
   color: var(--ink);
 }
 .list-heading [aria-hidden],
 .panel-top [aria-hidden] {
-  color: var(--accent);
+  color: var(--key);
 }
 .list-heading > span {
-  color: var(--muted);
+  color: var(--ink);
   font-size: 12px;
 }
 .report-table {
@@ -208,7 +208,7 @@
   padding: 5px 10px;
 }
 .report-table th {
-  font: 500 12px/1.25 var(--mono);
+  font: 12px/1.25 var(--mono);
   text-transform: uppercase;
   color: var(--muted);
   background: var(--surface);
@@ -262,8 +262,7 @@ td.report-publisher {
   color: var(--ink);
 }
 .research-headline a {
-  font-size: 14px;
-  font-weight: 520;
+  font: 16px/1.25 var(--text);
   color: var(--accent);
 }
 .research-headline svg {
@@ -290,7 +289,7 @@ td.report-publisher {
 .desk-empty h3,
 .signal-card h3,
 .detail-headline {
-  font: 550 15px/1.35 var(--mono);
+  font: 17px/1.35 var(--text);
   color: var(--accent);
   margin-block: 5px;
 }
@@ -356,7 +355,6 @@ td.report-publisher {
 .signal-kind {
   color: var(--ink);
   text-transform: uppercase;
-  font-weight: 650;
 }
 .signal-kind.developing {
   color: var(--blue);
@@ -394,7 +392,6 @@ td.report-publisher {
 }
 .research-panel h2:not(.panel-top) span {
   font-size: 14px;
-  font-weight: 500;
   margin-left: 10px;
   color: var(--ink);
 }
@@ -403,7 +400,7 @@ td.report-publisher {
 }
 .research-panel .eyebrow {
   color: var(--muted);
-  font: 550 12px/1.4 var(--mono);
+  font: 12px/1.4 var(--mono);
   text-transform: uppercase;
 }
 .market-observation,
@@ -437,7 +434,6 @@ td.report-publisher {
 .evidence-list strong {
   display: block;
   color: var(--accent);
-  font-weight: 550;
   margin-block: 3px;
 }
 .evidence-list small,
@@ -492,7 +488,6 @@ td.report-publisher {
 .desk-coverage dd {
   margin: 0;
   color: var(--ink);
-  font-weight: 600;
 }
 .coverage-details p {
   margin-block: 5px;
@@ -616,7 +611,7 @@ td.report-publisher {
     grid-column: 1/-1;
   }
   .research-headline a {
-    font-size: 15px;
+    font-size: 17px;
   }
   .report-company {
     grid-column: 1/-1;

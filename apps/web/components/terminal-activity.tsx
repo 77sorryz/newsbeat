@@ -94,27 +94,20 @@ export default function Activity({ reports, at }: { reports: Report[]; at: numbe
               </span>
             ))}
             <svg aria-hidden="true" viewBox="0 0 600 100" preserveAspectRatio="none">
-              <defs>
-                <linearGradient id="activity-fill" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#ffab26" stopOpacity=".24" />
-                  <stop offset="100%" stopColor="#ffab26" stopOpacity=".015" />
-                </linearGradient>
-              </defs>
               {[0, mid, max].map((n) => (
                 <path
                   key={n}
                   d={"M0 " + y(n) + "H600"}
-                  stroke="#383e46"
+                  stroke="var(--line)"
                   strokeDasharray="3 4"
                   vectorEffect="non-scaling-stroke"
                 />
               ))}
-              <path d={path + " V100 H0Z"} fill="url(#activity-fill)" />
               <path
                 d={path}
                 fill="none"
                 stroke="var(--accent)"
-                strokeWidth="2"
+                strokeWidth="1.5"
                 vectorEffect="non-scaling-stroke"
               />
             </svg>

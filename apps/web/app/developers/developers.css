@@ -38,8 +38,19 @@
   padding: 5px 10px;
   letter-spacing: 0.03em;
 }
-.api-section h2 span,
+.api-section:first-of-type h2 {
+  background: var(--title-bar);
+}
+.api-section h2 span {
+  color: var(--key);
+}
+.api-section > p,
+.api-endpoints li > span,
+.walkthrough li div {
+  font: 16px/1.35 var(--text);
+}
 .api-section p code {
+  font: 14px var(--mono);
   color: var(--accent);
 }
 .api-section > p {
@@ -76,7 +87,7 @@
 .api-section button {
   background: transparent;
   padding: 4px 11px;
-  font: 600 13px/1.35 var(--mono);
+  font: 13px/1.35 var(--mono);
   min-height: 33px;
   color: var(--blue);
 }
@@ -152,7 +163,6 @@
 .response-meta span,
 .api-endpoints a span {
   color: var(--green);
-  font-weight: 600;
 }
 .response-meta a {
   margin-left: auto;
