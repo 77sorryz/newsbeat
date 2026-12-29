@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import NewsDesk from "@/components/news-desk";
+import "../home.css";
 import "./research.css";
 
 export const metadata: Metadata = {
@@ -10,7 +11,7 @@ export const metadata: Metadata = {
 };
 export default function AppPage() {
   return (
-    <main id="main" className="desk-main shell">
+    <main id="main" className="desk-main shell wire">
       <NewsDesk />
     </main>
   );

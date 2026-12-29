@@ -423,6 +423,46 @@ test("a news-only snapshot leads with reporting while scoring is paused", async 
   await expect(page.getByRole("search")).toBeVisible();
   await fits(page);
 });
+test("research links publishers, company counts and hourly volume without extra reads", async ({
+  page,
+}) => {
+  const snapshot = feed(
+    makeReport(
+      "Ford recalls trucks after a safety review",
+      "https://example.test/ford",
+      "TEST ONLY Motor Report",
+      iso(NOW - 4 * 3600000),
+      NOW - 3 * 3600000,
+    )!,
+  );
+  snapshot.signals = [];
+  snapshot.reports[0]!.scores = {};
+  snapshot.coverage.scored_matches = 0;
+  snapshot.coverage.scoring = "disabled";
+  let reads = 0;
+  await page.route("**/api/**", (route) => {
+    reads++;
+    return route.fulfill({ json: snapshot });
+  });
+  await page.goto("/app");
+  await expect(page.locator(".wordmark")).toHaveText("Newsbeat");
+  await expect(page.locator(".wordmark :is(svg,img)")).toHaveCount(0);
+  const publisher = page.getByRole("button", { name: "Filter by TEST ONLY Motor Report" });
+  const monitor = page.getByRole("table", { name: "Company monitor" });
+  await expect(monitor.locator("tbody tr")).toHaveCount(2);
+  await expect(page.getByText("2 stories in 12 hours")).toBeVisible();
+  await publisher.click();
+  await expect(publisher).toHaveAttribute("aria-pressed", "true");
+  await expect(monitor.locator("tbody tr")).toHaveCount(1);
+  await expect(monitor.getByRole("button", { name: "Research F", exact: true })).toBeVisible();
+  await expect(monitor.locator(".printed")).toHaveAttribute("title", /08:00–09:00 UTC/);
+  await expect(page.getByRole("link", { name: /Apple raises guidance/ })).toHaveCount(0);
+  await expect(page.getByText("1 story in 12 hours")).toBeVisible();
+  await page.getByRole("button", { name: "All sources" }).click();
+  await expect(page.getByRole("link", { name: /Apple raises guidance/ })).toBeVisible();
+  await fits(page);
+  expect(reads).toBe(1);
+});
 test("a news-only feed links the research view to exact tickers and back", async ({ page }) => {
   const snapshot = feed();
   snapshot.signals = [];

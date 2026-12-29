@@ -1,19 +1,23 @@
 import { useState } from "react";
 import type { Report } from "@rarebird/contracts";
+import { companiesFor } from "@/lib/report-companies";
 import { Icon } from "./icons";
-
-type Item = Pick<Report, "id" | "title" | "published_at"> & { symbols: string };
 
 // The same headlines are accessible in the table. Both visual strips share one
 // CSS animation clock, so the loop needs neither a timer nor a second read.
-export default function HeadlineTape({ items }: { items: Item[] }) {
+export default function HeadlineTape({ reports }: { reports: Report[] }) {
+  const items = reports.slice(0, 8);
   const [paused, setPaused] = useState(false);
   const duration = Math.max(25, items.reduce((length, r) => length + r.title.length + 26, 0) / 6);
   const action = paused ? "Resume headline ticker" : "Pause headline ticker";
   const headlines = items.map((item) => (
     <span key={item.id} className="tape-story">
       <time dateTime={item.published_at}>{item.published_at.slice(11, 16)}</time>
-      <b>{item.symbols}</b>
+      <b>
+        {companiesFor(item)
+          .map((stock) => stock.ticker)
+          .join(" / ")}
+      </b>
       <span>{item.title}</span>
     </span>
   ));

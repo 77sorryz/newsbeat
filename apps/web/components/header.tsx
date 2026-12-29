@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
-import { Icon } from "./icons";
 
 const sections = [
   ["1", "News", "/", "News feed"],
@@ -104,9 +103,6 @@ export default function Header() {
     <header className="site-header" ref={header}>
       <div className="shell">
         <a className="wordmark" href="/" aria-label="Newsbeat home">
-          <svg width="26" height="24" viewBox="0 0 26 24" fill="currentColor" aria-hidden="true">
-            <path d="M0 22V10h4v12zM7 22V2h4v20zM14 22V7h4v15zM21 22V0h4v22z" />
-          </svg>
           Newsbeat
         </a>
         <button
@@ -117,7 +113,7 @@ export default function Header() {
           aria-expanded={open}
           onClick={() => setOpen(!open)}
         >
-          <Icon name={open ? "close" : "menu"} size={22} />
+          {open ? "Close" : "Menu"}
         </button>
         <nav
           id="primary"
@@ -137,7 +133,7 @@ export default function Header() {
                 aria-label={full}
                 aria-current={active ? "page" : undefined}
               >
-                <kbd aria-hidden>{key}</kbd>
+                <kbd aria-hidden>{key})</kbd>
                 {name}
               </a>
             );
@@ -150,7 +146,7 @@ export default function Header() {
           className="saved-mobile"
           aria-current={path === "/" && saved ? "page" : undefined}
         >
-          <Icon name="bookmark" size={18} />
+          Saved
         </a>
       </div>
     </header>

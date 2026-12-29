@@ -6,7 +6,15 @@ import styles from "./terminal-activity.module.css";
 const HOUR = 3600000;
 const clock = (ms: number) => new Date(ms).toISOString().slice(11, 16);
 
-export default function Activity({ reports, at }: { reports: Report[]; at: number }) {
+export default function Activity({
+  reports,
+  at,
+  pane = "04",
+}: {
+  reports: Report[];
+  at: number;
+  pane?: string;
+}) {
   const [hours, setHours] = useState(() =>
     reports.every((r) => at - Date.parse(r.published_at) <= 3 * HOUR) ? 3 : 12,
   );
@@ -38,7 +46,7 @@ export default function Activity({ reports, at }: { reports: Report[]; at: numbe
     <section className="term-panel news-activity" aria-label="News volume">
       <div className="term-bar">
         <span className="pane-id" aria-hidden>
-          04
+          {pane}
         </span>
         <h2>News activity</h2>
         <div className="ranges" role="group" aria-label="Activity window">

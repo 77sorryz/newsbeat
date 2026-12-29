@@ -20,10 +20,7 @@ export default function Image() {
       }}
     >
       <div style={{ display: "flex", alignItems: "center", fontSize: 42, fontWeight: 400 }}>
-        <svg width="48" height="46" viewBox="0 0 26 24" fill="#ff9f00">
-          <path d="M0 22V10h4v12zM7 22V2h4v20zM14 22V7h4v15zM21 22V0h4v22z" />
-        </svg>
-        <div style={{ marginLeft: 18 }}>NEWSBEAT</div>
+        <div>Newsbeat</div>
         <div style={{ fontSize: 29, marginLeft: "auto", color: "#49d7ff" }}>U.S. EQUITIES</div>
       </div>
       <div
@@ -31,11 +28,11 @@ export default function Image() {
           display: "flex",
           fontSize: 30,
           marginTop: 42,
-          background: "#850d0d",
+          background: "#900900",
           padding: "12px 20px",
         }}
       >
-        <span style={{ color: "#ff9f00", marginRight: 22 }}>01 /</span> MARKET NEWS
+        <span style={{ color: "#ff9d00", marginRight: 22 }}>01 /</span> MARKET NEWS
       </div>
       <div
         style={{
@@ -43,7 +40,7 @@ export default function Image() {
           fontSize: 88,
           marginTop: 28,
           lineHeight: 1.04,
-          color: "#ff9f00",
+          color: "#ff9d00",
           fontWeight: 400,
         }}
       >

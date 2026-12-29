@@ -9,11 +9,11 @@ export const metadata: Metadata = {
   alternates: { canonical: "/" },
   icons: {
     icon: [
-      { url: "/brand/newsbeat-32.png?v=terminal1", sizes: "32x32" },
-      { url: "/favicon.ico?v=terminal1", sizes: "16x16 32x32 48x48 64x64" },
-      { url: "/brand/newsbeat.svg?v=terminal1", type: "image/svg+xml", sizes: "any" },
+      { url: "/brand/newsbeat-32.png?v=desk2010", sizes: "32x32" },
+      { url: "/favicon.ico?v=desk2010", sizes: "16x16 32x32 48x48 64x64" },
+      { url: "/brand/newsbeat.svg?v=desk2010", type: "image/svg+xml", sizes: "any" },
     ],
-    apple: "/apple-touch-icon.png?v=terminal1",
+    apple: "/apple-touch-icon.png?v=desk2010",
   },
   openGraph: {
     type: "website",

@@ -1,10 +1,13 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { CompanyMonitor, PublisherMonitor } from "./research-monitor";
+import Activity from "./terminal-activity";
+import HeadlineTape from "./headline-tape";
 import { Icon } from "./icons";
 import { usePublishedFeed } from "./use-published-feed";
 import { STOCKS, type Signal } from "@rarebird/contracts";
+import { companies } from "@/lib/report-companies";
 
-const companies = new Map(STOCKS.map((stock) => [stock.beat_id, stock]));
 const label = { developing: "Developing", market_move: "Measured move", news_watch: "News watch" };
 const time = (value: string) =>
   new Date(value).toLocaleString("en-GB", {
@@ -19,6 +22,7 @@ const changeTone = (value: number | null) =>
 const signed = (value: number) => `${value >= 0 ? "+" : ""}${value.toFixed(2)}%`;
 type StockResult = { beat_id: string; ticker: string; label: string };
 export default function NewsDesk() {
+  const [publisher, setPublisher] = useState("");
   const [filter, setFilter] = useState("all");
   const [selected, setSelected] = useState<string | null>(null),
     [stock, setStock] = useState<string | null>(null);
@@ -64,6 +68,9 @@ export default function NewsDesk() {
     feed?.reports.filter((r) => Date.parse(r.published_at) + 12 * 3600_000 > now) ?? [];
   const hasScores = reports.some((r) => Object.keys(r.scores).length > 0);
   const reportingOnly = !loading && !failed && reports.length > 0 && !available.length;
+  const source = reportingOnly && reports.some((r) => r.source === publisher) ? publisher : "";
+  const visibleReports = source ? reports.filter((r) => r.source === source) : reports;
+  const edition = feed?.generated_at ? Date.parse(feed.generated_at) : now;
   const current = available.find((s) => s.id === selected);
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -98,6 +105,12 @@ export default function NewsDesk() {
     !!feed?.generated_at &&
     Date.parse(feed.generated_at) <= now &&
     now - Date.parse(feed.generated_at) < 17 * 60_000;
+  function selectPublisher(name: string) {
+    setPublisher(name);
+    if (window.matchMedia("(max-width:720px)").matches) {
+      document.getElementById("reports-heading")?.focus();
+    }
+  }
   function choose(symbol: string | null) {
     searchController.current?.abort();
     setSearching(false);
@@ -105,6 +118,7 @@ export default function NewsDesk() {
     setSearchError("");
     setQuery(symbol ?? "");
     setStock(symbol);
+    setPublisher("");
     setSelected(null);
     setFilter("all");
     window.history.replaceState(
@@ -168,69 +182,75 @@ export default function NewsDesk() {
   }
   return (
     <>
-      <div className="desk-heading">
-        <h1>
-          {stock ? (STOCKS.find((s) => s.ticker === stock)?.label ?? stock) : "Company research"}
-        </h1>
-        <form className="company-search" role="search" onSubmit={search}>
-          <label className="visually-hidden" htmlFor="company-query">
-            Find a company or ticker
-          </label>
-          <kbd aria-hidden="true">/</kbd>
-          <input
-            id="company-query"
-            ref={queryInput}
-            aria-keyshortcuts="/"
-            onKeyDown={(e) => {
-              if (e.key === "Escape") {
-                searchController.current?.abort();
-                setSearching(false);
-                setQuery(stock ?? "");
-                setResults([]);
-                setSearchError("");
-                e.currentTarget.blur();
-              }
-            }}
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Company or ticker"
-            maxLength={80}
-            autoComplete="off"
-          />
-          <button disabled={searching} type="submit">
-            {searching ? "…" : "Find"}
-          </button>
-        </form>
-      </div>
-      <div className="desk-status" role="status">
-        <span>
-          {loading
-            ? "Reading the saved feed"
-            : failed
-              ? "Snapshot unavailable"
-              : feed?.generated_at
-                ? `${snapshotCurrent ? "Updated" : "Last update"} · ${time(feed.generated_at)}`
-                : "No collection published"}
-          <button
-            className="desk-refresh"
-            title="Check for a newer edition"
-            disabled={loading}
-            onClick={() => {
-              setSelected(null);
-              refresh();
-            }}
-            aria-label="Refresh saved snapshot"
-          >
-            <Icon name="refresh" size={17} />
-          </button>
-        </span>
-        {feed && (
+      <div className="research-command">
+        <div className="desk-heading">
+          <h1>
+            {stock ? (STOCKS.find((s) => s.ticker === stock)?.label ?? stock) : "Company research"}
+          </h1>
+          <form className="company-search command" role="search" onSubmit={search}>
+            <label className="visually-hidden" htmlFor="company-query">
+              Find a company or ticker
+            </label>
+            <span aria-hidden="true" className="prompt">
+              &gt;
+            </span>
+            <input
+              id="company-query"
+              ref={queryInput}
+              aria-keyshortcuts="/"
+              onKeyDown={(e) => {
+                if (e.key === "Escape") {
+                  searchController.current?.abort();
+                  setSearching(false);
+                  setQuery(stock ?? "");
+                  setResults([]);
+                  setSearchError("");
+                  e.currentTarget.blur();
+                }
+              }}
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Company or ticker"
+              maxLength={80}
+              autoComplete="off"
+            />
+            <kbd aria-hidden>/</kbd>
+            <button className="go" disabled={searching} type="submit">
+              {searching ? "…" : "Find"}
+            </button>
+          </form>
+        </div>
+        <div className="desk-status" role="status">
           <span>
-            {feed.coverage.collection_enabled ? "Collection enabled" : "Manual collection"}
-            {feed.coverage.scoring_enabled ? " · AI scoring enabled" : " · AI scoring off"}
+            {loading
+              ? "Reading the saved feed"
+              : failed
+                ? "Snapshot unavailable"
+                : feed?.generated_at
+                  ? `${snapshotCurrent ? "Updated" : "Last update"} · ${time(feed.generated_at)}`
+                  : "No collection published"}
+            <button
+              className="desk-refresh"
+              title="Check for a newer edition"
+              disabled={loading}
+              onClick={() => {
+                setSelected(null);
+                refresh();
+              }}
+              aria-label="Refresh saved snapshot"
+            >
+              Refresh
+            </button>
           </span>
-        )}
+          {feed && (
+            <span>
+              {feed.coverage.collection_enabled ? "Collection enabled" : "Manual collection"}
+              {feed.coverage.scoring_enabled ? " · AI scoring enabled" : " · AI scoring off"}
+            </span>
+          )}
+        </div>
       </div>
+      {reportingOnly && <HeadlineTape reports={visibleReports} />}
       <div className="filter-tabs" hidden={reportingOnly} role="group" aria-label="Filter signals">
         {[
           ["all", "All signals"],
@@ -479,102 +499,125 @@ export default function NewsDesk() {
           )}
         </aside>
       </div>
-      <section className="raw-reports" aria-labelledby="reports-heading">
-        <div className="list-heading">
-          <h2 id="reports-heading">
-            <span aria-hidden="true">{reportingOnly ? "01" : "03"} / </span>Collected reporting
-          </h2>
-          <span>
-            {reports.length} {reports.length === 1 ? "report" : "reports"} · 12h
-            {reports.length > 0 && !hasScores && (
-              <>
-                {" "}
-                · <span>Unscored</span>
-              </>
-            )}
-          </span>
-        </div>
-        {reports.length ? (
-          <table className="report-table" aria-labelledby="reports-heading">
-            <thead>
-              <tr>
-                <th scope="col" className="report-time">
-                  Published
-                </th>
-                <th scope="col" className="report-company">
-                  Company
-                </th>
-                <th scope="col">Headline</th>
-                <th scope="col" className="report-publisher">
-                  Publisher
-                </th>
-                {hasScores && (
-                  <th scope="col" className="report-state">
-                    AI review
-                  </th>
-                )}
-              </tr>
-            </thead>
-            <tbody>
-              {reports.map((report) => (
-                <tr key={report.id}>
-                  <td className="report-time">
-                    <time dateTime={report.published_at}>
-                      {report.published_at.slice(11, 16)} UTC
-                      <small>
-                        {new Date(report.published_at).toLocaleDateString("en-US", {
-                          month: "short",
-                          day: "numeric",
-                          timeZone: "UTC",
+      <div className={reportingOnly ? "research-workspace" : undefined}>
+        <section className="raw-reports" aria-labelledby="reports-heading">
+          <div className="term-bar">
+            <span className="pane-id" aria-hidden>
+              {reportingOnly ? "01" : "03"}
+            </span>
+            <h2 id="reports-heading" tabIndex={-1}>
+              Collected reporting
+            </h2>
+            <span className="terminal-hint">
+              {visibleReports.length} {visibleReports.length === 1 ? "report" : "reports"} · 12h
+              {reports.length > 0 && !hasScores && (
+                <>
+                  {" "}
+                  · <span>Unscored</span>
+                </>
+              )}
+            </span>
+          </div>
+          {source && (
+            <button className="publisher-focus" onClick={() => setPublisher("")}>
+              {source} ×
+            </button>
+          )}
+          {visibleReports.length ? (
+            <div className="monitor-scroll">
+              <table className="report-table" aria-labelledby="reports-heading">
+                <thead>
+                  <tr>
+                    <th scope="col" className="report-time">
+                      Time UTC
+                    </th>
+                    <th scope="col" className="report-company">
+                      Ticker
+                    </th>
+                    <th scope="col">Headline</th>
+                    <th scope="col" className="report-publisher">
+                      Publisher
+                    </th>
+                    {hasScores && (
+                      <th scope="col" className="report-state">
+                        AI review
+                      </th>
+                    )}
+                  </tr>
+                </thead>
+                <tbody>
+                  {visibleReports.map((report) => (
+                    <tr key={report.id}>
+                      <td className="report-time">
+                        <time dateTime={report.published_at} title={time(report.published_at)}>
+                          <span>
+                            {report.published_at.slice(11, 19)}
+                            <span className="mobile-zone"> UTC</span>
+                          </span>
+                          <small>
+                            {new Date(report.published_at).toLocaleDateString("en-US", {
+                              month: "short",
+                              day: "numeric",
+                              timeZone: "UTC",
+                            })}
+                          </small>
+                        </time>
+                      </td>
+                      <td className="report-company">
+                        {report.candidates.map((id) => {
+                          const company = companies.get(id);
+                          return (
+                            company && (
+                              <button
+                                type="button"
+                                key={id}
+                                aria-label={company.ticker}
+                                title={"Filter by " + company.label}
+                                aria-pressed={stock === company.ticker}
+                                onClick={() =>
+                                  choose(stock === company.ticker ? null : company.ticker)
+                                }
+                              >
+                                <strong>{company.ticker}</strong>
+                              </button>
+                            )
+                          );
                         })}
-                      </small>
-                    </time>
-                  </td>
-                  <td className="report-company">
-                    {report.candidates.map((id) => {
-                      const company = companies.get(id);
-                      return (
-                        company && (
-                          <button
-                            type="button"
-                            key={id}
-                            aria-label={company.ticker}
-                            title={"Filter by " + company.label}
-                            aria-pressed={stock === company.ticker}
-                            onClick={() => choose(stock === company.ticker ? null : company.ticker)}
-                          >
-                            <strong>{company.ticker}</strong>
-                            <span>{company.label}</span>
-                          </button>
-                        )
-                      );
-                    })}
-                  </td>
-                  <td className="research-headline">
-                    <a href={report.url} target="_blank" rel="noreferrer">
-                      {report.title}
-                      {"\u00a0"}
-                      <Icon name="external" size={14} />
-                    </a>
-                  </td>
-                  <td className="report-publisher">{report.source}</td>
-                  {hasScores && (
-                    <td className="report-state">
-                      {Object.keys(report.scores).length ? "Scored" : "Unscored"}
-                    </td>
-                  )}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        ) : (
-          <p className="no-report">
-            {loading
-              ? "Reading the collection…"
-              : "No reporting within the current evidence window."}
-          </p>
+                      </td>
+                      <td className="research-headline">
+                        <a href={report.url} target="_blank" rel="noreferrer">
+                          {report.title}
+                          {"\u00a0"}
+                          <Icon name="external" size={14} />
+                        </a>
+                      </td>
+                      <td className="report-publisher">{report.source}</td>
+                      {hasScores && (
+                        <td className="report-state">
+                          {Object.keys(report.scores).length ? "Scored" : "Unscored"}
+                        </td>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p className="no-report">
+              {loading
+                ? "Reading the collection…"
+                : "No reporting within the current evidence window."}
+            </p>
+          )}
+        </section>
+        {reportingOnly && (
+          <>
+            <Activity reports={visibleReports} at={edition} pane="02" />
+            <CompanyMonitor reports={visibleReports} at={edition} choose={choose} stock={stock} />
+            <PublisherMonitor reports={reports} source={source} onChange={selectPublisher} />
+          </>
         )}
-      </section>
+      </div>
       {feed && (
         <section className="desk-coverage" aria-label="Collection coverage">
           <dl>

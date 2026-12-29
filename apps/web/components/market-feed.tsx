@@ -2,12 +2,12 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { STOCKS, type Report, type Stock, type Signal } from "@rarebird/contracts";
+import { companiesFor } from "@/lib/report-companies";
 import { Icon } from "./icons";
 import Activity from "./terminal-activity";
 import HeadlineTape from "./headline-tape";
 import { usePublishedFeed } from "./use-published-feed";
 
-const catalog = new Map(STOCKS.map((s) => [s.beat_id, s]));
 const HOUR = 3600000;
 const savedKey = "newsbeat.saved.v1";
 const clock = (value: string) => value.slice(11, 19);
@@ -16,7 +16,6 @@ const stamp = (value: string) =>
   " " +
   clock(value) +
   " UTC";
-const companiesFor = (r: Report) => r.candidates.flatMap((id) => catalog.get(id) ?? []);
 const desk = (symbol: string) => "/app?stock=" + encodeURIComponent(symbol);
 const pad = (n: number) => String(n).padStart(2, "0");
 
@@ -674,16 +673,7 @@ export default function MarketFeed() {
           <Icon name="activity" size={16} /> Reading news wire…
         </div>
       ) : canBrowse && filtered.length > 0 ? (
-        <HeadlineTape
-          items={filtered.slice(0, 8).map((report) => ({
-            id: report.id,
-            title: report.title,
-            published_at: report.published_at,
-            symbols: companiesFor(report)
-              .map((stock) => stock.ticker)
-              .join(" / "),
-          }))}
-        />
+        <HeadlineTape reports={filtered} />
       ) : null}
       {failedChecks && (
         <p className="wire-notice">
