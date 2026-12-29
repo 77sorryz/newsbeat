@@ -51,6 +51,7 @@ export async function refreshMemory(
     samples,
     generated_at: iso(now),
     coverage: {
+      news_round: (previous.coverage.news_round ?? 0) + Number(collection.sources_ok > 0),
       news_requests: collection.source_checks,
       news_sources: collection.sources_ok,
       stock_quotes: collection.quotes.length,

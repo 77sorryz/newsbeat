@@ -4,7 +4,11 @@ Three workspaces make one app. `packages/contracts` defines validated evidence a
 
 ## Collection
 
-The original Google News RSS parser remains in `apps/api/src/lib/providers/googlenews.ts`. Three grouped searches read recent reports. Two direct publisher feeds add company reporting. Source failures are counted separately from a successful empty feed.
+One manual collection makes five bounded requests with no retries. Two Google News searches each group 24 names. Each round includes eight names from a rotating group of 32 large issuers and 40 from the rest of the catalog. All 1,522 distinct company labels are queried over 38 successful rounds. A third search looks for recent events such as guidance changes, trial results, breaches or acquisitions across the catalog. Google candidates must have a publisher timestamp within two hours. Each batch also reads one publisher, alternating CNBC and MarketWatch, and one SEC feed. A successful response may contain no relevant headlines. A failed request counts against the five checks.
+
+The SEC Atom feed covers the latest 100 Form 8-K entries, including amendments. Match the filer identifier in each entry to its archive path, accession and the bundled issuer directory. Keep separate accessions even when their item summaries match. Filing times are release times, and item labels describe disclosure categories. To rebuild the directory offline after building the contracts, run `node scripts/sec-issuers.mjs /path/to/company_tickers_exchange.json` with the [SEC ticker file](https://www.sec.gov/files/company_tickers_exchange.json).
+
+`coverage.news_round` advances when a batch with at least one successful source is published. Skipped time slots and page views never advance it. The publisher and SEC feeds can surface companies outside the selected names. No query guarantees a report for every company, and stories between manual runs can be missed.
 
 Matching uses company names, distinctive aliases and explicit ticker contexts. Fruit references and ambiguous ordinary words are filtered. Normalized duplicate headlines retain their earliest discovery time and saved judgments. This removes exact and normalized repeats. Paraphrased coverage can remain distinct and is supplied as context for the novelty judgment.
 

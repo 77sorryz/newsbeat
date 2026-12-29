@@ -121,6 +121,7 @@ export function buildFeed(
     coverage: {
       collection_enabled: flags.collection,
       scoring_enabled: flags.scoring,
+      news_round: memory.coverage.news_round ?? 0,
       source_checks: memory.coverage.news_requests,
       sources_ok: memory.coverage.news_sources,
       reports: rows.length,

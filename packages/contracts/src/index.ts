@@ -75,6 +75,7 @@ export const FeedSchema = z.object({
   coverage: z.object({
     collection_enabled: z.boolean(),
     scoring_enabled: z.boolean(),
+    news_round: z.number().int().nonnegative().optional(),
     source_checks: z.number().int().nonnegative(),
     sources_ok: z.number().int().nonnegative(),
     reports: z.number().int().nonnegative(),

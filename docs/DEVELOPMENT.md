@@ -37,6 +37,8 @@ Connect an existing private Vercel Blob store to the deployment. The SDK uses `B
 
 ### One-time news check
 
+Save the current `/api/feed` JSON outside the repository. After committing the release and running `npm run build:core`, run `node scripts/prepare-reporting.mjs /path/to/feed.json /path/to/new-batch.b64`. This makes five news requests and skips all quotes and model calls. It uses the saved round to rotate issuers, skips headlines already visible and prioritizes fresh developments across companies before repeats. The command creates a new local file only. It stops if no new reports qualify.
+
 For a deployment whose private store accepts only hosted identities, `scripts/import-once.mjs` can publish a recent local RSS check after the production build. Leave `NEWSBEAT_RSS_IMPORT` unset for normal deployments. For a single release, supply base64-encoded JSON with the full Git SHA in `commit`, collection time in milliseconds in `checkedAt`, request counts in `checks` and `successful`, and up to 50 `articles` containing only `title`, `url`, `source` and `published_at`. Remove the temporary input after deployment. Never commit news batches or credentials.
 
 The importer ignores other commits, previews, batches older than 15 minutes and snapshots already published. It rechecks article URLs and company matches locally and uses the existing publication lease. It makes no news, stock or model requests. The usual 12-hour evidence window applies.

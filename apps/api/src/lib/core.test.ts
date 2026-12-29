@@ -223,7 +223,7 @@ test("source collection is bounded to five news requests and never reaches an ex
   );
   assert.ok(
     requests.every((url) =>
-      ["news.google.com", "www.cnbc.com", "feeds.content.dowjones.io"].includes(
+      ["news.google.com", "www.sec.gov", "www.cnbc.com", "feeds.content.dowjones.io"].includes(
         new URL(url).hostname,
       ),
     ),
@@ -270,7 +270,10 @@ test("one lease publishes a snapshot and repeated refreshes do not collect again
   assert.equal((await refreshMemory(repo, config, { collect })).status, "published");
   assert.equal((await refreshMemory(repo, config, { collect })).status, "already_checked");
   assert.equal(calls, 1);
-  assert.equal((await repo.read()).reports.length, 1);
+  const saved = await repo.read();
+  assert.equal(saved.reports.length, 1);
+  assert.equal(saved.coverage.news_round, 1);
+  assert.equal(buildFeed(saved, NOW).coverage.news_round, 1);
   assert.ok([...store.rows.keys()].every((key) => key.startsWith("newsbeat/core/v1/")));
 });
 test("competing workers cannot acquire the same slot and daily reservations count failures", async () => {

@@ -36,8 +36,8 @@ export default function About() {
               <div>
                 <dt>Source</dt>
                 <dd>
-                  Google News and publisher RSS feeds. Select a headline to inspect it, then use
-                  Open source to read the report.
+                  Google News, SEC filings and publisher feeds. Select a headline to inspect it,
+                  then use Open source to read the report.
                 </dd>
               </div>
               <div>

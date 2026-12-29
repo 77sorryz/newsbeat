@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { STOCKS, type Report, type Stock } from "@rarebird/contracts";
+import { EDGAR_SOURCE, filingStocks } from "./providers/edgar.js";
 import { RETENTION_MS, iso } from "./memory.js";
 
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -19,18 +20,33 @@ const ordinary = new Set([
 const aliases = STOCKS.flatMap((stock) =>
   [...new Set([stock.label, ...stock.keywords])]
     .filter((name) => name.length > 2 && !/^[A-Z0-9]{1,6}$/.test(name))
-    .map((name) => ({ stock, name, pattern: new RegExp(`\\b${escape(name)}\\b`, "i") })),
+    .map((name) => ({
+      stock,
+      name,
+      lower: name.toLowerCase(),
+      pattern: new RegExp(`\\b${escape(name)}\\b`, "i"),
+    })),
 ).sort((a, b) => b.name.length - a.name.length);
 const symbols = new Map(STOCKS.map((s) => [s.ticker.toUpperCase(), s]));
 export function matchStocks(title: string): Stock[] {
   const matches = new Map<string, Stock>();
-  for (const match of title.matchAll(/(?:\$|\b(?:NYSE|NASDAQ):\s*|\()([A-Z][A-Z0-9.\-]{0,9})\b/g)) {
+  for (const match of title.matchAll(
+    /(?:\$|\b(?:NYSE|NASDAQ|Nasdaq):\s*|\((?![A-Za-z]+:))([A-Z][A-Z0-9.\-]{0,9})\b/g,
+  )) {
     const stock = symbols.get(match[1]!);
     if (stock) matches.set(stock.beat_id, stock);
   }
   // Remove only the incidental phrase from the alias search. Keep explicit
   // tickers, other companies and the original reporting intact.
   let remaining = title
+    .replace(/\bAmazon (?:lakes?|river|rainforest|basin)\b/gi, " ")
+    .replace(/\b(?:price targets?|target cuts?(?=\s*(?:$|[.,:;!?]|by\b|from\b|to\b)))\b/gi, " ")
+    .replace(/\bSeth Rollins\b/gi, " ")
+    .replace(/(?<!H&R )\bblock[- ](?:transactions?|trades?|buybacks?|repurchases?)\b/gi, " ")
+    .replace(
+      /\b(?:Dow\s*(?:[,&/]|and)\s*(?:S&P\s*500|Nasdaq)|(?:S&P\s*500|Nasdaq)\s*(?:[,&/]|and)\s*Dow)(?!\s+(?:Inc|Chemical)\b)\b/gi,
+      " ",
+    )
     .replace(
       /\b(?:a toast (?:to|for)|(?:champagne|midnight) toast|toast\s*[:–—-]\s*(?:the )?best of bread|toast (?:tribute band|concert))\b/gi,
       " ",
@@ -44,8 +60,18 @@ export function matchStocks(title: string): Stock[] {
       /\b(?:from|by) (?:a )?Walmart (?:worker|employee|cashier)\b/gi,
       " ",
     );
-  for (const { stock, name, pattern } of aliases) {
-    if (!pattern.test(remaining)) continue;
+  const normalized = remaining.toLowerCase();
+  for (const { stock, name, lower, pattern } of aliases) {
+    if (!normalized.includes(lower) || !pattern.test(remaining)) continue;
+    // Nasdaq normally denotes an exchange or index. Require issuer-specific evidence.
+    if (
+      stock.ticker === "NDAQ" &&
+      !/\bNDAQ\b/.test(title) &&
+      !/\bNasdaq(?:['’]s|,)?\s+(?:Inc(?:orporated)?|CEO|CFO|shares|stock(?! market)|earnings|revenue|profit|reports|posts|declares|announces|acquires|(?:agrees )?to acquire|dividend|buyback|launches|raises (?:quarterly )?dividend)\b/i.test(
+        title,
+      )
+    )
+      continue;
     // The index and its investing strategies are not evidence about Dow Inc.
     if (
       stock.ticker === "DOW" &&
@@ -63,7 +89,8 @@ export function matchStocks(title: string): Stock[] {
       continue;
     if (
       ordinary.has(name.toLowerCase()) &&
-      !/\b(?:stock|shares|earnings|CEO|CFO|Inc|Corp|dividend|buyback|revenue|guidance|acquire|acquisition)\b/i.test(
+      !(stock.ticker === "BILL" && /\bBILL Holdings\b/i.test(title)) &&
+      !/\b(?:stock|shares|earnings|CEO|CFO|Inc|Corp|dividend|buyback|revenue|guidance|acquire|acquisition|merger)\b/i.test(
         title,
       )
     )
@@ -74,8 +101,9 @@ export function matchStocks(title: string): Stock[] {
   }
   // Ticker-led releases are common in first reports, while arbitrary uppercase words are not identities.
   for (const match of title.matchAll(
-    /\b([A-Z][A-Z0-9.\-]{1,5})\s+(?:announces|reports|raises guidance|cuts guidance|wins|agrees|acquires|files)\b/g,
+    /\b([A-Z][A-Z0-9.\-]{1,5})\s+(?:announces|reports|raises guidance|cuts guidance|wins|agrees|acquires|files|recalls|halts|appoints|launches|SEC filing)\b/gi,
   )) {
+    // Event verbs may be title-cased, but a ticker must be uppercase.
     const stock = symbols.get(match[1]!);
     if (stock) matches.set(stock.beat_id, stock);
   }
@@ -86,11 +114,14 @@ export function headlineKey(title: string, publisher = "") {
   if (publisher && value.endsWith(publisher.toLowerCase()))
     value = value.slice(0, -publisher.length).replace(/\s*[-–—|]\s*$/, "");
   return value
+    .replace(/\s+by (?:reuters|associated press|afp|bloomberg)$/, "")
     .replace(/^(?:breaking(?: news)?|just in|flash|update\s*\d+)\s*[:|–—-]\s*/, "")
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
 }
-export const reportKey = (r: Pick<Report, "title" | "source">) => headlineKey(r.title, r.source);
+// Two filings can have identical item summaries but different accession numbers.
+export const reportKey = (r: Pick<Report, "title" | "source" | "url">) =>
+  r.source === EDGAR_SOURCE ? "edgar:" + r.url : headlineKey(r.title, r.source);
 export const mappingId = (r: Report, id: string) =>
   createHash("sha256")
     .update(JSON.stringify([reportKey(r), id]))
@@ -124,7 +155,9 @@ export function makeReport(
   for (const key of [...link.searchParams.keys()])
     if (/^utm_|^fbclid$|^gclid$/.test(key)) link.searchParams.delete(key);
   link.hash = "";
-  const candidates = matchStocks(title).map((s) => s.beat_id);
+  const candidates = (
+    source === EDGAR_SOURCE ? filingStocks(link.toString()) : matchStocks(title)
+  ).map((s) => s.beat_id);
   if (
     !candidates.length ||
     /^(?:paid (?:post|content)|advertorial|sponsored)\s*[:|–—-]/i.test(title)
@@ -134,7 +167,12 @@ export function makeReport(
     id:
       "r_" +
       createHash("sha256")
-        .update(JSON.stringify([headlineKey(title, source), candidates.slice().sort()]))
+        .update(
+          JSON.stringify([
+            reportKey({ title, source, url: link.toString() }),
+            candidates.slice().sort(),
+          ]),
+        )
         .digest("hex")
         .slice(0, 24),
     title: title.trim(),
@@ -146,10 +184,34 @@ export function makeReport(
     scores: {},
   };
 }
-export const developing = (r: Report) =>
-  /\b(?:raises? guidance|cuts? guidance|earnings|guidance|buyback|dividend|merger|acquir\w*|FDA|approval|recall|contract|outage|lawsuit|investigat\w*|files?|filing|launch\w*|announc\w*|wins?)\b/i.test(
-    r.title,
+// Cheap triage only. A matching verb isn't a judgment about market impact.
+const events = [
+  /\b(?:earnings|guidance|quarterly results|buyback|dividends?|offering|bankruptcy|refinanc\w*|merger|acquir\w*|acquisition|takeover)\b/i,
+  /\b(?:FDA|approv\w*|recalls?|clinical trial|lawsuit|sues?|investigat\w*|probe|settlement|files?|filing|ruling)\b/i,
+  /\b(?:launch\w*|announc\w*|wins?|appoint\w*|resign\w*|layoffs?|cuts? jobs|agreement|partnership|contracts?|outage|cyberattacks?|breach|halts?|suspends?)\b/i,
+];
+const hasEvent = (title: string) => events.some((pattern) => pattern.test(title));
+export const developing = (r: Report) => r.source === EDGAR_SOURCE || hasEvent(r.title);
+
+const noise = [
+  /\b(?:class action (?:alert|reminder)|investor alert|lead plaintiff|shareholder alert|reminds investors|deadline to (?:join|lead))\b/i,
+  /\b(?:promo code|best deals|deals (?:our|to shop)|best of the .{1,20} sales|(?:now available|launches?|debuts?|expands)(?: from [^,]{1,35})? (?:on|to) Amazon(?: Japan)?(?: and|$))\b/i,
+  /\b(?:options spot-on|contracts were traded|stock price today|technical analysis|should (?:you|i) buy|is it too late to buy|(?:bull|bear) says)\b/i,
+];
+const business = [
+  /\b(?:sales|production|deliveries|profit\w*|revenue|delivered|prices? notes|rights to (?:its )?stock|tariffs?|strike|expansion|factory|investment|invests?|funding|orders?|exports?|delays?|supply)\b/i,
+  /\b(?:court|CEO|CFO|regulator\w*|antitrust|restrictions?|bans?|banned|security flaw|hack\w*|patent|licens\w*|competition)\b/i,
+  /\b(?:to build|to open|confirms?|bid|unveils?|plans?|expands?|negotiat\w*|in talks|shuts? down|resumes?|warns?|raises?|slashes?|cuts|seeks?|rejects?|backs?|misses?|beats? estimates|rul(?:es|ed)|partners?|signs?|rolls? out)\b/i,
+];
+
+// Apply to broad Google searches only. Direct filings have their own issuer check.
+export function isCompanyNews(title: string) {
+  return (
+    title.length <= 500 &&
+    !noise.some((pattern) => pattern.test(title)) &&
+    (hasEvent(title) || business.some((pattern) => pattern.test(title)))
   );
+}
 export const eligibleForScoring = (r: Report, now: number) =>
   now - Date.parse(r.published_at) < 2 * 3600_000 &&
   !/^(?:stock market today|how much|should (?:you|i)|top \d+ stocks|\d+ stocks to)\b/i.test(

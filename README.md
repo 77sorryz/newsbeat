@@ -14,7 +14,7 @@ The goal is to help researchers notice material developments early and build mar
 
 ```mermaid
 flowchart LR
-  News[Google News and publisher feeds] --> Match[Company matching and deduplication]
+  News[Google News, SEC filings and publisher feeds] --> Match[Company matching and deduplication]
   Match --> Evidence[TypeSafe AI evidence checks]
   Evidence --> Signal[Source-linked stock findings]
   Market[Stock price observations] --> Signal
@@ -71,7 +71,7 @@ npm run collect
 
 Google News RSS needs no API key. Existing Alpaca credentials add stock observations. TypeSafe scoring needs its own API key and `NEWSBEAT_SCORING_ENABLED=true`. Collection and scoring are separate switches. Collected reporting remains available when AI scoring is off.
 
-The default batch uses three Google News searches, two publisher feeds and up to one stock snapshot request. AI evaluation is limited to four company/report matches per batch, 144 questions and 12 calls per UTC day. Failed and unresolved attempts count toward the caps.
+Each manual batch makes five public news requests. Two Google News searches cover 48 company names, a third looks for developing events across the stock catalog, and the final two read SEC filings and one market publisher. The next batch rotates the company list and publisher. A configured stock provider adds at most one snapshot request. AI evaluation is limited to four company/report matches per batch, 144 questions and 12 calls per UTC day. Failed and unresolved attempts count toward the caps.
 
 The repository includes **no scheduled jobs**. Pages read saved data and never start collection or model requests. Local snapshots use JSON files. Production can use an existing private Vercel Blob store. The evidence window is twelve hours.
 
@@ -104,7 +104,7 @@ The same endpoints are mounted in the web app. Every feed includes its coverage 
 | Location                       | Responsibility                                      |
 | ------------------------------ | --------------------------------------------------- |
 | `apps/api/src/core.ts`         | Public entry point for the reusable engine          |
-| `apps/api/src/lib/providers/`  | Google News RSS and publisher-feed parsing          |
+| `apps/api/src/lib/providers/`  | Google News, SEC filings and publisher feeds        |
 | `apps/api/src/lib/matching.ts` | Company identity candidates and duplicate filtering |
 | `apps/api/src/lib/scoring.ts`  | The questions sent to TypeSafe AI                   |
 | `apps/api/src/lib/signals.ts`  | Finding selection and measured market context       |

@@ -1,8 +1,9 @@
 import { STOCKS, type Quote, type Report } from "@rarebird/contracts";
 import { boundedFetch } from "./bounded-fetch.js";
-import { iso, REFRESH_MS, type Memory } from "./memory.js";
-import { makeReport, deduplicate } from "./matching.js";
+import { iso, type Memory } from "./memory.js";
+import { makeReport, deduplicate, isCompanyNews } from "./matching.js";
 import { searchGoogleNews } from "./providers/googlenews.js";
+import { EDGAR_URL, parseFilings } from "./providers/edgar.js";
 import { assertFeedXml, parseFeed } from "./providers/rss.js";
 
 export type Collection = {
@@ -69,28 +70,94 @@ export function parseStockSnapshot(
     ];
   });
 }
-export async function collectProviders(
-  previous: Memory,
+// Rotate on a published collection, so missed time slots never skip a company.
+// Different share classes can share the same search term.
+const labels = new Map(STOCKS.map((s) => [s.ticker, s.label]));
+const frequent = [
+  "GOOGL",
+  "BA",
+  "NVDA",
+  "UNH",
+  "AMZN",
+  "TSLA",
+  "LLY",
+  "JPM",
+  "MSFT",
+  "WMT",
+  "XOM",
+  "PFE",
+  "AAPL",
+  "GS",
+  "F",
+  "META",
+  "AVGO",
+  "NVO",
+  "CVX",
+  "DIS",
+  "TSM",
+  "V",
+  "HD",
+  "MRNA",
+  "ORCL",
+  "MRK",
+  "PLTR",
+  "BAC",
+  "INTC",
+  "DAL",
+  "COST",
+  "CRM",
+].flatMap((ticker) => labels.get(ticker) ?? []);
+const companies = [...new Set(labels.values())].filter((name) => !frequent.includes(name));
+function rotate(names: string[], round: number, size: number) {
+  return Array.from({ length: size }, (_, i) => names[(round * size + i) % names.length]!);
+}
+// Use searchable aliases already present in the issuer catalog.
+const searchTerms = new Map([
+  ["Alphabet", "Google"],
+  ["Ford", "Ford Motor"],
+  ["AMD", "Advanced Micro Devices"],
+  ["Dow", "Dow Inc"],
+]);
+const events = [
+  "agrees to acquire",
+  "merger agreement",
+  "raises guidance",
+  "cuts guidance",
+  "FDA approval",
+  "clinical trial",
+  "wins contract",
+  "buyback",
+  "recall",
+  "data breach",
+  "announces acquisition",
+  "enters into",
+  "quarterly results",
+  "announces offering",
+  "appoints CEO",
+  "supply agreement",
+];
+
+export function newsPlan(round: number) {
+  const focus = rotate(frequent, round, 8);
+  const rest = rotate(companies, round, 40);
+  const group = (i: number) =>
+    [...focus.slice(i * 4, i * 4 + 4), ...rest.slice(i * 20, i * 20 + 20)].map(
+      (name) => searchTerms.get(name) ?? name,
+    );
+  return {
+    searches: [events, group(0), group(1)],
+    publisher: MARKET_FEEDS[round % MARKET_FEEDS.length]!,
+  };
+}
+
+// A manual RSS check cannot reach the stock provider, even if credentials exist.
+export async function collectNews(
+  round: number,
   now: number,
   fetcher: typeof fetch = fetch,
 ): Promise<Collection> {
   const request = boundedFetch(fetcher, AbortSignal.timeout(45_000));
-  const slot = Math.floor(now / REFRESH_MS),
-    names = Array.from({ length: 24 }, (_, i) => STOCKS[(slot * 24 + i) % STOCKS.length]!.label);
-  const searches = [
-    [
-      "stock earnings",
-      "raises guidance",
-      "cuts guidance",
-      "buyback",
-      "merger agreement",
-      "FDA approval",
-      "recall",
-      "wins contract",
-    ],
-    names.slice(0, 12),
-    names.slice(12, 24),
-  ];
+  const { searches, publisher } = newsPlan(round);
   const tasks: Array<() => Promise<Report[]>> = searches.map((keywords) => async () => {
     const articles = await searchGoogleNews(
       keywords,
@@ -98,32 +165,35 @@ export async function collectProviders(
       request,
     );
     return articles.flatMap((a) => {
+      if (Date.parse(a.dateTime) <= now - 2 * 3600_000 || !isCompanyNews(a.title)) return [];
       const row = makeReport(a.title, a.url, a.source.title, a.dateTime, now);
       return row ? [row] : [];
     });
   });
+  async function readXml(url: string) {
+    const response = await request(url, {
+      headers: {
+        Accept: "application/rss+xml, application/atom+xml, application/xml",
+        "User-Agent": "Newsbeat/1.0 (hello@rarebird.network)",
+      },
+    });
+    if (!response.ok) throw new Error("news_source_unavailable");
+    return response.text();
+  }
   tasks.push(
-    ...MARKET_FEEDS.map((feed) => async () => {
-      const response = await request(feed.url, {
-        headers: {
-          Accept: "application/rss+xml, application/xml",
-          "User-Agent": "Newsbeat/1.0 (+https://news-beat.vercel.app)",
-        },
-      });
-      if (!response.ok) throw new Error("news_source_unavailable");
-      const xml = await response.text();
+    async () =>
+      parseFilings(await readXml(EDGAR_URL)).flatMap((a) => {
+        const row = makeReport(a.title, a.url, a.publisher, a.published_at, now);
+        return row ? [row] : [];
+      }),
+    async () => {
+      const xml = await readXml(publisher.url);
       assertFeedXml(xml);
-      return parseFeed(xml, feed.publisher).flatMap((article) => {
-        const report = makeReport(
-          article.title,
-          article.url,
-          article.publisher,
-          article.published_at ?? "",
-          now,
-        );
-        return report ? [report] : [];
+      return parseFeed(xml, publisher.publisher).flatMap((a) => {
+        const row = makeReport(a.title, a.url, a.publisher, a.published_at ?? "", now);
+        return row ? [row] : [];
       });
-    }),
+    },
   );
   // Two waves cap concurrency without running one request per company.
   const results: PromiseSettledResult<Report[]>[] = [];
@@ -137,6 +207,16 @@ export async function collectProviders(
   const sources_ok = results.filter((r) => r.status === "fulfilled").length;
   if (sources_ok < tasks.length)
     notes.push(`${tasks.length - sources_ok} news sources were unavailable in this collection.`);
+  return { reports, quotes: [], source_checks: tasks.length, sources_ok, notes };
+}
+export async function collectProviders(
+  previous: Memory,
+  now: number,
+  fetcher: typeof fetch = fetch,
+): Promise<Collection> {
+  const news = await collectNews(previous.coverage.news_round ?? 0, now, fetcher);
+  const { reports, notes } = news;
+  const request = boundedFetch(fetcher, AbortSignal.timeout(8000));
   const key = process.env.ALPACA_API_KEY?.trim() || process.env.APCA_API_KEY_ID?.trim();
   const secret = process.env.ALPACA_SECRET_KEY?.trim() || process.env.APCA_API_SECRET_KEY?.trim();
   let quotes: Quote[] = [];
@@ -175,5 +255,5 @@ export async function collectProviders(
       }
     }
   }
-  return { reports, quotes, source_checks: tasks.length, sources_ok, notes };
+  return { ...news, quotes };
 }

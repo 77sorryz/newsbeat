@@ -17,6 +17,7 @@ export const MemorySchema = z.object({
   quotes: z.record(QuoteSchema),
   samples: z.record(z.array(z.tuple([z.number(), z.number().finite().positive()])).max(12)),
   coverage: z.object({
+    news_round: z.number().int().nonnegative().optional(),
     news_requests: z.number().int().nonnegative(),
     news_sources: z.number().int().nonnegative(),
     stock_quotes: z.number().int().nonnegative(),
