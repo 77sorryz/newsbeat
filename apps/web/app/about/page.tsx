@@ -12,116 +12,179 @@ export const metadata: Metadata = {
 export default function About() {
   return (
     <main id="main" className="shell method">
-      <header className="method-lead">
+      <header className="method-head">
+        <h1>How Newsbeat works</h1>
         <div>
-          <p className="eyebrow">Methodology</p>
-          <h1>How Newsbeat works</h1>
-          <p className="method-deck">
-            Follow a company from the first headline to the market’s response. Newsbeat brings the
-            original reporting and available stock data together by ticker.
-          </p>
           <a href="/">
-            Read market news <Icon name="arrow" size={20} />
+            Market news <Icon name="arrow" size={14} />
+          </a>
+          <a href="/app">
+            Research <Icon name="arrow" size={14} />
+          </a>
+          <a href="/developers">
+            Feed API <Icon name="arrow" size={14} />
           </a>
         </div>
-        <figure>
-          <div className="method-art" />
-          <figcaption>Financial district · AI illustration</figcaption>
-        </figure>
       </header>
-      <div className="method-columns">
-        <div className="method-copy">
+      <div className="method-grid">
+        <div>
           <section>
-            <h2>Where the news comes from</h2>
-            <p>
-              Newsbeat collects headlines from Google News and publishers’ RSS feeds. It checks
-              company names and tickers against a list of 1,528 U.S.-listed companies and groups
-              duplicate reports.
-            </p>
-            <p>
-              Each headline links to its publisher. The time beside it is when the publisher
-              released the story. Coverage varies by edition, and a name match can be wrong.
-            </p>
-          </section>
-          <section>
-            <h2>How to read a signal</h2>
-            <p>
-              When scoring is enabled, TypeSafe AI assesses how closely a report relates to a
-              company, what’s new and how much it could matter. A report needs scores of at least
-              0.90 for company identity, 0.65 for relevance and 0.40 for materiality to qualify.
-            </p>
+            <h2>
+              <span aria-hidden>01 /</span> News feed
+            </h2>
             <dl>
               <div>
-                <dt>Developing</dt>
+                <dt>Source</dt>
                 <dd>
-                  A report less than an hour old scores at least 0.65 for novelty and the stock has
-                  moved less than 0.35% in either direction.
+                  Google News and publisher RSS feeds. Select a headline to inspect it, then use
+                  Open source to read the report.
                 </dd>
               </div>
               <div>
-                <dt>Market move</dt>
-                <dd>
-                  The stock has risen or fallen by at least 0.5% since the observation before
-                  publication.
-                </dd>
+                <dt>Time</dt>
+                <dd>The time beside each headline is the publisher’s release time in UTC.</dd>
               </div>
               <div>
-                <dt>News watch</dt>
+                <dt>Ticker</dt>
                 <dd>
-                  The report qualifies, but the available price data places it in neither category.
-                  That includes stories without a comparable pair of quotes.
+                  Newsbeat matches company names and symbols, then groups duplicate reports. Check
+                  the original source if a match looks wrong.
                 </dd>
               </div>
             </dl>
           </section>
           <section>
-            <h2>What the price change tells you</h2>
-            <p>
-              Newsbeat compares a quote taken within 30 minutes before publication with a quote
-              recorded at or after discovery. The second quote must be no more than 17 minutes old.
-            </p>
-            <p>
-              Timing alone can’t establish that a headline caused a move. The scores describe the
-              reporting and don’t predict returns.
-            </p>
+            <h2>
+              <span aria-hidden>02 /</span> Signal key
+            </h2>
+            <p>These labels apply only to reports that pass all three evidence checks.</p>
+            <dl>
+              <div>
+                <dt>Developing</dt>
+                <dd>
+                  Published less than an hour ago, novelty score ≥ 0.65 and a measured stock move of
+                  less than 0.35% in either direction.
+                </dd>
+              </div>
+              <div>
+                <dt>Measured move</dt>
+                <dd>The stock rose or fell by at least 0.50% from the pre-report price.</dd>
+              </div>
+              <div>
+                <dt>News watch</dt>
+                <dd>
+                  Other qualifying reports, including those without a comparable pair of quotes.
+                </dd>
+              </div>
+            </dl>
+          </section>
+          <section>
+            <h2>
+              <span aria-hidden>03 /</span> Price comparison
+            </h2>
+            <dl>
+              <div>
+                <dt>Baseline</dt>
+                <dd>The last available quote in the 30 minutes up to publication.</dd>
+              </div>
+              <div>
+                <dt>Follow-up</dt>
+                <dd>A quote taken at or after discovery, no more than 17 minutes old.</dd>
+              </div>
+              <div>
+                <dt>Missing quote</dt>
+                <dd>Without both observations, the market reaction is unknown.</dd>
+              </div>
+            </dl>
+            <p>Timing alone cannot establish that the story caused the move.</p>
+          </section>
+          <section>
+            <h2>
+              <span aria-hidden>04 /</span> Terminal keys
+            </h2>
+            <dl>
+              <div>
+                <dt>1 · 2 · 3 · 4</dt>
+                <dd>Switch to News, Research, Saved or API. Press ? for this guide.</dd>
+              </div>
+              <div>
+                <dt>/</dt>
+                <dd>
+                  Search by company, ticker, publisher or headline. Prefix a ticker with $ for an
+                  exact match.
+                </dd>
+              </div>
+              <div>
+                <dt>↑ · ↓</dt>
+                <dd>
+                  Select a report. Press Enter to open its source. On a phone, tap the headline for
+                  details.
+                </dd>
+              </div>
+              <div>
+                <dt>S · R · Esc</dt>
+                <dd>Save or unsave the selected story, refresh the batch or clear the filters.</dd>
+              </div>
+            </dl>
           </section>
         </div>
-        <aside>
-          <h2>Edition guide</h2>
-          <dl>
-            <div>
-              <dt>Coverage</dt>
-              <dd>U.S. stocks</dd>
-            </div>
-            <div>
-              <dt>Company directory</dt>
-              <dd>1,528</dd>
-            </div>
-            <div>
-              <dt>Story window</dt>
-              <dd>12 hours</dd>
-            </div>
-            <div>
-              <dt>All times</dt>
-              <dd>UTC</dd>
-            </div>
-            <div>
-              <dt>Updates</dt>
-              <dd>Manual</dd>
-            </div>
-          </dl>
-          <p>
-            Refresh checks for a newer edition. Saved stories stay in this browser until 12 hours
-            after publication.
-          </p>
-          <p>Industry illustrations are AI-generated and don’t depict the events reported.</p>
-          <a href="/app">
-            Company research <Icon name="arrow" />
-          </a>
-          <a href="/developers">
-            Feed API <Icon name="arrow" />
-          </a>
-        </aside>
+        <div className="method-facts">
+          <section>
+            <h2>
+              <span aria-hidden>05 /</span> Edition settings
+            </h2>
+            <dl>
+              <div>
+                <dt>Coverage</dt>
+                <dd>U.S. stocks</dd>
+              </div>
+              <div>
+                <dt>Companies in directory</dt>
+                <dd>1,528</dd>
+              </div>
+              <div>
+                <dt>Story window</dt>
+                <dd>12 hours</dd>
+              </div>
+              <div>
+                <dt>Time zone</dt>
+                <dd>UTC</dd>
+              </div>
+              <div>
+                <dt>Publication</dt>
+                <dd>Manual</dd>
+              </div>
+            </dl>
+            <p>
+              Refresh checks for a newer edition. Coverage varies by edition. Saved stories stay in
+              this browser until 12 hours after publication.
+            </p>
+          </section>
+          <section>
+            <h2>
+              <span aria-hidden>06 /</span> Evidence checks
+            </h2>
+            <p>
+              When scoring is enabled, TypeSafe AI rates each report against the company. These are
+              the minimum scores for a signal.
+            </p>
+            <dl>
+              <div>
+                <dt>Company identity</dt>
+                <dd>0.90</dd>
+              </div>
+              <div>
+                <dt>Relevance</dt>
+                <dd>0.65</dd>
+              </div>
+              <div>
+                <dt>Materiality</dt>
+                <dd>0.40</dd>
+              </div>
+            </dl>
+            <p>Scores describe the reporting. They do not predict returns.</p>
+          </section>
+        </div>
       </div>
     </main>
   );

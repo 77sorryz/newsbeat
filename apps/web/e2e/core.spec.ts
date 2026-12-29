@@ -124,6 +124,74 @@ test("the homepage leads with the latest reporting, original links and measured 
   expect(requests).toEqual(["GET /api/feed"]);
 });
 
+test("the keyboard controls the wire without a second feed read", async ({ page }) => {
+  const reads = await openEdition(page);
+  const ford = page.getByRole("article").last();
+  await page.keyboard.press("ArrowDown");
+  await expect(ford.locator(".select-story")).toBeFocused();
+  await expect(ford.locator(".select-story")).toHaveAttribute("aria-pressed", "true");
+  await page.evaluate(() => {
+    document.addEventListener("click", (event) => {
+      const a = event.target instanceof Element ? event.target.closest(".publisher") : null;
+      if (a instanceof HTMLAnchorElement) {
+        event.preventDefault();
+        document.body.dataset.requested = a.href;
+      }
+    });
+  });
+  await page.keyboard.press("Enter");
+  await expect(page.locator("body")).toHaveAttribute("data-requested", "https://example.test/ford");
+  await page.keyboard.press("s");
+  await expect(ford.getByRole("button", { name: /^Unsave/ })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await page.keyboard.press("3");
+  await expect(page.getByRole("article")).toHaveCount(1);
+  await page.keyboard.press("1");
+  await expect(page.getByRole("article")).toHaveCount(2);
+  await page.keyboard.press("/");
+  await page.keyboard.type("R3");
+  await expect(page.getByRole("textbox")).toHaveValue("R3");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("article")).toHaveCount(2);
+  await fits(page);
+  expect(reads).toEqual(["GET /api/feed"]);
+});
+
+test("story selection, paging, source links and sorting use only the current edition", async ({
+  page,
+}) => {
+  const reads = await openEdition(page);
+  const mobile = page.viewportSize()!.width <= 720;
+  await page.getByRole("button", { name: /^Ford recalls/ }).click();
+  const panel = mobile
+    ? page.getByRole("dialog")
+    : page.getByRole("region", { name: "Story details" });
+  await expect(panel.getByRole("link", { name: /Open source/ })).toHaveAttribute(
+    "href",
+    "https://example.test/ford",
+  );
+  await panel.getByRole("button", { name: "Previous story" }).click();
+  await expect(panel.getByRole("link", { name: /Open source/ })).toHaveAttribute(
+    "href",
+    "https://example.test/article",
+  );
+  await expect(panel.getByRole("link", { name: /Research AAPL/ })).toHaveAttribute(
+    "href",
+    "/app?stock=AAPL",
+  );
+  await fits(page);
+  if (mobile) {
+    await panel.getByRole("button", { name: "Close story" }).click();
+    await expect(panel).not.toBeVisible();
+  } else {
+    await page.getByTitle("Show oldest first").click();
+    await expect(page.getByRole("article").first()).toContainText("Ford recalls");
+  }
+  expect(reads).toEqual(["GET /api/feed"]);
+});
+
 test("a full edition keeps the lead, headlines and older reports in order without extra requests", async ({
   page,
 }) => {
@@ -257,6 +325,10 @@ test("each homepage story expires at its own publication deadline without pollin
   await page.clock.fastForward(4 * 3600000 + 1);
   await expect(page.getByRole("article")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "This edition has expired." })).toBeVisible();
+  await page.getByRole("textbox").fill("$AAPL");
+  const directory = page.getByRole("region", { name: "Company directory" });
+  await expect(directory.getByRole("link")).toHaveAttribute("href", "/app?stock=AAPL");
+  await expect(page.getByRole("article")).toHaveCount(0);
   expect(requests).toEqual(["GET /api/feed"]);
 });
 test("the feed console reads one saved snapshot only when requested", async ({ page }) => {

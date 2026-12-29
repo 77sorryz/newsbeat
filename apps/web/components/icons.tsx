@@ -3,6 +3,7 @@ const paths = {
   bookmark: "M6 3.5h12a1 1 0 0 1 1 1V21l-7-4.5L5 21V4.5a1 1 0 0 1 1-1z",
   refresh: "M20 5v5h-5M4 19v-5h5M4.6 9a8 8 0 0 1 14.6-1l.8 2M4 14l.8 2a8 8 0 0 0 14.6-1",
   down: "m6 9 6 6 6-6",
+  left: "m15 6-6 6 6 6",
   right: "m9 6 6 6-6 6",
   back: "M20 12H4m7-7-7 7 7 7",
   activity: "M2 12h4l4-9 4.5 18 3.5-9h4",

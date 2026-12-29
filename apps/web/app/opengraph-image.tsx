@@ -1,6 +1,5 @@
 import { ImageResponse } from "next/og";
 import { SITE_TITLE } from "@/lib/site";
-
 export const runtime = "nodejs";
 export const dynamic = "force-static";
 export const alt = SITE_TITLE;
@@ -15,46 +14,53 @@ export default function Image() {
         flexDirection: "column",
         width: "100%",
         height: "100%",
-        background: "white",
-        color: "#080808",
+        background: "#030506",
+        color: "#f3f5f6",
+        padding: 48,
       }}
     >
+      <div style={{ display: "flex", alignItems: "center", fontSize: 42, fontWeight: 700 }}>
+        <svg width="48" height="46" viewBox="0 0 26 24" fill="#ffab26">
+          <path d="M0 22V10h4v12zM7 22V2h4v20zM14 22V7h4v15zM21 22V0h4v22z" />
+        </svg>
+        <div style={{ marginLeft: 18 }}>NEWSBEAT</div>
+        <div style={{ fontSize: 29, marginLeft: "auto", color: "#63ceff" }}>U.S. EQUITIES</div>
+      </div>
       <div
         style={{
           display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          background: "#080808",
-          color: "white",
-          padding: "18px 56px 27px",
+          fontSize: 30,
+          marginTop: 42,
+          background: "#1b222a",
+          padding: "12px 20px",
         }}
       >
-        <span style={{ fontWeight: 700, fontSize: 72, letterSpacing: -5 }}>Newsbeat</span>
-        <span style={{ fontSize: 28 }}>U.S. Edition</span>
+        <span style={{ color: "#ffab26", marginRight: 22 }}>01 /</span> MARKET NEWS
       </div>
-      <div style={{ display: "flex", flexDirection: "column", padding: "46px 56px", height: 478 }}>
-        <div style={{ fontSize: 32, color: "#003cdd", fontWeight: 700 }}>MARKETS</div>
-        <div
-          style={{
-            marginTop: 16,
-            fontSize: 112,
-            fontWeight: 700,
-            lineHeight: 1.04,
-            letterSpacing: -6,
-          }}
-        >
-          Company news and market reactions
-        </div>
-        <div
-          style={{
-            marginTop: "auto",
-            borderTop: "5px solid #080808",
-            paddingTop: 16,
-            fontSize: 30,
-          }}
-        >
-          Headlines, sources and stock data by ticker
-        </div>
+      <div
+        style={{
+          display: "flex",
+          fontSize: 97,
+          marginTop: 28,
+          lineHeight: 1.04,
+          letterSpacing: -4,
+          color: "#ffab26",
+          fontWeight: 700,
+        }}
+      >
+        Company news and market reactions
+      </div>
+      <div
+        style={{
+          display: "flex",
+          marginTop: "auto",
+          borderTop: "1px solid #363d44",
+          color: "#c8d3df",
+          paddingTop: 20,
+          fontSize: 30,
+        }}
+      >
+        Headlines, sources and stock data by ticker
       </div>
     </div>,
     size,

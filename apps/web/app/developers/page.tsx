@@ -13,10 +13,10 @@ export const metadata: Metadata = {
 };
 
 const endpoints = [
-  ["/api/feed", "Read the latest snapshot."],
-  ["/api/feed?symbol=F", "Filter reports and signals by ticker."],
-  ["/api/search?q=Ford", "Look up a company name or ticker."],
-  ["/api/health", "Check collection and scoring settings."],
+  ["/api/feed", "Latest edition"],
+  ["/api/feed?symbol=F", "Reports and signals for Ford"],
+  ["/api/search?q=Ford", "Company name or ticker lookup"],
+  ["/api/health", "Collection and scoring settings"],
 ];
 
 const clock = (at: string) => at.slice(11, 16) + " UTC";
@@ -25,30 +25,22 @@ export default function Developers() {
   const example = createDemo();
   const [signal] = example.feed.signals;
   return (
-    <main id="main" className="developer-docs">
-      <header className="shell api-intro">
+    <main id="main" className="shell developer-docs">
+      <header className="api-intro">
         <h1>Newsbeat API</h1>
-        <p>
-          Get U.S. company headlines, publisher links and timestamps in JSON. No API key required.
-        </p>
+        <p>Read only · JSON · No API key</p>
       </header>
-      <section className="shell api-section" id="feed" aria-labelledby="request-title">
-        <div>
-          <h2 id="request-title">Read the feed</h2>
-          <p>
-            Run a request to preview the latest edition. An editor publishes each batch manually.
-          </p>
-        </div>
+      <section className="api-section" id="feed" aria-labelledby="request-title">
+        <h2 id="request-title">
+          <span aria-hidden>01 /</span> Request console
+        </h2>
+        <p>Read the latest manually published edition of U.S. company news.</p>
         <FeedConsole />
       </section>
-      <section className="shell api-section" aria-labelledby="endpoints-title">
-        <div>
-          <h2 id="endpoints-title">Endpoints</h2>
-          <p>
-            Check <code>generated_at</code> for the edition time. Each story expires 12 hours after
-            publication.
-          </p>
-        </div>
+      <section className="api-section" aria-labelledby="endpoints-title">
+        <h2 id="endpoints-title">
+          <span aria-hidden>02 /</span> Endpoints
+        </h2>
         <ul className="api-endpoints">
           {endpoints.map(([url, description]) => (
             <li key={url}>
@@ -61,18 +53,23 @@ export default function Developers() {
             </li>
           ))}
         </ul>
+        <p>
+          Check <code>generated_at</code> for the edition time. Stories expire 12 hours after
+          publication.
+        </p>
       </section>
-      <section className="shell api-section" id="approach" aria-labelledby="approach-title">
-        <div>
-          <h2 id="approach-title">Market signals</h2>
-          <p>
-            Headlines appear in <code>reports</code>. When scoring is on, Newsbeat groups qualifying
-            stories by ticker in <code>signals</code> and includes available stock observations.
-          </p>
+      <section className="api-section" id="approach" aria-labelledby="approach-title">
+        <h2 id="approach-title">
+          <span aria-hidden>03 /</span> Market signals
+        </h2>
+        <p>
+          <code>reports</code> lists headlines, sources and timestamps. When scoring is on,{" "}
+          <code>signals</code> groups qualifying stories by ticker with available stock
+          observations.{" "}
           <a href="/about">
-            Read the methodology <Icon name="arrow" size={16} />
+            Methodology <Icon name="arrow" size={14} />
           </a>
-        </div>
+        </p>
         <SignalExample json={JSON.stringify(example, null, 2)}>
           {signal ? (
             <ol>
@@ -90,10 +87,7 @@ export default function Developers() {
                 <span>02</span>
                 <div>
                   <h3>Check the evidence</h3>
-                  <p>
-                    TypeSafe AI measures how closely the story relates to the company and how much
-                    new information it adds.
-                  </p>
+                  <p>TypeSafe AI rates the story’s relevance to the company and how much is new.</p>
                   <samp>
                     Relevance {signal.judgment.relevance} · Novelty {signal.judgment.novelty}
                   </samp>

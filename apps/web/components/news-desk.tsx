@@ -14,6 +14,8 @@ const time = (value: string) =>
     minute: "2-digit",
     timeZone: "UTC",
   }) + " UTC";
+const changeTone = (value: number | null) =>
+  value === null || value === 0 ? undefined : value > 0 ? "gain" : "loss";
 const signed = (value: number) => `${value >= 0 ? "+" : ""}${value.toFixed(2)}%`;
 type StockResult = { beat_id: string; ticker: string; label: string };
 export default function NewsDesk() {
@@ -26,7 +28,8 @@ export default function NewsDesk() {
     [searchError, setSearchError] = useState("");
   const [copied, setCopied] = useState(false),
     [copyError, setCopyError] = useState("");
-  const heading = useRef<HTMLHeadingElement>(null),
+  const queryInput = useRef<HTMLInputElement>(null),
+    heading = useRef<HTMLHeadingElement>(null),
     searchController = useRef<AbortController | null>(null);
   const opener = useRef<HTMLButtonElement | null>(null);
   const [initialized, setInitialized] = useState(false);
@@ -62,6 +65,35 @@ export default function NewsDesk() {
   const hasScores = reports.some((r) => Object.keys(r.scores).length > 0);
   const reportingOnly = !loading && !failed && reports.length > 0 && !available.length;
   const current = available.find((s) => s.id === selected);
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (
+        event.defaultPrevented ||
+        event.isComposing ||
+        event.ctrlKey ||
+        event.altKey ||
+        event.metaKey ||
+        (event.target instanceof HTMLElement &&
+          event.target.closest("input,textarea,select,[contenteditable],dialog"))
+      )
+        return;
+      if (event.key === "/") {
+        event.preventDefault();
+        queryInput.current?.focus();
+        queryInput.current?.select();
+      } else if (
+        event.key === "Escape" &&
+        selected &&
+        event.target instanceof Element &&
+        event.target.closest(".desk-main")
+      ) {
+        setSelected(null);
+        opener.current?.focus();
+      }
+    }
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [selected]);
   const snapshotCurrent =
     !!feed?.generated_at &&
     Date.parse(feed.generated_at) <= now &&
@@ -144,9 +176,21 @@ export default function NewsDesk() {
           <label className="visually-hidden" htmlFor="company-query">
             Find a company or ticker
           </label>
-          <Icon name="search" size={18} />
+          <kbd aria-hidden="true">/</kbd>
           <input
             id="company-query"
+            ref={queryInput}
+            aria-keyshortcuts="/"
+            onKeyDown={(e) => {
+              if (e.key === "Escape") {
+                searchController.current?.abort();
+                setSearching(false);
+                setQuery(stock ?? "");
+                setResults([]);
+                setSearchError("");
+                e.currentTarget.blur();
+              }
+            }}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Company or ticker"
@@ -180,10 +224,12 @@ export default function NewsDesk() {
             <Icon name="refresh" size={17} />
           </button>
         </span>
-        <span>
-          {feed?.coverage.collection_enabled ? "Collection enabled" : "Manual collection"}
-          {feed?.coverage.scoring_enabled ? " · AI scoring enabled" : " · AI scoring off"}
-        </span>
+        {feed && (
+          <span>
+            {feed.coverage.collection_enabled ? "Collection enabled" : "Manual collection"}
+            {feed.coverage.scoring_enabled ? " · AI scoring enabled" : " · AI scoring off"}
+          </span>
+        )}
       </div>
       <div className="filter-tabs" hidden={reportingOnly} role="group" aria-label="Filter signals">
         {[
@@ -222,7 +268,9 @@ export default function NewsDesk() {
       <div className="desk-layout" hidden={reportingOnly}>
         <section className="signal-list" aria-labelledby="signals-heading" aria-busy={loading}>
           <div className="list-heading">
-            <h2 id="signals-heading">Market attention</h2>
+            <h2 id="signals-heading">
+              <span aria-hidden="true">01 / </span>Market attention
+            </h2>
             <span>
               {signals.length} {signals.length === 1 ? "finding" : "findings"}
             </span>
@@ -298,15 +346,18 @@ export default function NewsDesk() {
           {current ? (
             <>
               <div className="panel-top">
-                <span className="eyebrow">Research view</span>
+                <span>
+                  <span aria-hidden="true">02 / </span>Research view
+                </span>
                 <button
                   onClick={() => {
                     setSelected(null);
                     opener.current?.focus();
                   }}
                   aria-label="Close research view"
+                  aria-keyshortcuts="Escape"
                 >
-                  ×
+                  Esc ×
                 </button>
               </div>
               <h2 id="research-title" ref={heading} tabIndex={-1}>
@@ -328,7 +379,7 @@ export default function NewsDesk() {
                           maximumFractionDigits: 2,
                         })}
                       </strong>
-                      <span>
+                      <span className={changeTone(current.market.quote.change_percent)}>
                         {current.market.quote.change_percent !== null
                           ? signed(current.market.quote.change_percent) + " vs prior close"
                           : "Prior close unavailable"}
@@ -346,7 +397,10 @@ export default function NewsDesk() {
                     </p>
                     {current.market.reaction_percent !== null && (
                       <p>
-                        Measured reaction {signed(current.market.reaction_percent)}
+                        Measured reaction{" "}
+                        <span className={changeTone(current.market.reaction_percent)}>
+                          {signed(current.market.reaction_percent)}
+                        </span>
                         <br />
                         {time(current.market.reaction_start!)} →{" "}
                         {time(current.market.reaction_end!)}
@@ -409,7 +463,11 @@ export default function NewsDesk() {
             </>
           ) : (
             <>
-              <h2 id="research-title">Evidence</h2>
+              <h2 id="research-title" className="panel-top">
+                <span>
+                  <span aria-hidden="true">02 / </span>Evidence
+                </span>
+              </h2>
               <p className="panel-intro">
                 Select a finding to compare the original reporting with any stock observations from
                 before and after publication.
@@ -423,7 +481,9 @@ export default function NewsDesk() {
       </div>
       <section className="raw-reports" aria-labelledby="reports-heading">
         <div className="list-heading">
-          <h2 id="reports-heading">Collected reporting</h2>
+          <h2 id="reports-heading">
+            <span aria-hidden="true">{reportingOnly ? "01" : "03"} / </span>Collected reporting
+          </h2>
           <span>
             {reports.length} {reports.length === 1 ? "report" : "reports"} · 12h
             {reports.length > 0 && !hasScores && (
@@ -516,22 +576,46 @@ export default function NewsDesk() {
         )}
       </section>
       {feed && (
-        <details className="coverage-details">
-          <summary>Collection coverage & limits</summary>
-          <p>
-            {feed.coverage.sources_ok} of {feed.coverage.source_checks} news source checks
-            succeeded. {feed.coverage.scored_matches} scored company matches,{" "}
-            {feed.coverage.pending_matches} unscored matches, {feed.coverage.quotes} retained stock
-            observations. Scoring {feed.coverage.scoring}.
-          </p>
-          {feed.coverage.notes.map((note) => (
-            <p key={note}>{note}</p>
-          ))}
-          <p>
-            Evidence expires after twelve hours. Refresh reads saved data and does not run
-            collection or AI analysis.
-          </p>
-        </details>
+        <section className="desk-coverage" aria-label="Collection coverage">
+          <dl>
+            <div>
+              <dt>Source checks</dt>
+              <dd
+                className={
+                  feed.coverage.sources_ok < feed.coverage.source_checks ? "loss" : undefined
+                }
+              >
+                {feed.coverage.sources_ok}/{feed.coverage.source_checks}
+              </dd>
+            </div>
+            <div>
+              <dt>Quotes</dt>
+              <dd>{feed.coverage.quotes}</dd>
+            </div>
+            <div>
+              <dt>AI scored</dt>
+              <dd>{feed.coverage.scored_matches}</dd>
+            </div>
+            <div>
+              <dt>Unrated</dt>
+              <dd>{feed.coverage.pending_matches}</dd>
+            </div>
+          </dl>
+          <details className="coverage-details">
+            <summary>Collection coverage & limits</summary>
+            <p>
+              AI scoring · {feed.coverage.scoring}. Scored and unrated counts refer to company
+              matches.
+            </p>
+            {feed.coverage.notes.map((note) => (
+              <p key={note}>{note}</p>
+            ))}
+            <p>
+              Evidence expires after twelve hours. Refresh reads saved data and does not run
+              collection or AI analysis.
+            </p>
+          </details>
+        </section>
       )}
     </>
   );

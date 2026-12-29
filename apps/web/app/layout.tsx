@@ -9,11 +9,11 @@ export const metadata: Metadata = {
   alternates: { canonical: "/" },
   icons: {
     icon: [
-      { url: "/brand/newsbeat-32.png?v=press1", sizes: "32x32" },
-      { url: "/favicon.ico?v=press1", sizes: "16x16 32x32 48x48 64x64" },
-      { url: "/brand/newsbeat.svg?v=press1", type: "image/svg+xml", sizes: "any" },
+      { url: "/brand/newsbeat-32.png?v=terminal1", sizes: "32x32" },
+      { url: "/favicon.ico?v=terminal1", sizes: "16x16 32x32 48x48 64x64" },
+      { url: "/brand/newsbeat.svg?v=terminal1", type: "image/svg+xml", sizes: "any" },
     ],
-    apple: "/apple-touch-icon.png?v=press1",
+    apple: "/apple-touch-icon.png?v=terminal1",
   },
   openGraph: {
     type: "website",
@@ -44,7 +44,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         <link
           rel="preload"
-          href="/fonts/geist-latin.woff2"
+          href="/fonts/geist-mono-latin.woff2"
           as="font"
           type="font/woff2"
           crossOrigin="anonymous"
@@ -57,12 +57,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <Header />
         {children}
         <footer className="site-footer shell">
-          <div>
-            <a className="footer-name" href="/">
-              Newsbeat
-            </a>
-            <span>U.S. company news</span>
-          </div>
+          <span>
+            NEWSBEAT <b>/</b> U.S. EQUITIES
+          </span>
           <div className="footer-links">
             <a href="/about">Methodology</a>
             <a href="/developers">Feed API</a>
@@ -71,7 +68,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               Source code ↗
             </a>
           </div>
-          <p>Times in UTC. Company matches may contain errors.</p>
+          <p>Times in UTC · Verify matches with the publisher.</p>
         </footer>
       </body>
     </html>
