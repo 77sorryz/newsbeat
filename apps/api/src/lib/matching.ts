@@ -28,7 +28,22 @@ export function matchStocks(title: string): Stock[] {
     const stock = symbols.get(match[1]!);
     if (stock) matches.set(stock.beat_id, stock);
   }
-  let remaining = title;
+  // Remove only the incidental phrase from the alias search. Keep explicit
+  // tickers, other companies and the original reporting intact.
+  let remaining = title
+    .replace(
+      /\b(?:a toast (?:to|for)|(?:champagne|midnight) toast|toast\s*[:–—-]\s*(?:the )?best of bread|toast (?:tribute band|concert))\b/gi,
+      " ",
+    )
+    .replace(
+      /\b(?:(?:events?|concerts?|festivals?|parades?) in|(?:city|town) of|downtown) Corning\b(?!\s+(?:Inc|Incorporated)\b)/gi,
+      " ",
+    );
+  if (/\bMoneyist\b/i.test(title) && /\b(?:letter|reader|column)\b/i.test(title))
+    remaining = remaining.replace(
+      /\b(?:from|by) (?:a )?Walmart (?:worker|employee|cashier)\b/gi,
+      " ",
+    );
   for (const { stock, name, pattern } of aliases) {
     if (!pattern.test(remaining)) continue;
     // The index and its investing strategies are not evidence about Dow Inc.

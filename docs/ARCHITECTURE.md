@@ -1,6 +1,6 @@
 # The news and market core
 
-Three workspaces make one app. `packages/contracts` defines validated evidence and a preserved stock catalog. `apps/api` collects reporting, filters it, scores a bounded set of matches and publishes a snapshot. `apps/web` serves the news desk and landing page.
+Three workspaces make one app. `packages/contracts` defines validated evidence and a preserved stock catalog. `apps/api` collects reporting, filters it, scores a bounded set of matches and publishes a snapshot. `apps/web` serves the news feed, research desk and API examples. The feed reads the latest published edition once per visit or explicit refresh. Search, filters and chart interactions use that response locally. Bookmarks store report IDs in the browser and only display stories still in the current 12-hour window.
 
 ## Collection
 

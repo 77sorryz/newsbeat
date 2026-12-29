@@ -89,6 +89,26 @@ test("company matching rejects fruit, ambiguous common words and longer competin
   assert.ok(matchStocks("NASDAQ:NVDA announces a new AI product").some((s) => s.ticker === "NVDA"));
   assert.ok(matchStocks("NVDA raises guidance for the quarter").some((s) => s.ticker === "NVDA"));
 });
+test("celebrations, local events and advice letters do not create company matches", () => {
+  for (const title of [
+    "Toast: The Best of Bread heats up hits from the ’70s",
+    "A toast to realistic resolutions",
+    "NYE live music, drink specials and champagne toast at midnight",
+    "New Year's Eve events in Corning",
+    "The year's most popular Moneyist letter came from a Walmart worker in his 70s",
+  ]) {
+    assert.deepEqual(matchStocks(title), [], title);
+  }
+});
+test("incidental phrases preserve company developments and explicit tickers", () => {
+  const tickers = (title: string) => matchStocks(title).map((stock) => stock.ticker);
+  assert.deepEqual(tickers("Toast launches new restaurant software"), ["TOST"]);
+  assert.deepEqual(tickers("Investors increase their stakes in Corning"), ["GLW"]);
+  assert.deepEqual(tickers("Corning opens new facility in downtown Corning"), ["GLW"]);
+  assert.deepEqual(tickers("Walmart worker lawsuit grows into a class action"), ["WMT"]);
+  assert.deepEqual(tickers("Toast sponsors concerts in Corning"), ["TOST"]);
+  assert.deepEqual(tickers("A toast to $TOST and NYSE:GLW"), ["TOST", "GLW"]);
+});
 test("reports reject future, expired and unsafe URLs, and duplicate refreshes preserve the first observation", () => {
   const report = fixture().reports[0]!;
   assert.equal(

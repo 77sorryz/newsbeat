@@ -7,7 +7,7 @@ The complete product before the core reset is saved at commit `e6a2860e080e90d94
 
 It includes the former exchange and prediction-market integrations, social collection, analyzer, paper trading, UI, documentation and tests. Published history was retained.
 
-The main branch now keeps the Google News collector, original stock identities, stock snapshot parsing, validated TypeSafe transport, conditional snapshot publishing, a stock research desk and a basic landing page. There is no automatic collector schedule.
+The main branch now keeps the Google News collector, original stock identities, stock snapshot parsing, validated TypeSafe transport, conditional snapshot publishing, a stock research desk and a news feed with company and publisher filters. There is no automatic collector schedule.
 
 To inspect the archive locally without changing the current checkout, fetch the tag and create a separate worktree.
 

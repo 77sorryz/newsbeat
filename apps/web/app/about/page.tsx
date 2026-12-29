@@ -21,9 +21,9 @@ export default function About() {
       </p>
       <h2>AI scores describe evidence.</h2>
       <p>
-        TypeSafe AI checks identity, relevance, novelty, materiality and the direction of a
-        development. Signals require at least 0.90 identity, 0.65 relevance and 0.40 materiality.
-        These semantic scores are not calibrated probabilities of a price change.
+        When enabled, TypeSafe AI checks identity, relevance, novelty, materiality and the direction
+        of a development. Signals require at least 0.90 identity, 0.65 relevance and 0.40
+        materiality. These semantic scores are not calibrated probabilities of a price change.
       </p>
       <h2>Early is a measured condition.</h2>
       <p>
@@ -38,15 +38,19 @@ export default function About() {
         old. Older measurements show their original timestamps. The app does not infer a live price
         from an old observation.
       </p>
-      <h2>The collector has an explicit switch.</h2>
+      <h2>How updates work</h2>
       <p>
-        The core ships with no scheduled jobs. Opening a page reads a saved snapshot and never
-        starts collection or inference. Collection and paid AI scoring each require an operator to
-        enable them.
+        An editor publishes each batch manually. Refresh checks for the newest batch. Story times
+        come from publishers and appear in UTC. The activity chart counts stories by publication
+        time in the selected window ending at the last update.
       </p>
       <p>
-        Collection coverage is bounded. Not every company or publisher is checked on each pass.
-        Headlines near price changes may be unrelated, and no signal guarantees a trade outcome.
+        Bookmarks live in this browser. Stories disappear from Saved when they expire. The
+        illustrations represent industries and may differ from the products in the articles.
+      </p>
+      <p>
+        Coverage varies. Not every company or publisher is checked on each pass. Headlines near
+        price changes may be unrelated, and no signal guarantees a trade outcome.
       </p>
       <a className="primary-button" href="/app">
         Go to the desk ↗

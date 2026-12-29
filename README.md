@@ -1,7 +1,7 @@
 <h1 align="center">newsbeat.</h1>
 <p align="center"><strong>Ask what happened. Know what matters.</strong></p>
 <p align="center">An open-source engine connecting developing company news to stock market signals.</p>
-<p align="center"><a href="examples/README.md">Run an example</a> · <a href="docs/USAGE.md">Use the engine</a> · <a href="docs/ARCHITECTURE.md">Architecture</a> · <a href="https://news-beat.vercel.app/app">News desk</a></p>
+<p align="center"><a href="examples/README.md">Run an example</a> · <a href="docs/USAGE.md">Use the engine</a> · <a href="docs/ARCHITECTURE.md">Architecture</a> · <a href="https://news-beat.vercel.app/">Market news</a> · <a href="https://news-beat.vercel.app/developers">Feed API</a></p>
 <p align="center"><a href="https://github.com/thepeternemec/newsbeat/actions/workflows/ci.yml"><img src="https://github.com/thepeternemec/newsbeat/actions/workflows/ci.yml/badge.svg" alt="Core checks" /></a> · <a href="LICENSE">MIT licensed</a></p>
 
 A company changes its guidance. A product is recalled. A major contract is announced. The useful question is what that development means for the company and how the market is responding.
@@ -109,7 +109,7 @@ The same endpoints are mounted in the web app. Every feed includes its coverage 
 | `apps/api/src/lib/scoring.ts`  | The questions sent to TypeSafe AI                   |
 | `apps/api/src/lib/signals.ts`  | Finding selection and measured market context       |
 | `packages/contracts/src/`      | Validated feed schemas and company catalog          |
-| `apps/web/`                    | Basic landing page and news desk                    |
+| `apps/web/`                    | News feed, company research and API examples        |
 | `examples/`                    | Runnable examples and behavior checks               |
 
 ```sh

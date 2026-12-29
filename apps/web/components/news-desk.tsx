@@ -1,7 +1,9 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { FeedSchema, type Feed, type Signal } from "@rarebird/contracts";
+import { usePublishedFeed } from "./use-published-feed";
+import { STOCKS, type Signal } from "@rarebird/contracts";
 
+const companies = new Map(STOCKS.map((stock) => [stock.beat_id, stock]));
 const label = { developing: "Developing", market_move: "Measured move", news_watch: "News watch" };
 const time = (value: string) =>
   new Date(value).toLocaleString("en-GB", {
@@ -14,12 +16,7 @@ const time = (value: string) =>
 const signed = (value: number) => `${value >= 0 ? "+" : ""}${value.toFixed(2)}%`;
 type StockResult = { beat_id: string; ticker: string; label: string };
 export default function NewsDesk() {
-  const [feed, setFeed] = useState<Feed | null>(null),
-    [failed, setFailed] = useState(false),
-    [loading, setLoading] = useState(true);
-  const [revision, setRevision] = useState(0),
-    [now, setNow] = useState(0),
-    [filter, setFilter] = useState("all");
+  const [filter, setFilter] = useState("all");
   const [selected, setSelected] = useState<string | null>(null),
     [stock, setStock] = useState<string | null>(null);
   const [query, setQuery] = useState(""),
@@ -41,71 +38,7 @@ export default function NewsDesk() {
     setInitialized(true);
     return () => searchController.current?.abort();
   }, []);
-  useEffect(() => {
-    if (!initialized) return;
-    const controller = new AbortController();
-    let alive = true;
-    setLoading(true);
-    setFailed(false);
-    setFeed(null);
-    setSelected(null);
-    fetch("/api/feed" + (stock ? "?symbol=" + encodeURIComponent(stock) : ""), {
-      signal: controller.signal,
-    })
-      .then(async (response) => {
-        if (!response.ok) throw new Error("feed_unavailable");
-        return FeedSchema.parse(await response.json());
-      })
-      .then((data) => {
-        if (alive) {
-          setFeed(data);
-          setNow(Date.now());
-        }
-      })
-      .catch((error) => {
-        if (alive && error.name !== "AbortError") setFailed(true);
-      })
-      .finally(() => {
-        if (alive) setLoading(false);
-      });
-    return () => {
-      alive = false;
-      controller.abort();
-    };
-  }, [revision, stock, initialized]);
-  // Expire evidence locally. Page views and expiry never start inference or provider requests.
-  useEffect(() => {
-    if (!feed) return;
-    const deadlines = [
-      feed.expires_at,
-      feed.generated_at
-        ? new Date(Date.parse(feed.generated_at) + 17 * 60_000).toISOString()
-        : null,
-      ...feed.reports.map((r) =>
-        new Date(Date.parse(r.published_at) + 12 * 3600_000).toISOString(),
-      ),
-      ...feed.signals.map((s) => s.expires_at),
-      ...feed.signals.map((s) => new Date(Date.parse(s.published_at) + 3600_000).toISOString()),
-      ...feed.signals.map((s) =>
-        s.market.quote
-          ? new Date(Date.parse(s.market.quote.observed_at) + 17 * 60_000).toISOString()
-          : null,
-      ),
-    ]
-      .flatMap((value) => (value ? [Date.parse(value)] : []))
-      .filter((at) => at > now);
-    const timer = deadlines.length
-      ? setTimeout(() => setNow(Date.now()), Math.max(1, Math.min(...deadlines) - Date.now() + 1))
-      : undefined;
-    const visible = () => {
-      if (document.visibilityState === "visible") setNow(Date.now());
-    };
-    document.addEventListener("visibilitychange", visible);
-    return () => {
-      clearTimeout(timer);
-      document.removeEventListener("visibilitychange", visible);
-    };
-  }, [feed, now]);
+  const { feed, loading, failed, now, refresh } = usePublishedFeed(stock, initialized);
   const available =
     feed?.signals
       .filter((s) => Date.parse(s.expires_at) > now)
@@ -138,6 +71,7 @@ export default function NewsDesk() {
     setSearchError("");
     setQuery(symbol ?? "");
     setStock(symbol);
+    setSelected(null);
     setFilter("all");
     window.history.replaceState(
       null,
@@ -202,16 +136,22 @@ export default function NewsDesk() {
     <>
       <div className="desk-heading">
         <div>
-          <p className="eyebrow">News + market context</p>
           <h1>
-            The news desk<span>.</span>
+            {stock ? (STOCKS.find((s) => s.ticker === stock)?.label ?? stock) : "Company research"}
           </h1>
-          <p>Developing company stories, with the evidence and market response in view.</p>
+          <p>
+            {stock
+              ? "Recent reporting and available stock observations for " + stock + "."
+              : "Search by company name or ticker to review recent reports and market reactions."}
+          </p>
         </div>
         <button
           className="secondary-button"
           disabled={loading}
-          onClick={() => setRevision((n) => n + 1)}
+          onClick={() => {
+            setSelected(null);
+            refresh();
+          }}
           aria-label="Refresh saved snapshot"
         >
           {loading ? "Reading…" : "Refresh snapshot"} <span aria-hidden="true">↻</span>
@@ -229,7 +169,7 @@ export default function NewsDesk() {
                 : "No collection published"}
         </span>
         <span>
-          {feed?.coverage.collection_enabled ? "Collection enabled" : "Collector paused"}
+          {feed?.coverage.collection_enabled ? "Collection enabled" : "Manual collection"}
           {feed?.coverage.scoring_enabled ? " · AI scoring enabled" : " · AI scoring off"}
         </span>
       </div>
@@ -328,7 +268,7 @@ export default function NewsDesk() {
                     ? "News is being collected. TypeSafe AI scoring is off, so reports are listed below without an AI signal."
                     : "A signal needs accepted company evidence. Missing scores or market observations are shown as gaps."}
               </p>
-              <a href="/#example">See a sample signal →</a>
+              <a href="/developers#example">See a sample signal →</a>
             </div>
           ) : (
             signals.map((signal) => (
@@ -523,9 +463,8 @@ export default function NewsDesk() {
           </span>
         </div>
         <p className="reports-intro">
-          {reportingOnly && "No qualifying signals in this snapshot. "}
-          These headlines matched company names in the last 12 hours. Open a headline to check the
-          original reporting.
+          Headlines from the past 12 hours. Select a ticker to focus on one company or a headline to
+          open the original story.
         </p>
         {reports.length ? (
           <ul>
@@ -535,9 +474,28 @@ export default function NewsDesk() {
                   {report.source}
                   <small>{time(report.published_at)}</small>
                 </span>
-                <a href={report.url} target="_blank" rel="noreferrer">
-                  {report.title} <span aria-hidden="true">↗</span>
-                </a>
+                <div className="research-headline">
+                  <div className="research-symbols">
+                    {report.candidates.map((id) => {
+                      const company = companies.get(id);
+                      return (
+                        company && (
+                          <button
+                            type="button"
+                            key={id}
+                            aria-pressed={stock === company.ticker}
+                            onClick={() => choose(stock === company.ticker ? null : company.ticker)}
+                          >
+                            {company.ticker}
+                          </button>
+                        )
+                      );
+                    })}
+                  </div>
+                  <a href={report.url} target="_blank" rel="noreferrer">
+                    {report.title} <span aria-hidden="true">↗</span>
+                  </a>
+                </div>
                 <span className="report-state">
                   {Object.keys(report.scores).length ? "Scored" : "Unscored"}
                 </span>

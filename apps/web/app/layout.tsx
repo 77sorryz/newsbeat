@@ -26,7 +26,7 @@ export const metadata: Metadata = {
         url: "/opengraph-image",
         width: 1200,
         height: 630,
-        alt: "Newsbeat — News in. Signals out.",
+        alt: SITE_TITLE,
       },
     ],
   },
@@ -61,19 +61,17 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <a className="footer-name" href="/">
               newsbeat
             </a>
-            <span>Open-source market intelligence</span>
+            <span>U.S. company news</span>
           </div>
           <div className="footer-links">
-            <a href="/about">Method & limits</a>
+            <a href="/about">Methodology</a>
+            <a href="/developers">Feed API</a>
             <a href="mailto:hello@rarebird.network">Contact</a>
             <a href="https://github.com/thepeternemec/newsbeat" target="_blank" rel="noreferrer">
               Source code ↗
             </a>
           </div>
-          <p>
-            Research information. Evidence scores describe reporting and do not predict investment
-            returns.
-          </p>
+          <p>Headlines link to their publishers. Ticker matches can be wrong.</p>
         </footer>
       </body>
     </html>

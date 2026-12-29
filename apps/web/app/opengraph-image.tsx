@@ -34,14 +34,14 @@ export default function Image() {
           style={{
             display: "flex",
             flexDirection: "column",
-            fontSize: 110,
+            fontSize: 88,
             fontWeight: 700,
             lineHeight: 1.04,
             letterSpacing: -6,
           }}
         >
-          <div>News in.</div>
-          <div style={{ color: accent }}>Signals out.</div>
+          <div>Company news.</div>
+          <div style={{ color: accent }}>By ticker.</div>
         </div>
         <div style={{ display: "flex", alignItems: "center", height: 270 }}>
           {[30, 76, 45, 130, 220, 116, 270, 182, 72, 126, 60, 30].map((height, index) => (
@@ -62,7 +62,7 @@ export default function Image() {
           fontSize: 26,
         }}
       >
-        Open-source market intelligence for U.S. stocks
+        Source-linked reporting on U.S. stocks
       </div>
     </div>,
     size,

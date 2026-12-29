@@ -1,11 +1,11 @@
-import { test, expect } from "@playwright/test";
-import { STOCKS } from "@rarebird/contracts";
+import { test, expect, type Page } from "@playwright/test";
+import { STOCKS, type Report } from "@rarebird/contracts";
 import { buildFeed } from "@rarebird/api";
 import { emptyMemory, iso, RETENTION_MS } from "../../api/src/lib/memory";
 import { makeReport } from "../../api/src/lib/matching";
 const NOW = Date.parse("2026-12-28T12:00:00.000Z"),
   stock = STOCKS.find((s) => s.ticker === "AAPL")!;
-function feed() {
+function feed(...extra: Report[]) {
   const memory = emptyMemory(),
     report = makeReport(
       "Apple raises guidance after iPhone demand update",
@@ -27,7 +27,7 @@ function feed() {
     sequence: 1,
   };
   memory.generated_at = iso(NOW);
-  memory.reports = [report];
+  memory.reports = [report, ...extra];
   memory.quotes[stock.beat_id] = {
     beat_id: stock.beat_id,
     symbol: "AAPL",
@@ -63,21 +63,167 @@ test.beforeEach(async ({ page }) => {
       : route.abort(),
   );
 });
-async function fits(page: import("@playwright/test").Page) {
+async function fits(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
   );
 }
-test("landing describes company news and points to the core desk", async ({ page }) => {
+
+async function openEdition(page: Page) {
+  const snapshot = feed(
+    makeReport(
+      "Ford recalls trucks after a safety review",
+      "https://example.test/ford",
+      "TEST ONLY Motor Report",
+      iso(NOW - 4 * 3600000),
+      NOW - 3 * 3600000,
+    )!,
+  );
+  const requests: string[] = [];
+  await page.route("**/api/**", (route) => {
+    const req = route.request();
+    const url = new URL(req.url());
+    requests.push(req.method() + " " + url.pathname + url.search);
+    return route.fulfill({ json: snapshot });
+  });
   await page.goto("/");
-  const main = page.getByRole("main");
-  await expect(main.getByRole("heading", { level: 1 })).toHaveText(/News\s+in\.\s*Signals\s+out\./);
-  await expect(main.getByRole("link", { name: "Open news desk" })).toHaveAttribute("href", "/app");
-  await expect(main.getByRole("link", { name: "Get the feed" })).toHaveAttribute("href", "#feed");
+  await expect(page.getByRole("article")).toHaveCount(2);
+  return requests;
+}
+
+test("the homepage leads with the latest reporting, original links and measured signals", async ({
+  page,
+}) => {
+  const requests = await openEdition(page);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Market news");
+  const lead = page.getByRole("article").first();
+  await expect(lead.getByRole("link", { name: /Apple raises guidance/ })).toHaveAttribute(
+    "href",
+    "https://example.test/article",
+  );
+  await expect(lead).toContainText("TEST ONLY Publisher");
+  await expect(lead.locator("time")).toHaveAttribute("datetime", iso(NOW - 600000));
+  await expect(lead.getByRole("link", { name: "View signal" })).toHaveAttribute(
+    "href",
+    "/app?stock=AAPL",
+  );
+  const second = page.getByRole("article").last();
+  await expect(second.getByRole("link", { name: /Ford recalls/ })).toHaveAttribute(
+    "href",
+    "https://example.test/ford",
+  );
+  await expect(second.getByRole("link", { name: "F", exact: true })).toHaveAttribute(
+    "href",
+    "/app?stock=F",
+  );
+  await expect(second.getByRole("link", { name: "View signal" })).toHaveCount(0);
   await expect(page.locator("body")).not.toContainText(
-    /Polymarket|Kalshi|Hyperliquid|airdrop|paper trading/i,
+    /Polymarket|Kalshi|Hyperliquid|airdrop|paper trading|Synthetic example/i,
   );
   await fits(page);
+  expect(requests).toEqual(["GET /api/feed"]);
+});
+
+test("ticker search, company and source filters use the same local edition", async ({ page }) => {
+  const requests = await openEdition(page);
+  const search = page.getByRole("textbox", { name: "Search stories, companies or tickers" });
+  await page.keyboard.press("/");
+  await expect(search).toBeFocused();
+  await search.fill("$F");
+  const stories = page.getByRole("article");
+  await expect(stories).toHaveCount(1);
+  await expect(stories).toContainText("Ford recalls");
+  await search.press("Escape");
+  await expect(stories).toHaveCount(2);
+
+  if (page.viewportSize()!.width > 720) {
+    const side = page.getByRole("complementary", { name: "Edition overview" });
+    await expect(side).toContainText("2 stories in 12 hours");
+    await side.getByRole("button", { name: "3h" }).click();
+    await expect(side).toContainText("1 story in 3 hours");
+    await side.getByRole("button", { name: /AAPL/ }).click();
+  } else {
+    await page.getByLabel("Filter by company").selectOption("AAPL");
+  }
+  await expect(stories).toHaveCount(1);
+  await expect(stories).toContainText("Apple raises guidance");
+  await page.getByLabel("Filter by source").selectOption("TEST ONLY Motor Report");
+  await expect(stories).toHaveCount(0);
+  await expect(page.getByText(/No headlines match/)).toBeVisible();
+  await fits(page);
+  await page.getByRole("button", { name: "Clear filters" }).click();
+  await expect(stories).toHaveCount(2);
+  expect(requests).toEqual(["GET /api/feed"]);
+});
+
+test("saved stories can be viewed and removed without another request", async ({ page }) => {
+  const requests = await openEdition(page);
+  await page.getByRole("button", { name: /^Save Ford recalls/ }).click();
+  await page.getByRole("link", { name: "Saved", exact: true }).click();
+  await expect(page).toHaveURL(/#saved$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Saved stories");
+  await expect(page.getByRole("article")).toHaveCount(1);
+  const remove = page.getByRole("button", { name: /^Unsave Ford recalls/ });
+  await expect(remove).toHaveAttribute("aria-pressed", "true");
+  await remove.click();
+  await expect(page.getByRole("heading", { name: "No saved stories yet." })).toBeVisible();
+  await fits(page);
+  await page.getByRole("link", { name: "Back to news feed" }).click();
+  await expect(page.getByRole("article")).toHaveCount(2);
+  await expect(page.getByRole("button", { name: /^Save Ford recalls/ })).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
+  expect(requests).toEqual(["GET /api/feed"]);
+});
+
+test("failed refreshes and rate limits clear prior headlines and wait for an explicit retry", async ({
+  page,
+}) => {
+  await page.clock.install({ time: NOW });
+  let reads = 0;
+  await page.route("**/api/feed", (route) => {
+    reads++;
+    if (reads === 2)
+      return route.fulfill({
+        status: 429,
+        contentType: "text/html",
+        body: "<h1>Access checkpoint</h1>",
+      });
+    if (reads === 3) return route.fulfill({ status: 503, json: { error: "feed_unavailable" } });
+    return route.fulfill({ json: feed() });
+  });
+  await page.goto("/");
+  await expect(page.getByRole("article")).toHaveCount(1);
+  await page.getByRole("button", { name: "Refresh news feed" }).click();
+  const retry = page.getByRole("button", { name: "Try again" });
+  await expect(retry).toBeVisible();
+  await expect(page.getByRole("article")).toHaveCount(0);
+  await expect(page.getByRole("main")).not.toContainText(
+    /Access checkpoint|Apple raises guidance|NVDA/,
+  );
+  await page.clock.fastForward(60000);
+  expect(reads).toBe(2);
+  await retry.click();
+  await expect(page.getByRole("heading", { name: /feed couldn.t load/i })).toBeVisible();
+  await expect(page.getByRole("article")).toHaveCount(0);
+  await retry.click();
+  await expect(page.getByRole("article")).toHaveCount(1);
+  expect(reads).toBe(4);
+});
+
+test("each homepage story expires at its own publication deadline without polling", async ({
+  page,
+}) => {
+  await page.clock.install({ time: NOW });
+  const requests = await openEdition(page);
+  await page.clock.fastForward(8 * 3600000 + 1);
+  await expect(page.getByRole("article")).toHaveCount(1);
+  await expect(page.getByRole("article")).toContainText("Apple raises guidance");
+  await page.clock.fastForward(4 * 3600000 + 1);
+  await expect(page.getByRole("article")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "This edition has expired." })).toBeVisible();
+  expect(requests).toEqual(["GET /api/feed"]);
 });
 test("the feed console reads one saved snapshot only when requested", async ({ page }) => {
   const requests: string[] = [];
@@ -88,8 +234,8 @@ test("the feed console reads one saved snapshot only when requested", async ({ p
     requests.push(`${request.method()} ${url.pathname}${url.search}`);
     return route.fulfill({ json: snapshot });
   });
-  await page.goto("/");
-  await page.getByRole("main").getByRole("link", { name: "Get the feed" }).click();
+  await page.goto("/developers");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Newsbeat API");
   const panel = page.locator("#feed");
   await expect(panel.getByRole("button", { name: "cURL", exact: true })).toHaveAttribute(
     "aria-pressed",
@@ -119,7 +265,7 @@ test("the feed console distinguishes an unpublished snapshot from a failed read"
     if (reads === 1) return route.fulfill({ json: empty });
     return route.fulfill({ contentType: "text/html", body: "<html>Access checkpoint</html>" });
   });
-  await page.goto("/");
+  await page.goto("/developers#feed");
   const panel = page.locator("#feed");
   const run = panel.getByRole("button", { name: "Run request" });
   await run.click();
@@ -140,7 +286,7 @@ test("a failed request clears the previous finding in the feed console", async (
       reads === 1 ? { json: snapshot } : { status: 503, json: { error: "feed_unavailable" } },
     );
   });
-  await page.goto("/");
+  await page.goto("/developers#feed");
   const panel = page.locator("#feed");
   const run = panel.getByRole("button", { name: "Run request" });
   await run.click();
@@ -167,6 +313,33 @@ test("a news-only snapshot leads with reporting while scoring is paused", async 
   await expect(page.getByRole("group", { name: "Filter signals" })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Market attention" })).toHaveCount(0);
   await expect(page.getByRole("search")).toBeVisible();
+  await fits(page);
+});
+test("a news-only feed links the research view to exact tickers and back", async ({ page }) => {
+  const snapshot = feed();
+  snapshot.signals = [];
+  snapshot.reports[0]!.scores = {};
+  snapshot.coverage.scoring = "disabled";
+  snapshot.coverage.scored_matches = 0;
+  const calls: string[] = [];
+  await page.route("**/api/feed**", (route) => {
+    calls.push(new URL(route.request().url()).search);
+    return route.fulfill({ json: snapshot });
+  });
+  await page.goto("/app");
+  await page.getByRole("button", { name: "AAPL", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Apple");
+  await expect(page).toHaveURL(/\/app\?stock=AAPL$/);
+  await expect(page.getByRole("button", { name: "AAPL", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await page.getByRole("button", { name: "Show all companies" }).click();
+  await expect(page.getByRole("button", { name: "AAPL", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
+  expect(calls).toEqual(["", "?symbol=AAPL", ""]);
   await fits(page);
 });
 test("a finding shows original evidence and measured response without model calls", async ({
@@ -239,7 +412,9 @@ test("the public sitemap and links expose only the core product", async ({ page,
   await fits(page);
   const map = await request.get("/sitemap.xml");
   expect(map.status()).toBe(200);
-  expect((await map.text()).match(/<loc>/g)).toHaveLength(3);
+  const xml = await map.text();
+  expect(xml.match(/<loc>/g)).toHaveLength(4);
+  expect(xml).toContain("/developers</loc>");
   for (const path of [
     "/app/markets",
     "/app/analyze",
@@ -252,30 +427,6 @@ test("the public sitemap and links expose only the core product", async ({ page,
     expect((await request.get(path)).status()).toBe(404);
 });
 
-test("the globe respects reduced motion and can be played and paused", async ({ page }) => {
-  await page.goto("/");
-  const play = page.getByRole("button", { name: "Play globe animation" });
-  const pause = page.getByRole("button", { name: "Pause globe animation" });
-  const frame = () =>
-    page.locator("canvas").evaluate((canvas) => (canvas as HTMLCanvasElement).toDataURL());
-  await expect(play).toBeVisible();
-  await expect.poll(async () => (await frame()).length).toBeGreaterThan(20000);
-  const reduced = await frame();
-  await play.click();
-  await expect(pause).toBeVisible();
-  await expect.poll(async () => (await frame()) !== reduced).toBe(true);
-  await pause.click();
-  await expect(play).toBeVisible();
-  const stopped = await frame();
-  await page.evaluate(
-    () =>
-      new Promise<void>((resolve) =>
-        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-      ),
-  );
-  expect((await frame()) === stopped).toBe(true);
-});
-
 test("code copies without a shell prompt or a feed request", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   let reads = 0;
@@ -283,7 +434,7 @@ test("code copies without a shell prompt or a feed request", async ({ page, cont
     reads++;
     return route.abort();
   });
-  await page.goto("/");
+  await page.goto("/developers#feed");
   const panel = page.locator("#feed");
   for (const language of ["cURL", "JavaScript", "Python"]) {
     await panel.getByRole("button", { name: language, exact: true }).click();
@@ -312,7 +463,7 @@ test("section navigation works at every width, including Escape on mobile", asyn
     await expect(menu).toBeHidden();
   }
   await page.getByRole("navigation").getByRole("link", { name: "How it works" }).click();
-  await expect(page).toHaveURL(/#approach$/);
+  await expect(page).toHaveURL(/\/about$/);
   await expect(page.getByRole("navigation")).toBeVisible({ visible: !mobile });
   await fits(page);
 });
@@ -323,7 +474,7 @@ test("the offline trace and JSON agree without hitting the feed", async ({ page 
     reads++;
     return route.abort();
   });
-  await page.goto("/#example");
+  await page.goto("/developers#example");
   const demo = page.locator("#example");
   await expect(demo).toContainText("Synthetic example");
   await expect(demo).toContainText("0.10%");
@@ -343,7 +494,7 @@ test("a host checkpoint never retries or shows made-up findings", async ({ page 
     reads++;
     return route.fulfill({ status: 429, contentType: "text/html", body: "<h1>Checkpoint</h1>" });
   });
-  await page.goto("/#feed");
+  await page.goto("/developers#feed");
   const api = page.locator("#feed");
   await api.getByRole("button", { name: "Run request" }).click();
   await expect(api).toContainText("host limited this request");
