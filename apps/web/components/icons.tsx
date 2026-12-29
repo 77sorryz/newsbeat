@@ -17,6 +17,7 @@ const paths = {
   copy: "M9 9h12v12H9zM15 5V3H3v12h2",
   check: "m4 12 5 5L20 6",
   terminal: "m3 5 7 7-7 7m10 0h8",
+  pause: "M8 5v14M16 5v14",
   play: "M6 3.5v17l14-8.5z",
   close: "M5 5l14 14m0-14L5 19",
   menu: "M3 8h18M3 16h18",

@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import type { Report } from "@rarebird/contracts";
+import styles from "./terminal-activity.module.css";
 
 const HOUR = 3600000;
 const clock = (ms: number) => new Date(ms).toISOString().slice(11, 16);
@@ -72,7 +73,8 @@ export default function Activity({ reports, at }: { reports: Report[]; at: numbe
           </span>
         </div>
         <div
-          className="chart-plot"
+          key={`${at}:${hours}`}
+          className={`chart-plot ${styles.plot}`}
           role="img"
           aria-label={
             "Cumulative reports and volume per " +
@@ -104,6 +106,7 @@ export default function Activity({ reports, at }: { reports: Report[]; at: numbe
                 />
               ))}
               <path
+                className={total > 0 ? styles.trace : undefined}
                 d={path}
                 fill="none"
                 stroke="var(--accent)"
@@ -111,11 +114,21 @@ export default function Activity({ reports, at }: { reports: Report[]; at: numbe
                 vectorEffect="non-scaling-stroke"
               />
             </svg>
-            {total > 0 && <i className="last-point" style={{ top: y(total) + "%" }} />}
+            {total > 0 && (
+              <i className={`last-point ${styles.point}`} style={{ top: y(total) + "%" }} />
+            )}
           </div>
           <div className="histogram">
             {bins.map((n, i) => (
-              <div key={i} style={{ height: (100 * n) / peak + "%" }} data-active={active === i} />
+              <div
+                key={i}
+                className={n > 0 ? styles.bar : undefined}
+                style={{
+                  height: (100 * n) / peak + "%",
+                  animationDelay: n > 0 ? `calc(var(--sweep) * ${i / count})` : undefined,
+                }}
+                data-active={active === i}
+              />
             ))}
           </div>
           {active !== null && (

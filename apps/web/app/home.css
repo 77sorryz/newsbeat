@@ -136,11 +136,168 @@
   background: var(--warm);
   border-color: var(--blue);
 }
+.headline-tape,
+.tape-loading {
+  height: 34px;
+  margin-bottom: var(--gutter);
+  display: flex;
+  align-items: center;
+  font-size: 13px;
+  border: 1px solid var(--border);
+  background: #0c0c0c;
+  color: var(--muted);
+}
+.tape-label,
+.tape-loading {
+  text-transform: uppercase;
+  padding-inline: 10px;
+  gap: 7px;
+  color: var(--accent);
+}
+.tape-label,
+.headline-tape button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  background: var(--surface);
+}
+.tape-label {
+  border-right: 1px solid var(--border);
+}
+.headline-tape button {
+  width: 40px;
+  color: var(--ink);
+  border-left: 1px solid var(--border);
+}
+.headline-tape button:hover {
+  color: var(--blue);
+  background: var(--warm);
+}
+.tape-window {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.tape-strip {
+  flex: none;
+  min-width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+}
+.tape-story {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding-inline: 17px;
+  border-right: 1px solid var(--line);
+}
+.tape-story b {
+  color: var(--blue);
+}
+.tape-story span {
+  font: 16px/1.1 var(--text);
+  color: var(--accent);
+}
+.wire-placeholder {
+  position: relative;
+  overflow: hidden;
+}
+.wire-placeholder div {
+  padding: 12px;
+  height: 42px;
+  display: grid;
+  align-items: center;
+  gap: 20px;
+  grid-template-columns: 10% 7% 60%;
+  border-bottom: 1px solid var(--rule);
+}
+.wire-placeholder div:nth-child(even) {
+  grid-template-columns: 10% 7% 47%;
+}
+.wire-placeholder i {
+  height: 8px;
+  background: #262626;
+}
+.wire-placeholder i:nth-child(2) {
+  background: #0e2e38;
+}
+.wire-placeholder i:last-child {
+  background: #2b210e;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tape-strip {
+    animation-name: wire-scroll;
+    animation-timing-function: linear;
+    animation-iteration-count: infinite;
+  }
+  .headline-tape[data-paused="true"] .tape-strip,
+  .wire:has(.story-sheet[open]) .tape-strip {
+    animation-play-state: paused;
+  }
+  .wire-placeholder::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent, #ffae1512, transparent);
+    animation: wire-scan 1.2s linear infinite;
+  }
+  .edition-info[data-loading="true"] button svg {
+    animation: wire-spin 1s linear infinite;
+  }
+  .issue-count i i {
+    transform-origin: left;
+    animation: wire-count 480ms ease-out;
+    transition: width 350ms ease-out;
+  }
+}
+@media (hover: hover) {
+  .tape-window:hover .tape-strip {
+    animation-play-state: paused;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tape-window {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .headline-tape button,
+  .tape-strip + .tape-strip {
+    display: none;
+  }
+}
+@keyframes wire-scroll {
+  to {
+    transform: translateX(-100%);
+  }
+}
+@keyframes wire-scan {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+@keyframes wire-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes wire-count {
+  from {
+    transform: scaleX(0);
+  }
+}
+
 .terminal-grid {
   display: grid;
   grid-template-columns: minmax(0, 2.24fr) minmax(344px, 1fr);
-  grid-template-rows: clamp(305px, calc(50dvh - 93px), 435px) minmax(
-      clamp(262px, calc(50dvh - 105px), 377px),
+  grid-template-rows: clamp(305px, calc(50dvh - 108px), 435px) minmax(
+      clamp(262px, calc(50dvh - 130px), 377px),
       auto
     );
   gap: var(--gutter);
@@ -820,7 +977,7 @@ body:has(.story-sheet[open]) {
     padding-block: 7px;
   }
   .terminal-grid:not(.unpopulated) {
-    grid-template-rows: clamp(280px, 43dvh, 350px) minmax(245px, auto);
+    grid-template-rows: clamp(274px, 40dvh, 331px) minmax(245px, auto);
   }
   .term-bar {
     min-height: 33px;
@@ -954,6 +1111,28 @@ body:has(.story-sheet[open]) {
   .wire {
     --gutter: 9px;
     --small: 11px;
+  }
+  .headline-tape,
+  .tape-loading {
+    height: 40px;
+  }
+  .tape-story {
+    gap: 8px;
+    padding-inline: 11px;
+  }
+  .tape-label {
+    padding-inline: 8px;
+    font-size: 12px;
+  }
+  .tape-label svg {
+    display: none;
+  }
+  .snapshot:has(time) b {
+    flex-shrink: 0;
+  }
+  .snapshot {
+    flex-wrap: wrap;
+    row-gap: 0;
   }
   .command-strip {
     display: block;

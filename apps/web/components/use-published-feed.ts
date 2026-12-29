@@ -2,10 +2,14 @@
 import { useEffect, useState } from "react";
 import { FeedSchema, type Feed } from "@rarebird/contracts";
 
-export function usePublishedFeed(stock: string | null = null, initialized = true) {
+export function usePublishedFeed(
+  stock: string | null = null,
+  initialized = true,
+  keepEdition = false,
+) {
   const [feed, setFeed] = useState<Feed | null>(null);
   const [loading, setLoading] = useState(true);
-  const [failed, setFailed] = useState(false);
+  const [problem, setProblem] = useState<"limited" | "unavailable" | null>(null);
   const [revision, setRevision] = useState(0);
   const [now, setNow] = useState(0);
   useEffect(() => {
@@ -13,13 +17,15 @@ export function usePublishedFeed(stock: string | null = null, initialized = true
     const controller = new AbortController();
     let alive = true;
     setLoading(true);
-    setFailed(false);
-    setFeed(null);
+    setProblem(null);
+    // The main wire stays readable during a manual check. Scoped research must clear on symbol changes.
+    if (!keepEdition || stock) setFeed(null);
     const timeout = window.setTimeout(() => controller.abort(), 12000);
     fetch("/api/feed" + (stock ? "?symbol=" + encodeURIComponent(stock) : ""), {
       signal: controller.signal,
     })
       .then(async (response) => {
+        if (response.status === 429) throw new Error("feed_limited");
         if (!response.ok) throw new Error("feed_unavailable");
         return FeedSchema.parse(await response.json());
       })
@@ -29,8 +35,12 @@ export function usePublishedFeed(stock: string | null = null, initialized = true
           setNow(Date.now());
         }
       })
-      .catch(() => {
-        if (alive) setFailed(true);
+      .catch((error: unknown) => {
+        if (!alive) return;
+        setFeed(null);
+        setProblem(
+          error instanceof Error && error.message === "feed_limited" ? "limited" : "unavailable",
+        );
       })
       .finally(() => {
         window.clearTimeout(timeout);
@@ -41,7 +51,7 @@ export function usePublishedFeed(stock: string | null = null, initialized = true
       window.clearTimeout(timeout);
       controller.abort();
     };
-  }, [revision, stock, initialized]);
+  }, [revision, stock, initialized, keepEdition]);
   // Expire evidence locally. Page views and expiry never start inference or provider requests.
   useEffect(() => {
     if (!feed) return;
@@ -76,5 +86,12 @@ export function usePublishedFeed(stock: string | null = null, initialized = true
     };
   }, [feed, now]);
 
-  return { feed, loading, failed, now, refresh: () => setRevision((n) => n + 1) };
+  return {
+    feed,
+    loading,
+    failed: problem !== null,
+    limited: problem === "limited",
+    now,
+    refresh: () => setRevision((n) => n + 1),
+  };
 }

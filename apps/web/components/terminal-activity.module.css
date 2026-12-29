@@ -1,0 +1,34 @@
+@media (prefers-reduced-motion: no-preference) {
+  .plot {
+    --sweep: 640ms;
+  }
+  .trace {
+    animation: reveal var(--sweep) linear;
+  }
+  .bar {
+    transform-origin: bottom;
+    animation: rise 160ms ease-out backwards;
+  }
+  .point {
+    animation: appear 100ms var(--sweep) backwards;
+  }
+}
+
+@keyframes reveal {
+  from {
+    clip-path: inset(-4% 100% -4% -4%);
+  }
+  to {
+    clip-path: inset(-4%);
+  }
+}
+@keyframes rise {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}

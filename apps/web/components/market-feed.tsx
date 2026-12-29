@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { STOCKS, type Report, type Stock, type Signal } from "@rarebird/contracts";
 import { Icon } from "./icons";
 import Activity from "./terminal-activity";
+import HeadlineTape from "./headline-tape";
 import { usePublishedFeed } from "./use-published-feed";
 
 const catalog = new Map(STOCKS.map((s) => [s.beat_id, s]));
@@ -137,7 +138,12 @@ type HeadlineProps = {
 function Headline({ report, index, current, saved, signal, select, toggle }: HeadlineProps) {
   const issuers = companiesFor(report);
   return (
-    <article className="headline-row" data-current={current} data-index={index}>
+    <article
+      className="headline-row"
+      data-report={report.id}
+      data-current={current}
+      data-index={index}
+    >
       <span className="row-index" aria-hidden>
         {pad(index + 1)}
       </span>
@@ -315,7 +321,7 @@ function Detail({
 }
 
 export default function MarketFeed() {
-  const { feed, loading, failed, now, refresh } = usePublishedFeed();
+  const { feed, loading, failed, limited, now, refresh } = usePublishedFeed(null, true, true);
   const [query, setQuery] = useState("");
   const [source, setSource] = useState("");
   const [ticker, setTicker] = useState("");
@@ -329,6 +335,43 @@ export default function MarketFeed() {
   const search = useRef<HTMLInputElement>(null);
   const sheetRef = useRef<HTMLDialogElement>(null);
   const rows = useRef<HTMLDivElement>(null);
+
+  const previousIds = useRef<Set<string> | null>(null);
+  const [updateNote, setUpdateNote] = useState("");
+
+  // Compare editions only. Filtering, sorting, and saving never announce old stories as arrivals.
+  useLayoutEffect(() => {
+    if (!feed) return;
+    const previous = previousIds.current;
+    const ids = new Set(feed.reports.map((report) => report.id));
+    const additions = new Set([...ids].filter((id) => !previous?.has(id)));
+    previousIds.current = ids;
+    if (previous) {
+      setUpdateNote(
+        additions.size === 0
+          ? "No new headlines"
+          : additions.size + (additions.size === 1 ? " new headline" : " new headlines"),
+      );
+    }
+    if (window.matchMedia("(prefers-reduced-motion: no-preference)").matches) {
+      let position = 0;
+      rows.current?.querySelectorAll<HTMLElement>("article[data-report]").forEach((row) => {
+        if (!additions.has(row.dataset.report!)) return;
+        const from = previous
+          ? { backgroundColor: "#885000" }
+          : { opacity: 0.1, transform: "translateY(-4px)" };
+        row.animate?.([from, {}], {
+          duration: previous ? 950 : 270,
+          delay: Math.min(position++, 8) * 52,
+          easing: "ease-out",
+          fill: "backwards",
+        });
+      });
+    }
+    if (!previous) return;
+    const timer = window.setTimeout(() => setUpdateNote(""), 3800);
+    return () => window.clearTimeout(timer);
+  }, [feed]);
 
   function reset() {
     setQuery("");
@@ -402,7 +445,8 @@ export default function MarketFeed() {
   const coverage = feed?.coverage;
   const failedChecks = coverage && coverage.source_checks > coverage.sources_ok;
   const snapshotOld = collected && now - Date.parse(collected) >= 17 * 60_000;
-  const canBrowse = !failed && !loading && !!scope.length;
+  const canBrowse = !!scope.length;
+  const initialLoad = loading && !feed;
   const viewSheet = sheet && !!active;
   function selectIndex(i: number, focus = false) {
     const item = filtered[i];
@@ -586,7 +630,7 @@ export default function MarketFeed() {
             GO <span aria-hidden>↵</span>
           </button>
         </form>
-        <div className="edition-info">
+        <div className="edition-info" data-loading={loading}>
           {coverage && (
             <span className="check-count">
               RSS{" "}
@@ -598,18 +642,20 @@ export default function MarketFeed() {
           <span className="snapshot" role="status">
             <b>
               {loading
-                ? "Reading feed…"
+                ? feed
+                  ? "Checking…"
+                  : "Reading feed…"
                 : failed
                   ? "Feed unavailable"
                   : expired
                     ? "Expired"
                     : !collected
                       ? "No edition"
-                      : snapshotOld
-                        ? "Last batch"
-                        : "Snapshot"}
+                      : updateNote || (snapshotOld ? "Last batch" : "Snapshot")}
             </b>
-            {collected && <time dateTime={collected}>{stamp(collected)}</time>}
+            {collected && (!loading || !canBrowse) && (
+              <time dateTime={collected}>{stamp(collected)}</time>
+            )}
           </span>
           <button
             type="button"
@@ -623,6 +669,22 @@ export default function MarketFeed() {
           </button>
         </div>
       </div>
+      {initialLoad ? (
+        <div className="tape-loading" aria-hidden="true">
+          <Icon name="activity" size={16} /> Reading news wire…
+        </div>
+      ) : canBrowse && filtered.length > 0 ? (
+        <HeadlineTape
+          items={filtered.slice(0, 8).map((report) => ({
+            id: report.id,
+            title: report.title,
+            published_at: report.published_at,
+            symbols: companiesFor(report)
+              .map((stock) => stock.ticker)
+              .join(" / "),
+          }))}
+        />
+      ) : null}
       {failedChecks && (
         <p className="wire-notice">
           Some news may be missing. {coverage.sources_ok} of {coverage.source_checks} RSS requests
@@ -685,7 +747,7 @@ export default function MarketFeed() {
               </button>
             </div>
           )}
-          <div className="headline-scroll" ref={rows}>
+          <div className="headline-scroll" ref={rows} aria-busy={loading}>
             <div className="headline-row terminal-labels">
               <span className="row-index">#</span>
               <button
@@ -703,9 +765,15 @@ export default function MarketFeed() {
               <span>Source</span>
               <Icon name="bookmark" size={14} />
             </div>
-            {loading ? (
-              <div className="wire-empty" aria-hidden>
-                Reading published edition…
+            {initialLoad ? (
+              <div className="wire-placeholder" aria-hidden="true">
+                {[0, 1, 2, 3, 4].map((i) => (
+                  <div key={i}>
+                    <i />
+                    <i />
+                    <i />
+                  </div>
+                ))}
               </div>
             ) : !canBrowse ? (
               <div className="wire-empty">
@@ -720,7 +788,9 @@ export default function MarketFeed() {
                 </h2>
                 <p>
                   {failed
-                    ? "Check your connection and try the published feed again."
+                    ? limited
+                      ? "The host limited this request. Wait a moment, then try again."
+                      : "Check your connection and try the published feed again."
                     : !reports.length
                       ? "The wire covers 12 hours. " +
                         (coverage?.collection_enabled

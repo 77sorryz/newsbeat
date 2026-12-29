@@ -300,6 +300,8 @@ test("failed refreshes and rate limits clear prior headlines and wait for an exp
   await page.getByRole("button", { name: "Refresh news feed" }).click();
   const retry = page.getByRole("button", { name: "Try again" });
   await expect(retry).toBeVisible();
+  await expect(page.locator(".wire-empty")).toContainText("host limited this request");
+  await expect(page.locator(".headline-tape")).toHaveCount(0);
   await expect(page.getByRole("article")).toHaveCount(0);
   await expect(page.getByRole("main")).not.toContainText(
     /Access checkpoint|Apple raises guidance|NVDA/,
@@ -607,4 +609,75 @@ test("a host checkpoint never retries or shows made-up findings", async ({ page 
   await expect(api).not.toContainText(/NVDA|Checkpoint/);
   expect(reads).toBe(1);
   await fits(page);
+});
+
+test("the ticker tracks the wire and pauses without network requests", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  const reads = await openEdition(page);
+  const tape = page.locator(".tape-window");
+  const strip = tape.locator(".tape-strip").first();
+  await expect(strip.locator(".tape-story")).toHaveCount(2);
+  await expect(strip.locator("time").first()).toHaveAttribute("datetime", iso(NOW - 600000));
+  await expect(strip).toContainText("Apple raises guidance");
+  await expect(strip).toHaveCSS("animation-play-state", "running");
+  await page.getByRole("button", { name: "Pause headline ticker" }).click();
+  await expect(strip).toHaveCSS("animation-play-state", "paused");
+  await page.getByLabel("Filter by company").selectOption("F");
+  await expect(strip.locator(".tape-story")).toHaveCount(1);
+  await expect(strip).toContainText("Ford recalls");
+  await expect(strip).not.toContainText("Apple");
+  await page.getByRole("button", { name: "Resume headline ticker" }).click();
+  await expect(strip).toHaveCSS("animation-play-state", "running");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(strip).toHaveCSS("animation-name", "none");
+  await expect(page.getByRole("button", { name: "Pause headline ticker" })).toHaveCount(0);
+  await fits(page);
+  expect(reads).toEqual(["GET /api/feed"]);
+});
+
+test("checking manually retains current stories and reports only genuine additions", async ({
+  page,
+}) => {
+  const update = makeReport(
+    "Ford recalls trucks after a safety review",
+    "https://example.test/ford",
+    "TEST ONLY Motor Report",
+    iso(NOW - 32000),
+    NOW - 1000,
+  )!;
+  let reads = 0;
+  let resolveInitial!: () => void;
+  let resolveUpdate!: () => void;
+  const initial = new Promise<void>((done) => {
+    resolveInitial = done;
+  });
+  const refreshing = new Promise<void>((done) => {
+    resolveUpdate = done;
+  });
+  await page.route("**/api/**", async (route) => {
+    reads++;
+    if (reads === 1) await initial;
+    if (reads === 2) await refreshing;
+    return route.fulfill({ json: reads === 1 ? feed() : feed(update) });
+  });
+  await page.goto("/");
+  const rows = page.getByRole("article");
+  const refresh = page.getByRole("button", { name: "Refresh news feed" });
+  await expect(page.locator(".wire-placeholder")).toBeVisible();
+  await expect(rows).toHaveCount(0);
+  resolveInitial();
+  await expect(rows).toHaveCount(1);
+  await refresh.click();
+  await expect(refresh).toBeDisabled();
+  await expect(rows).toHaveCount(1);
+  await expect(page.locator(".wire-placeholder")).toHaveCount(0);
+  resolveUpdate();
+  await expect(rows).toHaveCount(2);
+  await expect(page.locator(".snapshot")).toContainText("1 new headline");
+  await expect(page.locator(".tape-story").first()).toContainText(update.title);
+  await refresh.click();
+  await expect(page.locator(".snapshot")).toContainText("No new headlines");
+  await expect(rows).toHaveCount(2);
+  await fits(page);
+  expect(reads).toBe(3);
 });
