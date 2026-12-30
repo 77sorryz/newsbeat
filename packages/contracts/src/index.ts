@@ -73,6 +73,8 @@ export const SignalSchema = z.object({
     reaction_start: timestamp.nullable(),
     reaction_end: timestamp.nullable(),
     baseline_at: timestamp.nullable(),
+    baseline_price: z.number().positive().finite().optional(),
+    peak_abs_percent: z.number().finite().nonnegative().optional(),
   }),
 });
 export type Signal = z.infer<typeof SignalSchema>;
@@ -91,9 +93,28 @@ export const FeedSchema = z.object({
     scored_matches: z.number().int().nonnegative(),
     pending_matches: z.number().int().nonnegative(),
     quotes: z.number().int().nonnegative(),
+    price_check: z
+      .object({
+        checked_at: timestamp,
+        requested: z.number().int().nonnegative(),
+        received: z.number().int().nonnegative(),
+        comparable: z.number().int().nonnegative(),
+        quiet: z.number().int().nonnegative(),
+        scored: z.number().int().nonnegative(),
+        status: z.enum([
+          "checked",
+          "unavailable",
+          "no_data",
+          "budget_limit",
+          "scoring_failed",
+          "scoring_off",
+        ]),
+      })
+      .optional(),
     scoring: z.enum(["ready", "partial", "disabled", "unavailable"]),
     notes: z.array(z.string()),
   }),
+  quotes: z.array(QuoteSchema).max(80).optional(),
   signals: z.array(SignalSchema).max(80),
   reports: z.array(ReportSchema).max(100),
 });
