@@ -482,6 +482,22 @@ test("the visible wire picks up an edition once, keeps the selected story and fi
   expect(paths).toEqual(["/api/feed", "/api/feed?since=" + revision]);
 });
 
+test("a late UTC publication lands on the wire just after the minute ends", async ({ page }) => {
+  await page.clock.install({ time: NOW + 56_000 });
+  let reads = 0;
+  await page.route("**/api/feed", (route) =>
+    route.fulfill({ json: scheduledEdition(NOW + 50_000 + 60_000 * reads++) }),
+  );
+  await page.goto("/");
+  const stamp = page.locator(".snapshot time");
+  await expect(stamp).toHaveAttribute("datetime", iso(NOW + 50_000));
+  await page.clock.fastForward(59_000);
+  expect(reads).toBe(1);
+  await page.clock.fastForward(12_000);
+  await expect(stamp).toHaveAttribute("datetime", iso(NOW + 110_000));
+  expect(reads).toBe(2);
+});
+
 test("ticker research follows minute editions with compact updates and keeps the selected finding", async ({
   page,
 }) => {

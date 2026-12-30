@@ -12,14 +12,16 @@ import { currentQuote } from "./stock-observation";
 
 const RETRY_MS = 10 * 60_000;
 
-// Read the shared edition near the end of each UTC minute, after publication.
-// The same read picks up any price updates. Skip a slot we have already seen.
-function nextCheck(feed: Feed, now: number) {
+// Cron can start late in its UTC minute. Read just after the cache rolls
+// over. Skip a redundant initial read, then keep checking every minute
+// so a same-edition price update can arrive even if cron started early.
+function nextCheck(feed: Feed, now: number, background: boolean) {
   if (!feed.coverage.collection_enabled) return 0;
-  const slot = now - (now % NEWS_INTERVAL_MS);
-  const due = slot + 50_000;
+  const offset = 6_000;
+  const slot = Math.floor((now - offset) / NEWS_INTERVAL_MS) * NEWS_INTERVAL_MS;
+  const next = slot + NEWS_INTERVAL_MS + offset;
   const generated = feed.generated_at ? Date.parse(feed.generated_at) : 0;
-  return generated < slot && now < due ? due : due + NEWS_INTERVAL_MS;
+  return !background && generated >= slot ? next + NEWS_INTERVAL_MS : next;
 }
 
 function checked(feed: Feed) {
@@ -128,7 +130,7 @@ export function usePublishedFeed(
           setLastAutomatic(background);
           setNow(at);
           setProblem(null);
-          setDue(nextCheck(accepted, at));
+          setDue(nextCheck(accepted, at, background));
         } catch {
           if (!alive) return;
           if (!background) {
