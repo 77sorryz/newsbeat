@@ -19,6 +19,30 @@ function catalyst(report: Report) {
   ];
   return kinds.find(([pattern]) => pattern.test(report.title))?.[1] ?? "Company development";
 }
+
+const REPORT_LIMIT = 100;
+const FIRST_PAGE = 21;
+
+// Reports are already newest first. Protect the entire first page, then
+// include the latest report for each unseen issuer before filling spare rows.
+function selectReports(rows: Report[], scoped: boolean) {
+  if (rows.length <= REPORT_LIMIT) return rows;
+  if (scoped) return rows.slice(0, REPORT_LIMIT);
+  const selected = new Set<Report>();
+  const covered = new Set<string>();
+  for (const row of rows) {
+    if (selected.size >= FIRST_PAGE && row.candidates.every((id) => covered.has(id))) continue;
+    selected.add(row);
+    for (const id of row.candidates) covered.add(id);
+    if (selected.size === REPORT_LIMIT) break;
+  }
+  for (const row of rows) {
+    if (selected.size === REPORT_LIMIT) break;
+    selected.add(row);
+  }
+  return rows.filter((row) => selected.has(row));
+}
+
 export function buildFeed(
   input: Memory,
   now: number,
@@ -136,6 +160,6 @@ export function buildFeed(
       notes: memory.coverage.notes,
     },
     signals: signals.sort((a, b) => b.priority - a.priority).slice(0, 80),
-    reports: rows.slice(0, 100),
+    reports: selectReports(rows, Boolean(symbol)),
   });
 }

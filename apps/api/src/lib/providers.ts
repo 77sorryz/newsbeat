@@ -1,7 +1,7 @@
 import { STOCKS, type Quote, type Report } from "@rarebird/contracts";
 import { boundedFetch } from "./bounded-fetch.js";
 import { iso, type Memory } from "./memory.js";
-import { makeReport, deduplicate, isCompanyNews } from "./matching.js";
+import { makeReport, deduplicate, developing, isCompanyNews } from "./matching.js";
 import { searchGoogleNews } from "./providers/googlenews.js";
 import { EDGAR_URL, parseFilings } from "./providers/edgar.js";
 import { assertFeedXml, parseFeed } from "./providers/rss.js";
@@ -111,46 +111,80 @@ const companies = [...new Set(labels.values())].filter((name) => !frequent.inclu
 function rotate(names: string[], round: number, size: number) {
   return Array.from({ length: size }, (_, i) => names[(round * size + i) % names.length]!);
 }
-// Use searchable aliases already present in the issuer catalog.
+// The news budget is five requests. EDGAR and a market-wide search run
+// every time. Each half hour includes one publisher read and two extra
+// company groups. Alternate publishers, so each is read once per hour.
+const eventTerms = [
+  [
+    "FDA",
+    "guidance",
+    "merger agreement",
+    "awarded contract",
+    "buyback",
+    "acquisition",
+    "appoints",
+    "quarterly results",
+    "stock offering",
+  ],
+  [
+    "FDA approval",
+    "clinical trial",
+    "wins contract",
+    "recall",
+    "data breach",
+    "agrees to acquire",
+    "supply agreement",
+    "investigation",
+  ],
+  [
+    "raises guidance",
+    "cuts guidance",
+    "buyback",
+    "appoints CEO",
+    "announces acquisition",
+    "enters into",
+    "announces offering",
+    "layoffs",
+  ],
+];
 const searchTerms = new Map([
   ["Alphabet", "Google"],
   ["Ford", "Ford Motor"],
   ["AMD", "Advanced Micro Devices"],
   ["Dow", "Dow Inc"],
+  ["Visa", "Visa Inc"],
+  ["Reliance", "Reliance Steel"],
+  ["Nasdaq", "Nasdaq Inc"],
+  ["Hub", "Hub Group"],
+  ["Bill", "BILL Holdings"],
+  ["Target", "Target Corp"],
+  ["Block", "Block Inc"],
+  ["Fox", "Fox Corp"],
 ]);
-const events = [
-  "agrees to acquire",
-  "merger agreement",
-  "raises guidance",
-  "cuts guidance",
-  "FDA approval",
-  "clinical trial",
-  "wins contract",
-  "buyback",
-  "recall",
-  "data breach",
-  "announces acquisition",
-  "enters into",
-  "quarterly results",
-  "announces offering",
-  "appoints CEO",
-  "supply agreement",
-];
+const companyTerms = (names: string[]) => names.map((name) => searchTerms.get(name) ?? name);
+const regularIds = new Set(STOCKS.filter((s) => !frequent.includes(s.label)).map((s) => s.beat_id));
 
 export function newsPlan(round: number) {
+  const phase = round % 3;
+  const publisher = phase === 0 ? MARKET_FEEDS[Math.floor(round / 3) % MARKET_FEEDS.length]! : null;
+  // Advance exactly by the number of regular issuers already searched.
+  // Never skip names when the publisher takes the fifth slot.
+  const cursor = 168 * Math.floor(round / 3) + [0, 40, 104][phase]!;
   const focus = rotate(frequent, round, 8);
-  const rest = rotate(companies, round, 40);
-  const group = (i: number) =>
-    [...focus.slice(i * 4, i * 4 + 4), ...rest.slice(i * 20, i * 20 + 20)].map(
-      (name) => searchTerms.get(name) ?? name,
-    );
-  return {
-    searches: [events, group(0), group(1)],
-    publisher: MARKET_FEEDS[round % MARKET_FEEDS.length]!,
-  };
+  const rest = Array.from(
+    { length: publisher ? 40 : 64 },
+    (_, i) => companies[(cursor + i) % companies.length]!,
+  );
+  const groups = [
+    companyTerms([...focus.slice(0, 4), ...rest.slice(0, 20)]),
+    companyTerms([...focus.slice(4), ...rest.slice(20, 40)]),
+  ];
+  if (!publisher) groups.push(companyTerms(rest.slice(40)));
+  const events = ["NYSE", "NASDAQ", "SEC filing", ...eventTerms[phase]!];
+  return { searches: [events, ...groups], publisher };
 }
 
-// A manual RSS check cannot reach the stock provider, even if credentials exist.
+// Public feeds only, even when stock provider credentials exist.
 export async function collectNews(
   round: number,
   now: number,
@@ -158,16 +192,26 @@ export async function collectNews(
 ): Promise<Collection> {
   const request = boundedFetch(fetcher, AbortSignal.timeout(45_000));
   const { searches, publisher } = newsPlan(round);
-  const tasks: Array<() => Promise<Report[]>> = searches.map((keywords) => async () => {
+  const tasks: Array<() => Promise<Report[]>> = searches.map((keywords, index) => async () => {
+    const hours = index === 0 ? 1 : 5;
     const articles = await searchGoogleNews(
       keywords,
-      { when: "2h", maxAttempts: 1, requestTimeoutMs: 6000 },
+      { when: hours + "h", maxAttempts: 1, requestTimeoutMs: 6000 },
       request,
     );
     return articles.flatMap((a) => {
-      if (Date.parse(a.dateTime) <= now - 2 * 3600_000 || !isCompanyNews(a.title)) return [];
+      const age = now - Date.parse(a.dateTime);
+      if (!Number.isFinite(age) || age < 0 || age >= hours * 3600_000 || !isCompanyNews(a.title))
+        return [];
       const row = makeReport(a.title, a.url, a.source.title, a.dateTime, now);
-      return row ? [row] : [];
+      if (!row) return [];
+      // Only backfill concrete developments for the less frequently searched pool.
+      if (
+        age >= 2 * 3600_000 &&
+        (!developing(row) || !row.candidates.some((id) => regularIds.has(id)))
+      )
+        return [];
+      return [row];
     });
   });
   async function readXml(url: string) {
@@ -180,21 +224,21 @@ export async function collectNews(
     if (!response.ok) throw new Error("news_source_unavailable");
     return response.text();
   }
-  tasks.push(
-    async () =>
-      parseFilings(await readXml(EDGAR_URL)).flatMap((a) => {
-        const row = makeReport(a.title, a.url, a.publisher, a.published_at, now);
-        return row ? [row] : [];
-      }),
-    async () => {
+  tasks.push(async () =>
+    parseFilings(await readXml(EDGAR_URL)).flatMap((a) => {
+      const row = makeReport(a.title, a.url, a.publisher, a.published_at, now);
+      return row ? [row] : [];
+    }),
+  );
+  if (publisher)
+    tasks.push(async () => {
       const xml = await readXml(publisher.url);
       assertFeedXml(xml);
       return parseFeed(xml, publisher.publisher).flatMap((a) => {
         const row = makeReport(a.title, a.url, a.publisher, a.published_at ?? "", now);
         return row ? [row] : [];
       });
-    },
-  );
+    });
   // Two waves cap concurrency without running one request per company.
   const results: PromiseSettledResult<Report[]>[] = [];
   for (let i = 0; i < tasks.length; i += 3)

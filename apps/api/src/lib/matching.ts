@@ -63,11 +63,25 @@ export function matchStocks(title: string): Stock[] {
   const normalized = remaining.toLowerCase();
   for (const { stock, name, lower, pattern } of aliases) {
     if (!normalized.includes(lower) || !pattern.test(remaining)) continue;
+    // Immigration updates and overseas namesakes routinely share these names.
+    // Require issuer context for a bare name. Explicit symbols were matched above.
+    if (
+      stock.ticker === "V" &&
+      !/\bVisa(?:['’]s|,)?\s+(?:Inc(?:orporated)?|Direct|cards?|payments?|interchange|CEO|CFO|shares|stock|earnings|revenue|profit|guidance|dividend|buyback|reports|posts|acquires|partners|launches|raises|cuts|announces)\b/i.test(
+        title,
+      ) &&
+      !/\b(?:Mastercard|cardholders?|credit cards?|debit cards?|payment network|interchange fees?)\b/i.test(
+        title,
+      )
+    )
+      continue;
+    if (stock.ticker === "RS" && !/\bReliance,?\s+(?:Inc(?:orporated)?|Steel)\b/i.test(title))
+      continue;
     // Nasdaq normally denotes an exchange or index. Require issuer-specific evidence.
     if (
       stock.ticker === "NDAQ" &&
       !/\bNDAQ\b/.test(title) &&
-      !/\bNasdaq(?:['’]s|,)?\s+(?:Inc(?:orporated)?|CEO|CFO|shares|stock(?! market)|earnings|revenue|profit|reports|posts|declares|announces|acquires|(?:agrees )?to acquire|dividend|buyback|launches|raises (?:quarterly )?dividend)\b/i.test(
+      !/\bNasdaq(?:['’]s|,)?\s+(?:Inc(?:orporated)?|CEO|CFO|shares|stock(?! market|s? to buy|s? for)|earnings|revenue|profit|reports|posts|declares|announces|acquires|(?:agrees )?to acquire|dividend|buyback|launches|raises (?:quarterly )?dividend)\b/i.test(
         title,
       )
     )
@@ -194,6 +208,8 @@ const hasEvent = (title: string) => events.some((pattern) => pattern.test(title)
 export const developing = (r: Report) => r.source === EDGAR_SOURCE || hasEvent(r.title);
 
 const noise = [
+  /\b(?:stock[- ]price (?:prediction|forecast)s?|outage (?:roundup|ranking)s?)\b/i,
+  /\b(?:for|now) (?:just|only) [$£€]\d{1,4}(?:\.\d{2})?\b(?![.,]\d|\s*(?:million|billion|trillion|per share|a share)\b)/i,
   /\b(?:class action (?:alert|reminder)|investor alert|lead plaintiff|shareholder alert|reminds investors|deadline to (?:join|lead))\b/i,
   /\b(?:promo code|best deals|deals (?:our|to shop)|best of the .{1,20} sales|(?:now available|launches?|debuts?|expands)(?: from [^,]{1,35})? (?:on|to) Amazon(?: Japan)?(?: and|$))\b/i,
   /\b(?:options spot-on|contracts were traded|stock price today|technical analysis|should (?:you|i) buy|is it too late to buy|(?:bull|bear) says)\b/i,
@@ -211,6 +227,18 @@ export function isCompanyNews(title: string) {
     !noise.some((pattern) => pattern.test(title)) &&
     (hasEvent(title) || business.some((pattern) => pattern.test(title)))
   );
+}
+// Remove outdated, unscored name collisions from the rolling edition on
+// publication. Never rewrite a saved judgment or infer a filer from its name.
+export function screenPriorReports(reports: Report[]) {
+  return reports.flatMap((report) => {
+    if (report.source === EDGAR_SOURCE || Object.keys(report.scores).length) return [report];
+    if (noise.some((pattern) => pattern.test(report.title))) return [];
+    if (!/\b(?:Visa|Reliance|Nasdaq)\b/i.test(report.title)) return [report];
+    const valid = new Set(matchStocks(report.title).map((s) => s.beat_id));
+    const candidates = report.candidates.filter((id) => valid.has(id));
+    return candidates.length ? [{ ...report, candidates }] : [];
+  });
 }
 export const eligibleForScoring = (r: Report, now: number) =>
   now - Date.parse(r.published_at) < 2 * 3600_000 &&

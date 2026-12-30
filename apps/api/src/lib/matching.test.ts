@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { matchStocks } from "./matching.js";
+import { isCompanyNews, matchStocks } from "./matching.js";
 
 const tickers = (title: string) => matchStocks(title).map((stock) => stock.ticker);
 
@@ -63,4 +63,44 @@ test("analyst targets and Amazon geography do not create stock matches", () => {
   assert.deepEqual(tickers("Brazil Amazon lakes are drying amid El Niño-fueled drought"), []);
   assert.deepEqual(tickers("Target cuts guidance after quarterly earnings"), ["TGT"]);
   assert.deepEqual(tickers("Amazon Prime Air drone delivery expands"), ["AMZN"]);
+});
+
+test("Visa needs card or issuer context when a ticker is absent", () => {
+  for (const title of [
+    "Australia visa changes introduce new student visa rules",
+    "Qatar sponsor approval for visa transfer to new sponsor",
+    "Korea plans student visa overhaul",
+    "Tech CEO admits to H-1B visa fraud",
+    "Hong Kong rolls out new visa for non-locals",
+    "Government announces new training programme visa category",
+  ])
+    assert.deepEqual(tickers(title), [], title);
+  assert.deepEqual(tickers("Microsoft plans hiring after visa restrictions"), ["MSFT"]);
+  assert.deepEqual(tickers("Visa Inc. signs contract for new payment service"), ["V"]);
+  assert.deepEqual(tickers("Visa reports quarterly earnings"), ["V"]);
+  assert.deepEqual(tickers("Visa and Mastercard settle interchange lawsuit").sort(), ["MA", "V"]);
+  assert.deepEqual(tickers("Changes at Visa (NYSE: V)"), ["V"]);
+  assert.deepEqual(tickers("New deal for $V in Australia"), ["V"]);
+});
+
+test("Reliance namesakes and ordinary nouns do not identify the U.S. metals issuer", () => {
+  assert.deepEqual(tickers("Reliance to consider buyback of shares on 20 January"), []);
+  assert.deepEqual(tickers("Reliance Industries announces acquisition"), []);
+  assert.deepEqual(tickers("Microsoft cuts reliance on energy imports"), ["MSFT"]);
+  assert.deepEqual(tickers("Reliance, Inc. raises dividend"), ["RS"]);
+  assert.deepEqual(tickers("Reliance Steel & Aluminum reports earnings"), ["RS"]);
+  assert.deepEqual(tickers("Reliance (RS) considers buyback"), ["RS"]);
+});
+
+test("broad searches skip shopping ads, recaps and stock predictions", () => {
+  for (const title of [
+    "Give your plans a boost with Microsoft Office for just $109.97",
+    "Microsoft 365 tops the annual outage ranking",
+    "Intel stock price prediction as supply constraints split the market",
+    "Meta Platforms stock price predictions after ruling",
+  ])
+    assert.equal(isCompanyNews(title), false, title);
+  assert.equal(isCompanyNews("Microsoft confirms widespread outage"), true);
+  assert.equal(isCompanyNews("Microsoft acquires software partner for just $500 million"), true);
+  assert.equal(isCompanyNews("Intel cuts its revenue forecast"), true);
 });

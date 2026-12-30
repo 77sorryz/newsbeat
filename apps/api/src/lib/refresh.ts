@@ -1,7 +1,13 @@
 import { blobConfigured, MemoryRepository } from "./blob-memory.js";
 import { iso, pruneMemory, type Memory } from "./memory.js";
 import { collectNews, collectProviders, type Collection } from "./providers.js";
-import { deduplicate, developing, eligibleForScoring, mappingId } from "./matching.js";
+import {
+  deduplicate,
+  developing,
+  eligibleForScoring,
+  mappingId,
+  screenPriorReports,
+} from "./matching.js";
 import { dimensions, scoringInput, type Mapping } from "./scoring.js";
 import {
   evaluateTypeSafe,
@@ -28,7 +34,7 @@ export async function refreshMemory(
     now = repo.clock();
   const previous = pruneMemory(before, now),
     collection = await (dependencies.collect ?? collectProviders)(previous, now);
-  const reports = deduplicate(previous.reports, collection.reports);
+  const reports = deduplicate(screenPriorReports(previous.reports), collection.reports);
   const quotes = { ...previous.quotes },
     samples = { ...previous.samples };
   for (const quote of collection.quotes) {

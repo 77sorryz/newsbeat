@@ -3,31 +3,78 @@ import { test } from "node:test";
 import { STOCKS } from "@rarebird/contracts";
 import { collectNews, newsPlan } from "./providers.js";
 import { EDGAR_SOURCE, EDGAR_URL } from "./providers/edgar.js";
-import { deduplicate, developing, makeReport, mappingId } from "./matching.js";
+import { deduplicate, developing, makeReport, mappingId, screenPriorReports } from "./matching.js";
 
 const now = Date.parse("2026-12-29T22:00:00Z");
-test("manual searches span the full catalog without skipping batches on quiet days", () => {
-  const names = new Set<string>();
-  const searchable = new Set(STOCKS.flatMap((s) => [s.label, ...s.keywords, "Dow Inc"]));
-  for (let round = 0; round < 38; round++) {
-    const plan = newsPlan(round);
-    const group = plan.searches.slice(1).flat();
-    assert.equal(new Set(group).size, 48);
-    for (const term of group) {
-      assert.ok(searchable.has(term), term);
-      names.add(term);
+test("27 checks cover every company search term from every starting phase", () => {
+  const aliases = new Set([
+    "Dow Inc",
+    "Visa Inc",
+    "Reliance Steel",
+    "Nasdaq Inc",
+    "Hub Group",
+    "BILL Holdings",
+    "Target Corp",
+    "Block Inc",
+    "Fox Corp",
+  ]);
+  const searchable = new Set([...STOCKS.flatMap((s) => [s.label, ...s.keywords]), ...aliases]);
+  for (const start of [0, 1, 2, 26, 513]) {
+    const names = new Set<string>();
+    for (let round = start; round < start + 27; round++) {
+      const plan = newsPlan(round);
+      const group = plan.searches.slice(1).flat();
+      assert.equal(new Set(group).size, plan.publisher ? 48 : 72);
+      assert.equal(plan.searches.length + Number(!!plan.publisher) + 1, 5);
+      assert.ok(plan.searches[0]!.includes("SEC filing"));
+      for (const term of group) {
+        assert.ok(searchable.has(term), term);
+        names.add(term);
+      }
     }
+    assert.equal(names.size, new Set(STOCKS.map((s) => s.label)).size);
   }
-  assert.equal(names.size, new Set(STOCKS.map((s) => s.label)).size);
-  assert.notEqual(newsPlan(1).publisher.url, newsPlan(0).publisher.url);
-  assert.equal(newsPlan(2).publisher.url, newsPlan(0).publisher.url);
+  assert.notEqual(newsPlan(3).publisher!.url, newsPlan(0).publisher!.url);
+  assert.equal(newsPlan(6).publisher!.url, newsPlan(0).publisher!.url);
+});
+
+test("older reports only fill gaps for less frequent issuers with concrete developments", async () => {
+  const calls: string[] = [];
+  const result = await collectNews(1, now, async (input) => {
+    const url = new URL(String(input)),
+      query = url.searchParams.get("q");
+    if (!query) return new Response("<feed></feed>");
+    calls.push(query);
+    const item = (title: string, mins: number) =>
+      `<item><title>${title}</title><link>https://example.test/${mins}</link><source>Wire</source><pubDate>${new Date(now - mins * 60_000).toUTCString()}</pubDate></item>`;
+    const items = query.startsWith("when:1h")
+      ? [
+          item("Boston Scientific announces approval", 5),
+          item("Chipotle announces an agreement", 65),
+        ]
+      : [
+          item("Insulet announces a supply agreement", 270),
+          item("Intel reports earnings", 190),
+          item("Boeing announces a contract", 300),
+          item("Insulet plans new factory", 245),
+          item("Insulet reports quarterly results", 300),
+        ];
+    return new Response("<rss><channel>" + items.join("") + "</channel></rss>");
+  });
+  assert.equal(calls.filter((q) => q.startsWith("when:1h")).length, 1);
+  assert.equal(calls.filter((q) => q.startsWith("when:5h")).length, 3);
+  assert.deepEqual(
+    result.reports.map((r) => r.title),
+    ["Boston Scientific announces approval", "Insulet announces a supply agreement"],
+  );
+  assert.equal(result.reports[1]?.published_at, new Date(now - 270 * 60_000).toISOString());
 });
 
 test("one failed source keeps other reports and never triggers retries or an extra request", async () => {
   const requests: string[] = [];
   const item = (title: string, age = 30000) =>
     `<item><title>${title}</title><link>https://example.test/a</link><source>Wire</source><pubDate>${new Date(now - age).toUTCString()}</pubDate></item>`;
-  const result = await collectNews(1, now, async (input, init) => {
+  const result = await collectNews(0, now, async (input, init) => {
     const url = String(input);
     requests.push(url);
     if (url === EDGAR_URL) {
@@ -50,7 +97,7 @@ test("one failed source keeps other reports and never triggers retries or an ext
   assert.equal(result.source_checks, 5);
   assert.equal(result.sources_ok, 4);
   assert.equal(result.notes.length, 1);
-  assert.ok(requests.includes(newsPlan(1).publisher.url));
+  assert.ok(requests.includes(newsPlan(0).publisher!.url));
   assert.deepEqual(result.quotes, []);
   assert.deepEqual(result.reports.map((r) => r.title).sort(), [
     "Google confirms cyberattack on a model",
@@ -107,4 +154,43 @@ test("wire bylines collapse and original issuer context survives business filter
     assert.deepEqual(report(headline!)?.candidates, [
       STOCKS.find((s) => s.ticker === symbol)!.beat_id,
     ]);
+});
+
+test("publication removes old unscored mistakes and preserves identity, discovery and scored evidence", () => {
+  const base = makeReport(
+    "Microsoft announces earnings",
+    "https://example.test/a",
+    "Wire",
+    new Date(now - 60000).toISOString(),
+    now,
+  )!;
+  const visa = STOCKS.find((s) => s.ticker === "V")!.beat_id;
+  const immigration = { ...base, title: "New visa restrictions for travelers", candidates: [visa] };
+  const split = {
+    ...base,
+    title: "Microsoft faces student visa restrictions",
+    candidates: [...base.candidates, visa],
+  };
+  const judged = {
+    ...immigration,
+    scores: {
+      [visa]: {
+        identity: 0.1,
+        materiality: 0.3,
+        relevance: 0.1,
+        novelty: 0.2,
+        favorable: 0,
+        adverse: 0,
+        scored_at: base.first_seen_at,
+        model: "test",
+        sequence: 1,
+        request_hash: "test",
+      },
+    },
+  };
+  assert.deepEqual(screenPriorReports([base, immigration, split, judged]), [
+    base,
+    { ...split, candidates: base.candidates },
+    judged,
+  ]);
 });

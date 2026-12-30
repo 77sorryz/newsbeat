@@ -342,16 +342,30 @@ export default function MarketFeed() {
   const sheetRef = useRef<HTMLDialogElement>(null);
   const rows = useRef<HTMLDivElement>(null);
 
-  const previousIds = useRef<Set<string> | null>(null);
+  const lastEdition = useRef<{ ids: Set<string>; cutoff: number } | null>(null);
   const [updateNote, setUpdateNote] = useState("");
 
   // Compare editions only. Filtering, sorting, and saving never announce old stories as arrivals.
   useLayoutEffect(() => {
     if (!feed) return;
-    const previous = previousIds.current;
-    const ids = new Set(feed.reports.map((report) => report.id));
-    const additions = new Set([...ids].filter((id) => !previous?.has(id)));
-    previousIds.current = ids;
+    const previous = lastEdition.current;
+    // Older headlines can return to the visible window when its mix of companies changes.
+    const additions = new Set(
+      feed.reports
+        .filter(
+          (r) =>
+            !previous?.ids.has(r.id) &&
+            (!previous || Date.parse(r.first_seen_at) > previous.cutoff),
+        )
+        .map((r) => r.id),
+    );
+    lastEdition.current = {
+      ids: new Set(feed.reports.map((r) => r.id)),
+      cutoff:
+        feed.generated_at && feed.coverage.reports > feed.reports.length
+          ? Date.parse(feed.generated_at)
+          : -Infinity,
+    };
     if (previous) {
       setUpdateNote(
         additions.size === 0
@@ -894,7 +908,10 @@ export default function MarketFeed() {
         </span>
       </div>
       {coverage && coverage.reports > feed.reports.length && (
-        <p className="wire-notice">Showing the 100 most recent reports.</p>
+        <p className="wire-notice">
+          This edition includes {feed.reports.length} of {coverage.reports} reports. The first 21
+          are the newest. The rest prioritize a wider range of companies.
+        </p>
       )}
     </>
   );

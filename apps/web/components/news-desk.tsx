@@ -652,6 +652,14 @@ export default function NewsDesk() {
               AI scoring · {feed.coverage.scoring}. Scored and unrated counts refer to company
               matches.
             </p>
+            {feed.coverage.reports > feed.reports.length && (
+              <p>
+                This edition includes {feed.reports.length} of {feed.coverage.reports} reports.
+                {stock
+                  ? " It shows the latest reports for this ticker."
+                  : " The first 21 are the newest. The rest prioritize a wider range of companies."}
+              </p>
+            )}
             {feed.coverage.notes.map((note) => (
               <p key={note}>{note}</p>
             ))}
