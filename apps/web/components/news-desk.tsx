@@ -5,7 +5,7 @@ import Activity from "./terminal-activity";
 import HeadlineTape from "./headline-tape";
 import { Icon } from "./icons";
 import { usePublishedFeed } from "./use-published-feed";
-import { STOCKS, type Signal } from "@rarebird/contracts";
+import { FRESH_MS, REFRESH_MS, STOCKS, type Signal } from "@rarebird/contracts";
 import { companies } from "@/lib/report-companies";
 
 const label = { developing: "Developing", market_move: "Measured move", news_watch: "News watch" };
@@ -54,7 +54,7 @@ export default function NewsDesk() {
         s.kind === "developing" &&
         (now - Date.parse(s.published_at) >= 3600_000 ||
           !s.market.quote ||
-          now - Date.parse(s.market.quote.observed_at) > 17 * 60_000)
+          now - Date.parse(s.market.quote.observed_at) > FRESH_MS)
           ? {
               ...s,
               kind: "news_watch" as const,
@@ -104,7 +104,7 @@ export default function NewsDesk() {
   const snapshotCurrent =
     !!feed?.generated_at &&
     Date.parse(feed.generated_at) <= now &&
-    now - Date.parse(feed.generated_at) < 17 * 60_000;
+    now - Date.parse(feed.generated_at) < FRESH_MS;
   function selectPublisher(name: string) {
     setPublisher(name);
     if (window.matchMedia("(max-width:720px)").matches) {
@@ -244,7 +244,9 @@ export default function NewsDesk() {
           </span>
           {feed && (
             <span>
-              {feed.coverage.collection_enabled ? "Collection enabled" : "Manual collection"}
+              {feed.coverage.collection_enabled
+                ? `Checks every ${REFRESH_MS / 60_000} min`
+                : "Manual collection"}
               {feed.coverage.scoring_enabled ? " · AI scoring enabled" : " · AI scoring off"}
             </span>
           )}
@@ -315,7 +317,7 @@ export default function NewsDesk() {
                 {!feed?.coverage.collection_enabled
                   ? "An editor publishes each edition manually. Refresh to check for a new one."
                   : feed.coverage.scoring === "disabled"
-                    ? "News is being collected. TypeSafe AI scoring is off, so reports are listed below without an AI signal."
+                    ? "AI scoring is off. Refresh to check for new headlines."
                     : "A signal needs accepted company evidence. Missing scores or market observations are shown as gaps."}
               </p>
               <a href="/developers#example">See a sample signal →</a>
@@ -406,7 +408,7 @@ export default function NewsDesk() {
                       </span>
                     </div>
                     <p>
-                      {now - Date.parse(current.market.quote.observed_at) <= 17 * 60_000
+                      {now - Date.parse(current.market.quote.observed_at) <= FRESH_MS
                         ? "Current observation"
                         : "Last available observation"}{" "}
                       · {time(current.market.quote.observed_at)}

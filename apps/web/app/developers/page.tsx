@@ -1,3 +1,4 @@
+import { REFRESH_MS } from "@rarebird/contracts";
 import FeedConsole from "@/components/feed-console";
 import type { Metadata } from "next";
 import { Icon } from "@/components/icons";
@@ -34,7 +35,7 @@ export default function Developers() {
         <h2 id="request-title">
           <span aria-hidden>01 /</span> Request console
         </h2>
-        <p>Read the latest manually published edition of U.S. company news.</p>
+        <p>Read the latest edition of U.S. company news.</p>
         <FeedConsole />
       </section>
       <section className="api-section" aria-labelledby="endpoints-title">
@@ -54,8 +55,9 @@ export default function Developers() {
           ))}
         </ul>
         <p>
-          Check <code>generated_at</code> for the edition time. Stories expire 12 hours after
-          publication.
+          When automatic collection is enabled, Newsbeat checks sources every {REFRESH_MS / 60_000}{" "}
+          minutes. Check <code>generated_at</code> for the edition time. Stories expire 12 hours
+          after publication.
         </p>
       </section>
       <section className="api-section" id="approach" aria-labelledby="approach-title">

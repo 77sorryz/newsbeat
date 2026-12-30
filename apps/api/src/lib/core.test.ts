@@ -7,7 +7,7 @@ import { emptyMemory, iso, pruneMemory, RETENTION_MS, REFRESH_MS, type Memory } 
 import { matchStocks, makeReport, deduplicate } from "./matching.js";
 import { buildFeed } from "./signals.js";
 import { blobConfigured, MemoryRepository, type ObjectStore } from "./blob-memory.js";
-import { refreshMemory, runRefresh } from "./refresh.js";
+import { refreshMemory, refreshNewsOnly, runRefresh } from "./refresh.js";
 import { collectProviders, parseStockSnapshot } from "./providers.js";
 import { scoringInput } from "./scoring.js";
 import type { TypeSafeUsageLedger } from "./typesafe-usage.js";
@@ -444,5 +444,83 @@ test("collection is disabled by default regardless of legacy pipeline flags", as
     assert.equal((await runRefresh()).status, "disabled");
   } finally {
     if (saved !== undefined) process.env.NEWSBEAT_COLLECTION_ENABLED = saved;
+  }
+});
+
+test("scheduled checks use one public-only batch per ten minutes and recover after an outage", async () => {
+  let now = NOW,
+    down = false;
+  const store = new TestStore();
+  const repo = new MemoryRepository(store, () => now);
+  const calls: string[] = [];
+  const fetcher: typeof fetch = async (input) => {
+    const url = new URL(String(input));
+    calls.push(url.href);
+    if (down) return new Response("unavailable", { status: 503 });
+    const item =
+      url.hostname === "news.google.com"
+        ? `<item><title>Microsoft announces earnings</title><link>https://example.test/a</link><source>Wire</source><pubDate>${new Date(NOW - 5000).toUTCString()}</pubDate></item>`
+        : "";
+    return new Response("<rss><channel>" + item + "</channel></rss>");
+  };
+  assert.equal(REFRESH_MS, 600_000);
+  const run = () => refreshNewsOnly(repo, fetcher);
+  assert.deepEqual(await run(), {
+    status: "published",
+    reports: 1,
+    quotes: 0,
+    scored_matches: 0,
+    scoring: "disabled",
+  });
+  now += 599_999;
+  assert.equal((await run()).status, "already_checked");
+  assert.equal(calls.length, 5);
+  now++;
+  assert.equal((await run()).status, "published");
+  assert.equal(calls.length, 10);
+  assert.notEqual(calls[1], calls[6]);
+  const prior = await repo.read();
+  assert.equal(prior.reports[0]?.first_seen_at, iso(NOW));
+  assert.equal(prior.coverage.news_round, 2);
+  down = true;
+  now += REFRESH_MS;
+  await assert.rejects(run(), /news_sources_unavailable/);
+  assert.equal((await run()).status, "already_checked");
+  assert.deepEqual(await repo.read(), prior);
+  assert.equal(buildFeed(prior, now + 120_000).status, "stale");
+  down = false;
+  now += REFRESH_MS;
+  assert.equal((await run()).status, "published");
+  assert.equal((await repo.read()).coverage.news_round, 3);
+  assert.equal(calls.length, 20);
+  assert.equal(store.rows.size, 3);
+  assert.ok(
+    calls.every((url) =>
+      ["news.google.com", "www.sec.gov", "www.cnbc.com", "feeds.content.dowjones.io"].includes(
+        new URL(url).hostname,
+      ),
+    ),
+  );
+});
+test("the web refresh is disabled outside production on Vercel", async () => {
+  const before = { ...process.env };
+  try {
+    process.env.NEWSBEAT_COLLECTION_ENABLED = "true";
+    process.env.VERCEL_ENV = "preview";
+    assert.equal((await runRefresh("news")).status, "preview_disabled");
+    process.env.VERCEL_ENV = "production";
+    process.env.BLOB_STORE_ID = "";
+    process.env.BLOB_READ_WRITE_TOKEN = "";
+    assert.equal((await runRefresh("news")).status, "storage_not_configured");
+  } finally {
+    for (const key of [
+      "NEWSBEAT_COLLECTION_ENABLED",
+      "VERCEL_ENV",
+      "BLOB_STORE_ID",
+      "BLOB_READ_WRITE_TOKEN",
+    ]) {
+      if (before[key] === undefined) delete process.env[key];
+      else process.env[key] = before[key];
+    }
   }
 });

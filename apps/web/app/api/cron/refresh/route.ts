@@ -8,7 +8,11 @@ export async function GET(request: Request) {
   if (denied) return denied;
   const headers = { "Cache-Control": "no-store" };
   try {
-    return Response.json(await runRefresh(), { headers });
+    const result = await runRefresh("news");
+    return Response.json(result, {
+      status: result.status === "storage_not_configured" ? 503 : 200,
+      headers,
+    });
   } catch {
     return Response.json({ error: "refresh_unavailable" }, { status: 503, headers });
   }

@@ -71,9 +71,9 @@ npm run collect
 
 Google News RSS needs no API key. Existing Alpaca credentials add stock observations. TypeSafe scoring needs its own API key and `NEWSBEAT_SCORING_ENABLED=true`. Collection and scoring are separate switches. Collected reporting remains available when AI scoring is off.
 
-Each manual batch makes five public news requests. Two Google News searches cover 48 company names, a third looks for developing events across the stock catalog, and the final two read SEC filings and one market publisher. The next batch rotates the company list and publisher. A configured stock provider adds at most one snapshot request. AI evaluation is limited to four company/report matches per batch, 144 questions and 12 calls per UTC day. Failed and unresolved attempts count toward the caps.
+Each batch makes five public news requests. Two Google News searches cover 48 company names, a third looks for developing events across the stock catalog, and the final two read SEC filings and one market publisher. The next batch rotates the company list and publisher. Only the optional full collector can add a stock snapshot request and AI evaluation. AI evaluation is limited to four company/report matches per batch, 144 questions and 12 calls per UTC day. Failed and unresolved attempts count toward the caps.
 
-The repository includes **no scheduled jobs**. Pages read saved data and never start collection or model requests. Local snapshots use JSON files. Production can use an existing private Vercel Blob store. The evidence window is twelve hours.
+**Newsbeat checks public news every ten minutes** on its configured Vercel deployment. The authenticated scheduler runs without stock quotes or AI calls, even if provider keys are present. Use Refresh to load the latest edition. Pages read saved data and never start collection or model requests. Local snapshots use JSON files. Production can use an existing private Vercel Blob store. The evidence window is twelve hours.
 
 [Configuration and deployment](docs/DEVELOPMENT.md) · [Collection, scoring and timing rules](docs/ARCHITECTURE.md)
 

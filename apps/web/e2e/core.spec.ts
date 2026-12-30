@@ -321,6 +321,7 @@ test("each homepage story expires at its own publication deadline without pollin
 }) => {
   await page.clock.install({ time: NOW });
   const requests = await openEdition(page);
+  await expect(page.locator(".key-strip")).toContainText("Manual updates");
   await page.clock.fastForward(8 * 3600000 + 1);
   await expect(page.getByRole("article")).toHaveCount(1);
   await expect(page.getByRole("article")).toContainText("Apple raises guidance");
@@ -333,6 +334,25 @@ test("each homepage story expires at its own publication deadline without pollin
   await expect(page.getByRole("article")).toHaveCount(0);
   expect(requests).toEqual(["GET /api/feed"]);
 });
+test("scheduled source checks age the displayed edition locally without polling", async ({
+  page,
+}) => {
+  await page.clock.install({ time: NOW });
+  const snapshot = feed();
+  snapshot.coverage.collection_enabled = true;
+  let reads = 0;
+  await page.route("**/api/feed**", (route) => {
+    reads++;
+    return route.fulfill({ json: snapshot });
+  });
+  await page.goto("/");
+  await expect(page.locator(".key-strip")).toContainText("Source checks every 10 min");
+  await expect(page.locator(".snapshot")).toContainText("Snapshot");
+  await page.clock.fastForward(12 * 60_000 + 100);
+  await expect(page.locator(".snapshot")).toContainText("Last batch");
+  expect(reads).toBe(1);
+});
+
 test("the feed console reads one saved snapshot only when requested", async ({ page }) => {
   const requests: string[] = [];
   const snapshot = feed();
@@ -410,8 +430,10 @@ test("a news-only snapshot leads with reporting while scoring is paused", async 
   snapshot.reports[0]!.scores = {};
   snapshot.coverage.scored_matches = 0;
   snapshot.coverage.scoring = "disabled";
+  snapshot.coverage.collection_enabled = true;
   await page.route("**/api/feed**", (route) => route.fulfill({ json: snapshot }));
   await page.goto("/app");
+  await expect(page.locator(".desk-status")).toContainText("Checks every 10 min");
   await expect(page.getByRole("heading", { name: "Collected reporting" })).toBeVisible();
   await expect(page.getByText("Unscored", { exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: /Apple raises guidance/ })).toHaveAttribute(

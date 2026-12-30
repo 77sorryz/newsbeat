@@ -1,3 +1,4 @@
+import { FRESH_MS, REFRESH_MS } from "@rarebird/contracts";
 import type { Metadata } from "next";
 import { Icon } from "@/components/icons";
 import "./about.css";
@@ -89,7 +90,9 @@ export default function About() {
               </div>
               <div>
                 <dt>Follow-up</dt>
-                <dd>A quote taken at or after discovery, no more than 17 minutes old.</dd>
+                <dd>
+                  A quote taken at or after discovery, no more than {FRESH_MS / 60_000} minutes old.
+                </dd>
               </div>
               <div>
                 <dt>Missing quote</dt>
@@ -151,13 +154,13 @@ export default function About() {
                 <dd>UTC</dd>
               </div>
               <div>
-                <dt>Publication</dt>
-                <dd>Manual</dd>
+                <dt>Scheduled source checks</dt>
+                <dd>Every {REFRESH_MS / 60_000} minutes</dd>
               </div>
             </dl>
             <p>
-              Refresh checks for a newer edition. Coverage varies by edition. Saved stories stay in
-              this browser until 12 hours after publication.
+              Newsbeat checks a rotating set of companies. Select Refresh to load the latest
+              edition. Saved stories stay in this browser until 12 hours after publication.
             </p>
           </section>
           <section>

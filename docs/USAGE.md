@@ -38,7 +38,7 @@ The repository is empty until a collection is published. A read returns an expli
 
 | Export                                             | Purpose                                                                                                                                   |
 | -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `collectNews(round, now, fetcher?)`                | Read five public feeds only. Use `feed.coverage.news_round ?? 0` for the next manual round.                                               |
+| `collectNews(round, now, fetcher?)`                | Read five public feeds only. Use `feed.coverage.news_round ?? 0` for the next round.                                                      |
 | `collectProviders(previous, now, fetcher?)`        | Collect bounded news, SEC filings and optional stock observations. Calling it deliberately starts provider reads.                         |
 | `matchStocks(title)`                               | Resolve company candidates from a headline.                                                                                               |
 | `makeReport(title, url, source, publishedAt, now)` | Validate a report, preserve its source and attach company candidates.                                                                     |

@@ -4,15 +4,15 @@ Three workspaces make one app. `packages/contracts` defines validated evidence a
 
 ## Collection
 
-One manual collection makes five bounded requests with no retries. Two Google News searches each group 24 names. Each round includes eight names from a rotating group of 32 large issuers and 40 from the rest of the catalog. All 1,522 distinct company labels are queried over 38 successful rounds. A third search looks for recent events such as guidance changes, trial results, breaches or acquisitions across the catalog. Google candidates must have a publisher timestamp within two hours. Each batch also reads one publisher, alternating CNBC and MarketWatch, and one SEC feed. A successful response may contain no relevant headlines. A failed request counts against the five checks.
+One collection makes five bounded requests with no retries. Two Google News searches each group 24 names. Each round includes eight names from a rotating group of 32 large issuers and 40 from the rest of the catalog. All 1,522 distinct company labels are queried over 38 successful rounds. A third search looks for recent events such as guidance changes, trial results, breaches or acquisitions across the catalog. Google candidates must have a publisher timestamp within two hours. Each batch also reads one publisher, alternating CNBC and MarketWatch, and one SEC feed. A successful response may contain no relevant headlines. A failed request counts against the five checks.
 
 The SEC Atom feed covers the latest 100 Form 8-K entries, including amendments. Match the filer identifier in each entry to its archive path, accession and the bundled issuer directory. Keep separate accessions even when their item summaries match. Filing times are release times, and item labels describe disclosure categories. To rebuild the directory offline after building the contracts, run `node scripts/sec-issuers.mjs /path/to/company_tickers_exchange.json` with the [SEC ticker file](https://www.sec.gov/files/company_tickers_exchange.json).
 
-`coverage.news_round` advances when a batch with at least one successful source is published. Skipped time slots and page views never advance it. The publisher and SEC feeds can surface companies outside the selected names. No query guarantees a report for every company, and stories between manual runs can be missed.
+`coverage.news_round` advances when a batch with at least one successful source is published. Skipped time slots and page views never advance it. The publisher and SEC feeds can surface companies outside the selected names. At ten-minute intervals, a full rotation takes about six hours and twenty minutes. Individual searches cover only the last two hours, so some stories can be missed.
 
 Matching uses company names, distinctive aliases and explicit ticker contexts. Fruit references and ambiguous ordinary words are filtered. Normalized duplicate headlines retain their earliest discovery time and saved judgments. This removes exact and normalized repeats. Paraphrased coverage can remain distinct and is supplied as context for the novelty judgment.
 
-Alpaca supplies one bounded stock snapshot request for up to eighty mentioned companies. Each quote preserves its provider, feed, instrument, original observation time and collection time. An old daily close never acquires the current collection time as its observation time.
+The scheduled path uses only public news. The full operator path can add one bounded Alpaca stock snapshot request for up to eighty mentioned companies. Each quote preserves its provider, feed, instrument, original observation time and collection time. An old daily close never acquires the current collection time as its observation time.
 
 ## TypeSafe AI
 
@@ -36,14 +36,14 @@ No missing price or missing baseline counts as evidence that the market has not 
 
 Production uses an existing private Vercel Blob store. The preserved conditional lease and immutable snapshot publisher now use the isolated `newsbeat/core/v1/` namespace. Former product snapshots cannot enter this core.
 
-The control document holds a fifteen-minute reservation and bounded paid-attempt receipts. A separate public pointer selects an immutable snapshot, keeping accounting out of public feed reads. Workers recheck lease ownership before publication. Lost write acknowledgments are resolved by reading committed state.
+The control document holds one reservation per ten-minute UTC slot and bounded paid-attempt receipts. A separate public pointer selects an immutable snapshot, keeping accounting out of public feed reads. Workers recheck lease ownership before publication. Lost write acknowledgments are resolved by reading committed state.
 
-Evidence expires after twelve hours on every read. Quotes also retain original timestamps and become last observations after seventeen minutes. Snapshots contain at most 500 reports, twelve recent samples per company and 2 MB of JSON. Old immutable snapshots are deleted after successful replacement. Blob TTL provides one-day physical cleanup for orphaned snapshots. A twelve-hour serving window does not mean every storage object is physically removed at twelve hours.
+Evidence expires after twelve hours on every read. Quotes also retain original timestamps and become last observations after twelve minutes. Snapshots contain at most 500 reports, twelve recent samples per company and 2 MB of JSON. Old immutable snapshots are deleted after successful replacement. Blob TTL provides one-day physical cleanup for orphaned snapshots. A twelve-hour serving window does not mean every storage object is physically removed at twelve hours.
 
 Local development uses atomic JSON files in `.newsbeat-data/`. It requires no database. Local object locks are intended for development. After a process crash, a leftover `.lock` directory may need to be removed once the collector has stopped.
 
 ## Operating switches
 
-`NEWSBEAT_COLLECTION_ENABLED` and `NEWSBEAT_SCORING_ENABLED` default to false. The source configuration schedules no jobs. Old product flags do not enable this collector. Preview deployments cannot run collection.
+`NEWSBEAT_COLLECTION_ENABLED` and `NEWSBEAT_SCORING_ENABLED` default to false. Vercel schedules one authenticated refresh every ten minutes. The worker checks the collection flag before opening storage and bypasses both paid providers. When every source fails, it leaves the previous edition and its original timestamp in place. Old product flags do not enable this collector. Preview deployments cannot run collection.
 
-Public routes are `/api/feed`, `/api/search` and `/api/health`. The authenticated `/api/cron/refresh` route is for an operator. All reads preserve expiry and coverage. The app reads once per visit or explicit refresh and expires evidence locally without polling.
+Public routes are `/api/feed`, `/api/search` and `/api/health`. The authenticated `/api/cron/refresh` route serves Vercel Cron and authorized operators. All reads preserve expiry and coverage. The app reads once per visit or explicit refresh and expires evidence locally without polling.

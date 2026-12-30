@@ -1,7 +1,14 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { STOCKS, type Report, type Stock, type Signal } from "@rarebird/contracts";
+import {
+  FRESH_MS,
+  REFRESH_MS,
+  STOCKS,
+  type Report,
+  type Stock,
+  type Signal,
+} from "@rarebird/contracts";
 import { companiesFor } from "@/lib/report-companies";
 import { Icon } from "./icons";
 import Activity from "./terminal-activity";
@@ -443,7 +450,7 @@ export default function MarketFeed() {
   const expired = !!feed?.expires_at && Date.parse(feed.expires_at) <= now;
   const coverage = feed?.coverage;
   const failedChecks = coverage && coverage.source_checks > coverage.sources_ok;
-  const snapshotOld = collected && now - Date.parse(collected) >= 17 * 60_000;
+  const snapshotOld = collected && now - Date.parse(collected) >= FRESH_MS;
   const canBrowse = !!scope.length;
   const initialLoad = loading && !feed;
   const viewSheet = sheet && !!active;
@@ -784,7 +791,7 @@ export default function MarketFeed() {
                     : !reports.length
                       ? "The wire covers 12 hours. " +
                         (coverage?.collection_enabled
-                          ? "Check back for the next update."
+                          ? `Newsbeat checks sources every ${REFRESH_MS / 60_000} minutes. Refresh to see the latest edition.`
                           : "New headlines appear when an editor publishes a batch.")
                       : "Bookmark a headline to keep it here until it expires."}
                 </p>
@@ -880,8 +887,9 @@ export default function MarketFeed() {
         </div>
         <span>
           {coverage
-            ? (coverage.collection_enabled ? "Collection enabled" : "Manual updates") +
-              " · 12h window"
+            ? (coverage.collection_enabled
+                ? `Source checks every ${REFRESH_MS / 60_000} min`
+                : "Manual updates") + " · 12h window"
             : ""}
         </span>
       </div>

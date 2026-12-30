@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { STOCKS } from "@rarebird/contracts";
+import { FRESH_MS, STOCKS } from "@rarebird/contracts";
 import { readMemory } from "./lib/blob-memory.js";
 import { buildFeed } from "./lib/signals.js";
 import { collectionEnabled, scoringEnabled } from "./lib/refresh.js";
@@ -58,13 +58,13 @@ export function createApi(options: { read?: () => Promise<Memory>; clock?: () =>
       );
       // CDN caching ends before any evidence or market-state transition in this result.
       const deadlines = [
-        ...(feed.generated_at ? [Date.parse(feed.generated_at) + 17 * 60_000] : []),
+        ...(feed.generated_at ? [Date.parse(feed.generated_at) + FRESH_MS] : []),
         ...feed.reports.map((r) => Date.parse(r.published_at) + 12 * 3600_000),
         ...feed.signals.flatMap((s) => [
           Date.parse(s.published_at) + 3600_000,
           ...(s.market.quote
             ? [
-                Date.parse(s.market.quote.observed_at) + 17 * 60_000,
+                Date.parse(s.market.quote.observed_at) + FRESH_MS,
                 Date.parse(s.market.quote.observed_at) + 12 * 3600_000,
               ]
             : []),

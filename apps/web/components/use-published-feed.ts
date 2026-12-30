@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { FeedSchema, type Feed } from "@rarebird/contracts";
+import { FeedSchema, FRESH_MS, type Feed } from "@rarebird/contracts";
 
 export function usePublishedFeed(
   stock: string | null = null,
@@ -57,9 +57,7 @@ export function usePublishedFeed(
     if (!feed) return;
     const deadlines = [
       feed.expires_at,
-      feed.generated_at
-        ? new Date(Date.parse(feed.generated_at) + 17 * 60_000).toISOString()
-        : null,
+      feed.generated_at ? new Date(Date.parse(feed.generated_at) + FRESH_MS).toISOString() : null,
       ...feed.reports.map((r) =>
         new Date(Date.parse(r.published_at) + 12 * 3600_000).toISOString(),
       ),
@@ -67,7 +65,7 @@ export function usePublishedFeed(
       ...feed.signals.map((s) => new Date(Date.parse(s.published_at) + 3600_000).toISOString()),
       ...feed.signals.map((s) =>
         s.market.quote
-          ? new Date(Date.parse(s.market.quote.observed_at) + 17 * 60_000).toISOString()
+          ? new Date(Date.parse(s.market.quote.observed_at) + FRESH_MS).toISOString()
           : null,
       ),
     ]

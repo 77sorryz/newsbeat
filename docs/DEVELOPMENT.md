@@ -41,13 +41,15 @@ Save the current `/api/feed` JSON outside the repository. After committing the r
 
 For a deployment whose private store accepts only hosted identities, `scripts/import-once.mjs` can publish a recent local RSS check after the production build. Leave `NEWSBEAT_RSS_IMPORT` unset for normal deployments. For a single release, supply base64-encoded JSON with the full Git SHA in `commit`, collection time in milliseconds in `checkedAt`, request counts in `checks` and `successful`, and up to 50 `articles` containing only `title`, `url`, `source` and `published_at`. Remove the temporary input after deployment. Never commit news batches or credentials.
 
-The importer ignores other commits, previews, batches older than 15 minutes and snapshots already published. It rechecks article URLs and company matches locally and uses the existing publication lease. It makes no news, stock or model requests. The usual 12-hour evidence window applies.
+The importer ignores other commits, previews, batches aged ten minutes or more and snapshots already published. It rechecks article URLs and company matches locally and uses the existing publication lease. It makes no news, stock or model requests. The usual 12-hour evidence window applies.
 
 ### Scheduled collection
 
-The supplied `vercel.json` has no cron entries. To operate a scheduled collector later, explicitly configure the production flags and `CRON_SECRET`, then add a schedule of no more than one run per fifteen minutes. An authenticated GET to `/api/cron/refresh` can also run one collection. The handler requires `Authorization: Bearer <CRON_SECRET>` and checks the collection flag. Keep the token out of URLs and browser code.
+`apps/web/vercel.json` schedules `GET /api/cron/refresh` every ten minutes in production. Configure `CRON_SECRET`, `NEWSBEAT_COLLECTION_ENABLED=true` and private Blob storage. Keep the token out of URLs and browser code. Vercel supplies `Authorization: Bearer <CRON_SECRET>`. Preview deployments cannot collect. To pause, disable the collection flag and redeploy. Remove the cron entry as well to stop invocations.
 
-Pushing the rebuilt main branch may deploy through the existing Vercel Git integration. It does not enable scheduled collection, scoring, X timers, sign-in or billing. Hosting plans, old resources and integrations are managed separately. This cleanup does not cancel paid service subscriptions.
+Each scheduled run reads at most five public feeds. The worker calls neither Alpaca nor TypeSafe AI. Duplicate invocations share a single ten-minute reservation. If every upstream source fails, the last published edition ages normally and the next slot can try again. The terminal reads the saved edition once on load or explicit refresh.
+
+Pushing the rebuilt main branch may deploy through the existing Vercel Git integration. The news schedule operates independently of optional local scoring. Hosting plans, old resources and integrations are managed separately. This cleanup does not cancel paid service subscriptions.
 
 ## Browser checks
 

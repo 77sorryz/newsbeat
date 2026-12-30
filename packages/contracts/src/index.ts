@@ -1,6 +1,10 @@
 import { z } from "zod";
 export { STOCKS } from "./stocks.js";
 
+// One scheduled refresh plus a short allowance for collection and cache propagation.
+export const REFRESH_MS = 10 * 60_000;
+export const FRESH_MS = REFRESH_MS + 2 * 60_000;
+
 export type Stock = { beat_id: string; ticker: string; label: string; keywords: string[] };
 const timestamp = z.string().datetime();
 const score = z.number().finite().min(0).max(1);

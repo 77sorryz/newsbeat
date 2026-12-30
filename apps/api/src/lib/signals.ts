@@ -1,12 +1,13 @@
 import {
   STOCKS,
+  FRESH_MS,
   FeedSchema,
   useful,
   type Report,
   type Signal,
   type Feed,
 } from "@rarebird/contracts";
-import { iso, pruneMemory, REFRESH_MS, RETENTION_MS, type Memory } from "./memory.js";
+import { iso, pruneMemory, RETENTION_MS, type Memory } from "./memory.js";
 const stocks = new Map(STOCKS.map((s) => [s.beat_id, s]));
 function catalyst(report: Report) {
   const kinds: Array<[RegExp, string]> = [
@@ -53,7 +54,7 @@ export function buildFeed(
     const { report, judgment, rank } = evidence[0]!;
     const quote = memory.quotes[id] ?? null,
       at = quote ? Date.parse(quote.observed_at) : NaN;
-    const currentQuote = !!quote && at <= now && now - at <= REFRESH_MS + 120_000;
+    const currentQuote = !!quote && at <= now && now - at <= FRESH_MS;
     const published = Date.parse(report.published_at),
       firstSeen = Date.parse(report.first_seen_at);
     const baseline = (memory.samples[id] ?? [])
@@ -115,7 +116,7 @@ export function buildFeed(
     expires_at: memory.generated_at ? iso(generated + RETENTION_MS) : null,
     status: !memory.generated_at
       ? "unavailable"
-      : now >= generated && now - generated < REFRESH_MS + 120_000
+      : now >= generated && now - generated < FRESH_MS
         ? "current"
         : "stale",
     coverage: {

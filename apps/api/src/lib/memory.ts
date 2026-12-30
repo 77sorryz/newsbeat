@@ -5,7 +5,7 @@ export { useful } from "@rarebird/contracts";
 export type { Judgment, Quote, Report } from "@rarebird/contracts";
 
 export const RETENTION_MS = 12 * 3600_000;
-export const REFRESH_MS = 15 * 60_000;
+export { REFRESH_MS } from "@rarebird/contracts";
 export const MAX_SNAPSHOT_BYTES = 2_000_000;
 export const iso = (at: number) => new Date(at).toISOString();
 export const MemorySchema = z.object({

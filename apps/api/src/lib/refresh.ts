@@ -1,6 +1,6 @@
 import { blobConfigured, MemoryRepository } from "./blob-memory.js";
 import { iso, pruneMemory, type Memory } from "./memory.js";
-import { collectProviders, type Collection } from "./providers.js";
+import { collectNews, collectProviders, type Collection } from "./providers.js";
 import { deduplicate, developing, eligibleForScoring, mappingId } from "./matching.js";
 import { dimensions, scoringInput, type Mapping } from "./scoring.js";
 import {
@@ -139,13 +139,31 @@ const cap = (name: string, fallback: number, ceiling: number) => {
   const value = Number(process.env[name]);
   return Number.isInteger(value) && value >= 0 ? Math.min(value, ceiling) : 0;
 };
-export async function runRefresh() {
+// The scheduled worker has no quote or inference path, even if credentials exist.
+export function refreshNewsOnly(repo: MemoryRepository, fetcher: typeof fetch = fetch) {
+  return refreshMemory(
+    repo,
+    { scoring: false, questionCap: 0, callCap: 0 },
+    {
+      collect: async (previous, now) => {
+        const batch = await collectNews(previous.coverage.news_round ?? 0, now, fetcher);
+        // Keep the last published timestamp on a complete upstream outage.
+        if (!batch.sources_ok) throw new Error("news_sources_unavailable");
+        return batch;
+      },
+    },
+  );
+}
+
+export async function runRefresh(mode: "news" | "full" = "full") {
   if (!collectionEnabled()) return { status: "disabled" as const };
   if (process.env.VERCEL_ENV && process.env.VERCEL_ENV !== "production")
     return { status: "preview_disabled" as const };
   if (process.env.VERCEL_ENV && !blobConfigured())
     return { status: "storage_not_configured" as const };
-  return refreshMemory(new MemoryRepository(), {
+  const repo = new MemoryRepository();
+  if (mode === "news") return refreshNewsOnly(repo);
+  return refreshMemory(repo, {
     scoring: scoringEnabled() && typesafeConfigured(),
     questionCap: cap("NEWSBEAT_DAILY_QUESTION_CAP", 144, 1000),
     callCap: cap("NEWSBEAT_DAILY_CALL_CAP", 12, 48),
