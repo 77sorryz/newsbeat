@@ -7,6 +7,7 @@ import {
   type Signal,
   type Feed,
 } from "@rarebird/contracts";
+import { earlyCandidate, QUIET_LIMIT } from "./early-prices.js";
 import { developingNews } from "./stories.js";
 import { iso, pruneMemory, RETENTION_MS, type Memory } from "./memory.js";
 const stocks = new Map(STOCKS.map((s) => [s.beat_id, s]));
@@ -82,23 +83,60 @@ export function buildFeed(
   for (const [id, evidence] of groups) {
     const company = stocks.get(id);
     if (!company) continue;
-    evidence.sort((a, b) => b.rank - a.rank);
-    const { report, judgment, rank } = evidence[0]!;
-    const quote = memory.quotes[id] ?? null,
-      at = quote ? Date.parse(quote.observed_at) : NaN;
-    const currentQuote = !!quote && at <= now && now - at <= FRESH_MS;
-    const published = Date.parse(report.published_at),
-      firstSeen = Date.parse(report.first_seen_at);
-    const baseline = (memory.samples[id] ?? [])
-      .filter(([t]) => t <= published && published - t <= 30 * 60_000)
-      .at(-1);
-    const reaction =
-      currentQuote && baseline && at >= firstSeen ? (quote.price / baseline[1] - 1) * 100 : null;
-    const early =
-      reaction !== null &&
-      Math.abs(reaction) < 0.35 &&
-      judgment.novelty >= 0.65 &&
-      now - published < 3600_000;
+
+    const quote =
+      memory.quotes[id]?.beat_id === id && memory.quotes[id]?.symbol === company.ticker
+        ? memory.quotes[id]!
+        : null;
+    const at = quote ? Date.parse(quote.observed_at) : NaN;
+    const currentQuote =
+      !!quote && quote.kind !== "daily_close" && at <= now && now - at < FRESH_MS;
+    const ranked = evidence
+      .map((item) => {
+        const { report, judgment } = item;
+        const published = Date.parse(report.published_at);
+        const firstSeen = Date.parse(report.first_seen_at);
+        const check = memory.price_checks?.find(
+          (c) =>
+            c.report_id === report.id &&
+            c.published_at === report.published_at &&
+            c.beat_id === id &&
+            c.feed === quote?.feed &&
+            c.observed_at === quote.observed_at &&
+            quote.kind === "minute_close" &&
+            Date.parse(c.baseline_at) <= published &&
+            published - Date.parse(c.baseline_at) <= 180000 &&
+            at - 60000 >= Math.max(published, firstSeen),
+        );
+        // Legacy operator snapshots contain point samples. Never substitute those
+        // for an incomplete or mismatched scheduled minute-bar measurement.
+        const samples = memory.price_checks === undefined ? (memory.samples[id] ?? []) : [];
+        const baseline: [number, number] | undefined = check
+          ? [Date.parse(check.baseline_at), check.baseline_price]
+          : samples.filter(([t]) => t < published && published - t <= 30 * 60000).at(-1);
+        const reaction =
+          currentQuote && baseline && at >= firstSeen && at > published
+            ? (quote.price / baseline[1] - 1) * 100
+            : null;
+        const peak =
+          reaction !== null && baseline
+            ? Math.max(
+                Math.abs(reaction),
+                check?.peak_abs_percent ?? 0,
+                ...samples
+                  .filter(([t]) => t > baseline[0] && t <= at)
+                  .map(([, p]) => Math.abs(p / baseline[1] - 1) * 100),
+              )
+            : null;
+        const early =
+          peak !== null &&
+          Number(peak.toFixed(8)) < QUIET_LIMIT &&
+          judgment.novelty >= 0.65 &&
+          earlyCandidate(report, now);
+        return { ...item, published, baseline, reaction, peak, early };
+      })
+      .sort((a, b) => Number(b.early) - Number(a.early) || b.rank - a.rank);
+    const { report, judgment, rank, published, baseline, reaction, peak, early } = ranked[0]!;
     const kind = early
       ? "developing"
       : reaction !== null && Math.abs(reaction) >= 0.5
@@ -129,12 +167,14 @@ export function buildFeed(
       priority: Math.round(rank * 1000) / 10,
       published_at: report.published_at,
       expires_at: iso(published + RETENTION_MS),
-      evidence: evidence.slice(0, 5).map((e) => e.report),
+      evidence: ranked.slice(0, 5).map((e) => e.report),
       judgment,
       market: {
         quote,
         status: currentQuote ? "current" : quote ? "last_observation" : "unavailable",
         reaction_percent: reaction,
+        baseline_price: baseline?.[1],
+        peak_abs_percent: peak ?? undefined,
         baseline_at: baseline ? iso(baseline[0]) : null,
         reaction_start: reaction !== null && baseline ? iso(baseline[0]) : null,
         reaction_end: reaction !== null ? quote!.observed_at : null,
@@ -142,6 +182,31 @@ export function buildFeed(
     });
   }
   const generated = memory.generated_at ? Date.parse(memory.generated_at) : NaN;
+  signals.sort(
+    (a, b) =>
+      Number(b.kind === "developing") - Number(a.kind === "developing") || b.priority - a.priority,
+  );
+  const primary = new Set(
+    signals.filter((s) => s.kind === "developing").map((s) => s.evidence[0]?.id),
+  );
+  const reports = selectReports(
+    primary.size
+      ? [...rows].sort((a, b) => Number(primary.has(b.id)) - Number(primary.has(a.id)))
+      : rows,
+    Boolean(symbol),
+    now,
+  );
+  const visible = new Set(reports.flatMap((r) => r.candidates));
+  const quotes = Object.entries(memory.quotes)
+    .filter(
+      ([id, q]) =>
+        q.beat_id === id &&
+        visible.has(id) &&
+        (!symbol || id === matchingId) &&
+        stocks.get(id)?.ticker === q.symbol,
+    )
+    .map(([, q]) => q)
+    .slice(0, 80);
   return FeedSchema.parse({
     version: 1,
     generated_at: memory.generated_at,
@@ -163,11 +228,13 @@ export function buildFeed(
         (n, r) => n + r.candidates.filter((id) => !r.scores[id]).length,
         0,
       ),
-      quotes: Object.keys(memory.quotes).length,
+      quotes: quotes.length,
+      ...(!symbol && memory.coverage.price_check && { price_check: memory.coverage.price_check }),
       scoring: memory.coverage.scoring,
       notes: memory.coverage.notes,
     },
-    signals: signals.sort((a, b) => b.priority - a.priority).slice(0, 80),
-    reports: selectReports(rows, Boolean(symbol), now),
+    signals: signals.slice(0, 80),
+    quotes,
+    reports,
   });
 }

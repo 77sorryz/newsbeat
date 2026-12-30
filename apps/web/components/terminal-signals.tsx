@@ -1,5 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { DEVELOPING_NEWS_MS, type Report } from "@rarebird/contracts";
+import { DEVELOPING_NEWS_MS, type Report, type Quote, type Signal } from "@rarebird/contracts";
+import { currentQuote, price } from "./stock-observation";
 import { companiesFor } from "@/lib/report-companies";
 import { Icon } from "./icons";
 
@@ -109,6 +110,10 @@ function Strip({ label, children }: { label: string; children: ReactNode }) {
 
 type BoardProps = {
   reports: Report[];
+  signals: Report[];
+  findings: Map<string, Signal>;
+  quotes: Map<string, Quote>;
+  now: number;
   topics: Map<string, string>;
   at: number;
   selected?: string;
@@ -121,6 +126,10 @@ type BoardProps = {
 
 export default function TerminalSignals({
   reports,
+  signals,
+  findings,
+  quotes,
+  now,
   topics,
   at,
   selected,
@@ -130,9 +139,6 @@ export default function TerminalSignals({
   onTopic,
   onSelect,
 }: BoardProps) {
-  const signals = reports.filter(
-    (r) => r.developing_news && (!topic || topics.get(r.id) === topic),
-  );
   const { rows, peak } = useMemo(() => rankTopics(reports, topics, at), [reports, topics, at]);
   if (!signals.length && !rows.length && !leadsOnly) return null;
   return (
@@ -158,19 +164,41 @@ export default function TerminalSignals({
           ) : (
             <Strip label="News signals">
               {signals.map((r) => {
-                const symbols = companiesFor(r)
-                  .map((s) => s.ticker)
-                  .join(" / ");
+                const finding = findings.get(r.id);
+                const early = finding?.kind === "developing";
+                const symbols =
+                  finding?.ticker ??
+                  companiesFor(r)
+                    .map((s) => s.ticker)
+                    .join(" / ");
+                const id =
+                  finding?.beat_id ?? (r.candidates.length === 1 ? r.candidates[0] : undefined);
+                const quote = id && quotes.get(id);
+                const observation =
+                  quote &&
+                  currentQuote(quote, now) &&
+                  Date.parse(quote.observed_at) >= Date.parse(r.first_seen_at)
+                    ? price(quote) +
+                      " · " +
+                      quote.feed.toUpperCase() +
+                      " " +
+                      quote.observed_at.slice(11, 16) +
+                      " UTC"
+                    : null;
+                const label = early ? "Early watch" : (topics.get(r.id) ?? "Update");
                 return (
                   <button
                     className="board-signal"
+                    data-early={early}
+                    data-priced={!!observation}
                     type="button"
                     key={r.id}
                     aria-pressed={r.id === selected}
                     aria-label={[
                       symbols,
-                      topics.get(r.id),
+                      label,
                       r.published_at.slice(11, 16) + " UTC",
+                      observation,
                       r.title,
                     ]
                       .filter(Boolean)
@@ -180,10 +208,10 @@ export default function TerminalSignals({
                   >
                     <span>
                       <b>{symbols}</b>
-                      <strong>{topics.get(r.id) ?? "Update"}</strong>
+                      <strong>{label}</strong>
                       <time dateTime={r.published_at}>{r.published_at.slice(11, 16)}</time>
                     </span>
-                    <span>{r.title}</span>
+                    <span>{observation ?? r.title}</span>
                   </button>
                 );
               })}

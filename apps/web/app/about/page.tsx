@@ -92,10 +92,11 @@ export default function About() {
             <p>These labels apply only to reports that pass all three evidence checks.</p>
             <dl>
               <div>
-                <dt>Developing</dt>
+                <dt>Early watch · Developing</dt>
                 <dd>
-                  Published less than an hour ago, novelty score ≥ 0.65 and a measured stock move of
-                  less than 0.35% in either direction.
+                  News under an hour old with a novelty score of at least 0.65. The observed highs
+                  and lows stayed within 0.35% of the last close before publication. A sharp move
+                  that reverses rules it out.
                 </dd>
               </div>
               <div>
@@ -205,8 +206,10 @@ export default function About() {
               <span aria-hidden>06 /</span> Evidence checks
             </h2>
             <p>
-              When scoring is enabled, TypeSafe AI rates each report against the company. These are
-              the minimum scores for a signal.
+              During US trading hours, Newsbeat checks one-minute Alpaca prices for selected
+              developing stories every ten minutes. TypeSafe AI reviews a limited number of stories
+              where prices have stayed quiet. Missing or stale prices cannot qualify for an early
+              watch. These are the minimum scores for a signal.
             </p>
             <dl>
               <div>

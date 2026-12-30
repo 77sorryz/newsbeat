@@ -14,11 +14,11 @@ const criteria = {
     "The mention is incidental, unrelated or promotional.",
   ],
   novelty: [
-    "The supplied headline contains a concrete new fact compared with the supplied earlier reports.",
-    "It repeats an earlier fact, recaps a price move, offers an opinion or lacks a concrete development.",
+    "The headline describes a specific new development now. Check earlier reports for the same substance even if phrased differently. A changed term, outcome or scope can be new.",
+    "It repeats earlier reporting, revisits old results, summarizes price action, speculates, or lacks a new fact. Treat uncertainty about novelty conservatively.",
   ],
   materiality: [
-    "The development has a plausible mechanism to change near-term expectations about earnings, operations, legal risk or financing.",
+    "The new fact could change near-term expectations for this company’s revenue, costs, operations, financing or legal exposure. Require a specific link in the supplied evidence.",
     "It is routine, immaterial, promotional or simply describes a price change.",
   ],
   favorable: [

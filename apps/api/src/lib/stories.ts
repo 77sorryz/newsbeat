@@ -3,6 +3,7 @@ import { EDGAR_SOURCE } from "./providers/edgar.js";
 
 // This is editorial ordering of headlines. It does not assert a market reaction.
 const commentary = [
+  /\b(?:stock (?:in play today|draws trading attention|(?:among|one of) today['’]s most active|sees unusual volume|actively traded today)|busy (?:trading )?session)\b/i,
   /\?|^(?:opinion|analysis|explainer|reminder|how |why |what |should |is |will |can |could |top \d+)|\b(?:explained|here['’]s (?:why|how|where|when)|what (?:to know|it means)|predictions?|price targets?|investor alerts?|deadline alert|lead plaintiff|lawsuit investigation|reminds investors|ex[- ]dividend|years? ago|insider trading|stocks? to buy)\b/i,
   /\b(?:stocks?|shares?) (?:are |have )?(?:up|down|rall\w*|jump\w*|soar\w*|slide\w*|fell|fall\w*|ris\w*|rose|surge\w*|gain\w*|slip\w*|drop\w*|hold\w*)\b/i,
 ];

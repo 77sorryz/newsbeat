@@ -1,4 +1,7 @@
-import { blobConfigured, MemoryRepository } from "./blob-memory.js";
+import { fetchMinuteBars, stocksConfigured } from "./minute-bars.js";
+import { applyPrices, priceTargets, sessionMinute } from "./early-prices.js";
+import { REFRESH_MS } from "@rarebird/contracts";
+import { blobConfigured, MemoryRepository, type MemoryLease } from "./blob-memory.js";
 import { iso, pruneMemory, type Memory } from "./memory.js";
 import { collectNews, collectProviders, type Collection } from "./providers.js";
 import {
@@ -20,12 +23,67 @@ import type { TypeSafeUsageLedger } from "./typesafe-usage.js";
 export const collectionEnabled = () => process.env.NEWSBEAT_COLLECTION_ENABLED === "true";
 export const scoringEnabled = () => process.env.NEWSBEAT_SCORING_ENABLED === "true";
 export type RefreshConfig = { scoring: boolean; questionCap: number; callCap: number };
+type Evaluate = (input: TypeSafeInput, ledger: TypeSafeUsageLedger) => Promise<TypeSafeResult>;
+async function scoreBatch(
+  repo: MemoryRepository,
+  lease: MemoryLease,
+  memory: Memory,
+  jobs: Mapping[],
+  config: RefreshConfig,
+  evaluate?: Evaluate,
+) {
+  const input = scoringInput(jobs, memory.reports);
+  const ledger: TypeSafeUsageLedger = {
+    start: (a) =>
+      lease.reserve(
+        a.request!.request_hash,
+        a.attempt_id,
+        Object.keys(input.questions).length,
+        config.questionCap,
+        config.callCap,
+        jobs.map((j) => mappingId(j.report, j.stockId)),
+      ),
+    complete: (id, result) => lease.complete(id, result.status),
+  };
+  try {
+    const result = await (
+      evaluate ?? ((input, ledger) => evaluateTypeSafe(input, fetch, { ledger, scope: "events" }))
+    )(input, ledger);
+    // Validate injected evaluations as well as the production transport.
+    for (let i = 0; i < jobs.length; i++)
+      for (const dimension of dimensions) {
+        const value = result.answers[`m${i}_${dimension}`]?.noul;
+        if (typeof value !== "number" || !Number.isFinite(value) || value < 0 || value > 1)
+          throw new Error("invalid_judgment");
+      }
+    jobs.forEach((job, i) => {
+      const values = Object.fromEntries(
+        dimensions.map((d) => [d, result.answers[`m${i}_${d}`]!.noul]),
+      ) as Record<(typeof dimensions)[number], number>;
+      job.report.scores[job.stockId] = {
+        ...values,
+        model: result.model,
+        request_hash: result.request_hash,
+        scored_at: iso(repo.clock()),
+        sequence: ++memory.sequence,
+      };
+    });
+    return true;
+  } catch {
+    memory.coverage.scoring = "partial";
+    memory.coverage.notes.push(
+      "Some evidence remains unscored because the model, usage cap or prior reservation prevented evaluation.",
+    );
+  }
+  return false;
+}
+
 export async function refreshMemory(
   repo: MemoryRepository,
   config: RefreshConfig,
   dependencies: {
     collect?: (previous: Memory, now: number) => Promise<Collection>;
-    evaluate?: (input: TypeSafeInput, ledger: TypeSafeUsageLedger) => Promise<TypeSafeResult>;
+    evaluate?: Evaluate;
   } = {},
 ) {
   const lease = await repo.acquire();
@@ -60,8 +118,13 @@ export async function refreshMemory(
       news_round: (previous.coverage.news_round ?? 0) + Number(collection.sources_ok > 0),
       news_requests: collection.source_checks,
       news_sources: collection.sources_ok,
-      stock_quotes: collection.quotes.length,
-      scoring: config.scoring ? "ready" : "disabled",
+      stock_quotes: Object.keys(quotes).length,
+      ...(previous.coverage.price_check && { price_check: previous.coverage.price_check }),
+      scoring: config.scoring
+        ? "ready"
+        : previous.coverage.price_check && scoringEnabled()
+          ? "partial"
+          : "disabled",
       notes: [...collection.notes],
       reports_truncated: previous.reports.length + collection.reports.length > 500,
     },
@@ -83,49 +146,7 @@ export async function refreshMemory(
       )
       .slice(0, 4);
     if (jobs.length) {
-      const input = scoringInput(jobs, reports);
-      const ledger: TypeSafeUsageLedger = {
-        start: (a) =>
-          lease.reserve(
-            a.request!.request_hash,
-            a.attempt_id,
-            Object.keys(input.questions).length,
-            config.questionCap,
-            config.callCap,
-            jobs.map((j) => mappingId(j.report, j.stockId)),
-          ),
-        complete: (id, result) => lease.complete(id, result.status),
-      };
-      try {
-        const result = await (
-          dependencies.evaluate ??
-          ((input, ledger) => evaluateTypeSafe(input, fetch, { ledger, scope: "events" }))
-        )(input, ledger);
-        // Validate injected evaluations as well as the production transport.
-        for (let i = 0; i < jobs.length; i++)
-          for (const dimension of dimensions) {
-            const value = result.answers[`m${i}_${dimension}`]?.noul;
-            if (typeof value !== "number" || !Number.isFinite(value) || value < 0 || value > 1)
-              throw new Error("invalid_judgment");
-          }
-        jobs.forEach((job, i) => {
-          const values = Object.fromEntries(
-            dimensions.map((d) => [d, result.answers[`m${i}_${d}`]!.noul]),
-          ) as Record<(typeof dimensions)[number], number>;
-          job.report.scores[job.stockId] = {
-            ...values,
-            model: result.model,
-            request_hash: result.request_hash,
-            scored_at: iso(repo.clock()),
-            sequence: ++memory.sequence,
-          };
-        });
-      } catch {
-        memory.coverage.scoring = "partial";
-        memory.coverage.notes.push(
-          "Some evidence remains unscored because the model, usage cap or prior reservation prevented evaluation.",
-        );
-      }
+      await scoreBatch(repo, lease, memory, jobs, config, dependencies.evaluate);
     }
     if (memory.reports.some((r) => r.candidates.some((id) => !r.scores[id])))
       memory.coverage.scoring = "partial";
@@ -161,7 +182,9 @@ export function refreshNewsOnly(repo: MemoryRepository, fetcher: typeof fetch = 
   );
 }
 
-export async function runRefresh(mode: "news" | "full" = "full") {
+export async function runRefresh(mode: "news" | "full" | "signals" = "full") {
+  if (mode === "signals" && process.env.NEWSBEAT_EARLY_SIGNALS_ENABLED !== "true")
+    return { status: "disabled" as const };
   if (!collectionEnabled()) return { status: "disabled" as const };
   if (process.env.VERCEL_ENV && process.env.VERCEL_ENV !== "production")
     return { status: "preview_disabled" as const };
@@ -169,9 +192,102 @@ export async function runRefresh(mode: "news" | "full" = "full") {
     return { status: "storage_not_configured" as const };
   const repo = new MemoryRepository();
   if (mode === "news") return refreshNewsOnly(repo);
+  if (mode === "signals") {
+    if (!stocksConfigured()) return { status: "stocks_not_configured" as const };
+    return refreshSignals(repo, {
+      scoring: scoringEnabled() && typesafeConfigured(),
+      questionCap: cap("NEWSBEAT_DAILY_QUESTION_CAP", 72, 72),
+      callCap: cap("NEWSBEAT_DAILY_CALL_CAP", 6, 6),
+    });
+  }
   return refreshMemory(repo, {
     scoring: scoringEnabled() && typesafeConfigured(),
     questionCap: cap("NEWSBEAT_DAILY_QUESTION_CAP", 144, 1000),
     callCap: cap("NEWSBEAT_DAILY_CALL_CAP", 12, 48),
   });
+}
+
+// One optional pass over a published edition. No new RSS fetches and no retries.
+export async function refreshSignals(
+  repo: MemoryRepository,
+  config: RefreshConfig,
+  dependencies: { bars?: typeof fetchMinuteBars; evaluate?: Evaluate } = {},
+) {
+  const now = repo.clock(),
+    elapsed = sessionMinute(now);
+  if (elapsed < 0) return { status: "outside_session" as const };
+  const slot = Math.floor(now / REFRESH_MS);
+  if (now % REFRESH_MS >= 6 * 60_000) return { status: "late" as const };
+  const memory = await repo.read();
+  if (
+    !memory.generated_at ||
+    Math.floor(Date.parse(memory.generated_at) / REFRESH_MS) !== slot ||
+    Date.parse(memory.generated_at) > now
+  )
+    return { status: "no_edition" as const };
+  const targets = priceTargets(memory, now);
+  if (!targets.symbols.length) return { status: "no_candidates" as const };
+  const lease = await repo.acquire(memory.generated_at);
+  if (!lease) return { status: "already_checked" as const };
+  const feed = process.env.NEWSBEAT_STOCK_FEED === "sip" ? "sip" : "iex";
+  const bars = await (dependencies.bars ?? fetchMinuteBars)(targets.symbols, now, feed).catch(
+    () => null,
+  );
+  const quiet = applyPrices(memory, targets, bars ?? new Map(), now, feed);
+  const received = Object.keys(memory.quotes).length;
+  memory.coverage.stock_quotes = received;
+  memory.coverage.scoring = config.scoring ? "partial" : "disabled";
+  const check: NonNullable<Memory["coverage"]["price_check"]> = {
+    checked_at: iso(now),
+    requested: targets.symbols.length,
+    received,
+    comparable: memory.price_checks!.length,
+    quiet: quiet.length,
+    scored: 0,
+    status: !bars
+      ? "unavailable"
+      : !received
+        ? "no_data"
+        : !config.scoring
+          ? "scoring_off"
+          : "checked",
+  };
+  memory.coverage.price_check = check;
+  if (config.scoring && quiet.some((j) => !j.report.scores[j.stockId])) {
+    const {
+      value: { attempts },
+    } = await repo.control();
+    const attempted = new Set(attempts.flatMap((a) => a.jobs));
+    const daily = attempts.filter((a) => iso(a.at).slice(0, 10) === iso(now).slice(0, 10));
+    // Unlock a batch each session hour. Pending and failed attempts spend the same budget.
+    const capped = {
+      scoring: true,
+      callCap: Math.min(6, config.callCap, 1 + Math.floor(elapsed / 60)),
+      questionCap: Math.min(72, config.questionCap),
+    };
+    const left = capped.questionCap - daily.reduce((sum, a) => sum + a.questions, 0);
+    const limit =
+      daily.length >= capped.callCap ? 0 : Math.min(2, Math.floor(left / dimensions.length));
+    const jobs: Mapping[] = [];
+    for (const job of quiet) {
+      const { report, stockId } = job;
+      if (report.scores[stockId] || attempted.has(mappingId(report, stockId))) continue;
+      if (limit < 1) {
+        check.status = "budget_limit";
+        break;
+      }
+      if (jobs.some((j) => j.stockId === stockId || j.report.id === report.id)) continue;
+      jobs.push(job);
+      if (jobs.length >= limit) break;
+    }
+    if (jobs.length) {
+      if (await scoreBatch(repo, lease, memory, jobs, capped, dependencies.evaluate))
+        check.scored = jobs.length;
+      else check.status = "scoring_failed";
+    }
+  }
+  if (config.scoring && memory.reports.every((r) => r.candidates.every((id) => r.scores[id])))
+    memory.coverage.scoring = "ready";
+  await lease.publish(memory);
+  return { status: "published" as const, price_check: check };
 }

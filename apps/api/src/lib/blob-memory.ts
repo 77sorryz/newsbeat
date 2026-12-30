@@ -185,11 +185,21 @@ export class MemoryRepository {
     if (value.snapshot && value.last_success_at)
       await this.publishPointer(value.snapshot, value.published_bucket, value.last_success_at);
   }
-  async acquire(): Promise<MemoryLease | null> {
+  async acquire(enrichEdition?: string): Promise<MemoryLease | null> {
     const now = this.clock(),
       current = await this.control(),
       value = current.value;
-    const bucket = Math.floor(now / REFRESH_MS);
+    const slot = Math.floor(now / REFRESH_MS);
+    // The second phase may only follow this slot's published news. Half-steps
+    // preserve the order of existing pointers and leave the next slot free.
+    if (
+      enrichEdition !== undefined &&
+      (value.published_bucket !== slot ||
+        value.last_success_at !== enrichEdition ||
+        Math.floor(Date.parse(enrichEdition) / REFRESH_MS) !== slot)
+    )
+      return null;
+    const bucket = enrichEdition === undefined ? slot : slot + 0.5;
     if (value.bucket >= bucket || (value.lease && value.lease.until > now)) return null;
     const next: Control = {
       ...value,

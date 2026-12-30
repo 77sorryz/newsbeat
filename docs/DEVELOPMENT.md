@@ -47,7 +47,9 @@ The importer ignores other commits, previews, batches aged ten minutes or more a
 
 `apps/web/vercel.json` schedules `GET /api/cron/refresh` every ten minutes in production. Configure `CRON_SECRET`, `NEWSBEAT_COLLECTION_ENABLED=true` and private Blob storage. Keep the token out of URLs and browser code. Vercel supplies `Authorization: Bearer <CRON_SECRET>`. Preview deployments cannot collect. To pause, disable the collection flag and redeploy. Remove the cron entry as well to stop invocations.
 
-Each scheduled run reads at most five public feeds. The worker calls neither Alpaca nor TypeSafe AI. Duplicate invocations share a single ten-minute reservation. If every upstream source fails, the last published edition ages normally and the next slot can try again. The terminal reads the saved edition once on load or explicit refresh.
+Each scheduled news run reads at most five public feeds. The worker calls neither Alpaca nor TypeSafe AI. Duplicate invocations share a single ten-minute reservation. If every upstream source fails, the last published edition ages normally and the next slot can try again. The terminal reads the saved edition once on load or explicit refresh.
+
+Optional early watches use `GET /api/cron/signals` with the same cron authorization. Set `NEWSBEAT_EARLY_SIGNALS_ENABLED=true` with collection and Alpaca credentials to check one batch of up to twelve developing tickers three minutes after each news slot during weekday US trading hours. Enable the separate scoring switch and TypeSafe key for at most six calls and 72 questions per UTC day. The example environment sets these limits for operator runs too. Zero caps disable paid work. Turn off the early signals switch and redeploy to stop scheduled provider calls while keeping news. The public feed exposes the latest attempt under `coverage.price_check` and prices under `quotes`.
 
 Pushing the rebuilt main branch may deploy through the existing Vercel Git integration. The news schedule operates independently of optional local scoring. Hosting plans, old resources and integrations are managed separately. This cleanup does not cancel paid service subscriptions.
 

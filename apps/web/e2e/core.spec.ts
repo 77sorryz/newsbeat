@@ -36,14 +36,26 @@ function feed(...extra: Report[]) {
     observed_at: iso(NOW),
     provider: "alpaca",
     source_url: "https://alpaca.markets/data",
-    kind: "trade",
+    kind: "minute_close",
     feed: "iex",
     prior_close: 199,
     change_percent: 0.6,
   };
-  memory.samples[stock.beat_id] = [
-    [NOW - 900000, 200],
-    [NOW, 200.2],
+  memory.samples[stock.beat_id] = Array.from({ length: 12 }, (_, minute) => [
+    NOW - (11 - minute) * 60_000,
+    minute < 2 ? 200 : 200.2,
+  ]);
+  memory.price_checks = [
+    {
+      report_id: report.id,
+      beat_id: stock.beat_id,
+      published_at: report.published_at,
+      observed_at: iso(NOW),
+      feed: "iex",
+      baseline_at: iso(NOW - 11 * 60_000),
+      baseline_price: 200,
+      peak_abs_percent: 0.1,
+    },
   ];
   memory.coverage = {
     news_requests: 5,
@@ -391,10 +403,18 @@ test("scheduled source checks age the displayed edition locally without polling"
   await page.goto("/");
   await expect(page.locator(".key-strip")).toContainText("Source checks every 10 min");
   await expect(page.locator(".snapshot")).toContainText("Snapshot");
-  await expect(page.locator(".story-finding b")).toContainText("Developing");
+  await expect(page.locator(".story-finding b")).toContainText("AAPL · Early watch · TypeSafe AI");
+  await expect(page.locator(".measured-reaction")).toContainText("+0.10%");
+  await expect(page.locator(".measured-reaction")).not.toContainText("+0.60%");
+  await expect(page.locator(".board-signal")).toContainText("$200.20");
+  await expect(page.locator(".story-quote")).toContainText("Observed");
   await page.clock.fastForward(12 * 60_000 + 100);
   await expect(page.locator(".snapshot")).toContainText("Last batch");
   await expect(page.locator(".story-finding b")).toContainText("News watch");
+  await expect(page.locator(".measured-reaction")).toHaveCount(0);
+  await expect(page.locator(".wire-early")).toHaveCount(0);
+  await expect(page.locator(".board-signal")).not.toContainText("$200.20");
+  await expect(page.locator(".story-quote")).toContainText("Last observed");
   expect(reads).toBe(1);
 });
 
@@ -580,6 +600,8 @@ test("a finding shows original evidence and measured response without model call
     "https://example.test/article",
   );
   await expect(panel).toContainText("Measured reaction +0.10%");
+  await expect(panel).toContainText("Pre-report $200.00");
+  await expect(panel).toContainText("Largest observed move 0.10%");
   await expect(panel.getByText("Company identity", { exact: true })).not.toBeVisible();
   await panel.getByText("TypeSafe AI judgments", { exact: true }).click();
   await expect(panel).toContainText("0.97");
@@ -781,12 +803,74 @@ test("checking manually retains current stories and reports only genuine additio
   resolveUpdate();
   await expect(rows).toHaveCount(2);
   await expect(page.locator(".snapshot")).toContainText("1 new headline");
-  await expect(page.locator(".tape-story").first()).toContainText(update.title);
+  await expect(page.locator(".tape-strip").first().locator(".tape-story")).toContainText([
+    "Apple raises guidance",
+    update.title,
+  ]);
   await refresh.click();
   await expect(page.locator(".snapshot")).toContainText("No new headlines");
   await expect(rows).toHaveCount(2);
   await fits(page);
   expect(reads).toBe(3);
+});
+
+test("early watches lead fresh unscored stories without changing chronological order or fetching quotes", async ({
+  page,
+}) => {
+  const ford = makeReport(
+    "Ford recalls trucks after a safety review",
+    "https://example.test/ford",
+    "TEST ONLY Motor Report",
+    iso(NOW - 3 * 60_000),
+    NOW - 60_000,
+  )!;
+  const snapshot = feed(ford);
+  const appleQuote = snapshot.signals[0]!.market.quote!;
+  snapshot.quotes = [
+    appleQuote,
+    {
+      ...appleQuote,
+      beat_id: ford.candidates[0]!,
+      symbol: "F",
+      price: 12.34,
+      kind: "minute_close",
+      prior_close: null,
+      change_percent: null,
+    },
+  ];
+  let reads = 0;
+  await page.route("**/api/**", (route) => {
+    reads++;
+    return route.fulfill({ json: snapshot });
+  });
+  await page.goto("/");
+  const board = page.locator(".board-signal");
+  const stories = page.getByRole("article");
+  await expect(board).toHaveCount(2);
+  await expect(board.first()).toContainText("Early watch");
+  await expect(board.first()).toContainText("$200.20 · IEX");
+  await expect(board.last()).toContainText("$12.34 · IEX");
+  await expect(board.last()).not.toContainText("Early watch");
+  await expect(stories.first().locator(".wire-early")).toHaveText("Early watch · AAPL +0.10%");
+  await expect(stories.last()).toContainText("Developing");
+  await board.last().click();
+  const detail = page.locator(".story-detail:visible");
+  await expect(detail.locator("h3")).toHaveText(ford.title);
+  await expect(detail.locator(".story-quote")).toContainText("F $12.34");
+  await expect(detail.locator(".story-quote")).toContainText("Alpaca · IEX minute close");
+  await expect(detail.locator(".story-finding")).toHaveCount(0);
+  await fits(page);
+  if (page.viewportSize()!.width <= 720) {
+    await page.getByRole("button", { name: "Close story" }).click();
+    await page.getByRole("button", { name: "Show oldest first" }).click();
+    await page.getByRole("button", { name: "Show newest first" }).click();
+  } else {
+    await page.getByTitle("Sort by publication time").click();
+  }
+  await expect(stories.first()).toContainText(ford.title);
+  await expect(board.first()).toContainText("Early watch");
+  await fits(page);
+  expect(reads).toBe(1);
 });
 
 test("the trader board links distinct developing events, topics, tickers and activity offline", async ({

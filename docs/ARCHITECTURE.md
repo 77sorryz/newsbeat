@@ -14,21 +14,21 @@ The public response includes up to 100 stories. Concrete company developments an
 
 Matching uses company names, distinctive aliases and explicit ticker contexts. Fruit references and ambiguous ordinary words are filtered. During collection, normalized repeats retain their earliest discovery time and saved judgments. A local comparison of issuer identities, numeric details, action and wording groups close rewrites from different publishers. Each story keeps at most four additional publisher links and timestamps. Comparisons are limited to 12 representatives per matching group within six hours. Separate SEC accessions and scored rewrites remain distinct. The rules favor keeping uncertain cases separate. A later reprint does not restart the priority window.
 
-The scheduled path uses only public news. The full operator path can add one bounded Alpaca stock snapshot request for up to eighty mentioned companies. Each quote preserves its provider, feed, instrument, original observation time and collection time. An old daily close never acquires the current collection time as its observation time.
+The news worker uses only public news. The full operator path can add one bounded Alpaca stock snapshot request for up to eighty mentioned companies. Each quote preserves its provider, feed, instrument, original observation time and collection time. An old daily close never acquires the current collection time as its observation time.
 
 ## TypeSafe AI
 
-The preserved transport validates all requested answers, ranges, returned keys and duplicate JSON members. It runs only with a committed reservation. A batch contains at most four report/company pairs and six questions per pair. Novel, concrete reports from the last two hours enter the scoring queue first.
+The preserved transport validates all requested answers, ranges, returned keys and duplicate JSON members. It runs only with a committed reservation. An operator batch contains at most four report/company pairs and six questions per pair. Novel, concrete reports from the last two hours enter the scoring queue first.
 
-The default UTC-day caps are 144 questions and 12 HTTP calls. Failed and unresolved attempts remain counted. Reserved report/company jobs cannot be retried automatically under a different batch hash. Cached results avoid another provider request.
+The scheduled signal worker waits three minutes after each scheduled news refresh. It can submit at most two quiet report/company pairs per run. It unlocks one batch per US session hour up to six HTTP calls and 72 questions per UTC day. Configured limits can lower these caps. The separate full operator command defaults to 144 questions and 12 calls when caps are absent. Failed and unresolved attempts remain counted. Reserved report/company jobs cannot be retried automatically under a different batch hash. Cached results avoid another provider request.
 
 The six judgments are company identity, relevance, novelty, materiality, favorable development and adverse development. Accepted evidence requires identity of at least 0.90, relevance of 0.65 and materiality of 0.40. Unscored reporting remains visible with an explicit label. No model is called from a public read endpoint.
 
 ## Signal selection
 
-Accepted reports are grouped by company and ranked by materiality, novelty and recency. The strongest report supplies the headline and the original source remains attached.
+Accepted reports are grouped by company. Active early watches lead, then materiality, novelty and recency set the order. The strongest report supplies the headline and the original source remains attached.
 
-- A developing signal needs novelty of at least 0.65, a report less than one hour old, a price observation within thirty minutes before publication and a current observation after discovery. Absolute measured movement must be below 0.35%.
+- An early watch requires a qualifying development under an hour old and novelty of at least 0.65. The worker requests up to 70 completed one-minute bars for at most 12 tickers in one Alpaca request per eligible edition. Active watches and developing stories have priority. Spare slots can show observations beside other recent company headlines without sending them to AI. It uses the last completed close at or before publication, checks observed highs and lows through a full minute after discovery, and requires peak movement below 0.35%. The baseline lag, inter-bar gaps and latest observation age at collection must each be at most three minutes. The worker stores a compact comparison bound to the report, company, publication time, feed and observation. The separate operator path can compare point samples up to thirty minutes before publication on legacy snapshots.
 - A measured-move signal has comparable pre/post observations and an absolute change of at least 0.5%.
 - A news watch has accepted material evidence with no qualifying early measurement or confirmed move.
 
@@ -38,7 +38,7 @@ No missing price or missing baseline counts as evidence that the market has not 
 
 Production uses an existing private Vercel Blob store. The preserved conditional lease and immutable snapshot publisher now use the isolated `newsbeat/core/v1/` namespace. Former product snapshots cannot enter this core.
 
-The control document holds one reservation per ten-minute UTC slot and bounded paid-attempt receipts. A separate public pointer selects an immutable snapshot, keeping accounting out of public feed reads. Workers recheck lease ownership before publication. Lost write acknowledgments are resolved by reading committed state.
+The control document holds one news reservation per ten-minute UTC slot and one optional follow-up bound to that published edition and bounded paid-attempt receipts. A separate public pointer selects an immutable snapshot, keeping accounting out of public feed reads. The follow-up uses an intermediate sequence number between adjacent slots and preserves news timestamps and rotation. Workers recheck lease ownership before publication. Lost write acknowledgments are resolved by reading committed state.
 
 Evidence expires after twelve hours on every read. Quotes also retain original timestamps and become last observations after twelve minutes. Snapshots contain at most 500 reports, twelve recent samples per company and 2 MB of JSON. Old immutable snapshots are deleted after successful replacement. Blob TTL provides one-day physical cleanup for orphaned snapshots. A twelve-hour serving window does not mean every storage object is physically removed at twelve hours.
 
@@ -46,6 +46,6 @@ Local development uses atomic JSON files in `.newsbeat-data/`. It requires no da
 
 ## Operating switches
 
-`NEWSBEAT_COLLECTION_ENABLED` and `NEWSBEAT_SCORING_ENABLED` default to false. Vercel schedules one authenticated refresh every ten minutes. The worker checks the collection flag before opening storage and bypasses both paid providers. When every source fails, it leaves the previous edition and its original timestamp in place. Old product flags do not enable this collector. Preview deployments cannot run collection.
+`NEWSBEAT_COLLECTION_ENABLED` and `NEWSBEAT_SCORING_ENABLED` default to false. Vercel schedules an authenticated news refresh every ten minutes. The news worker checks the collection flag before opening storage and bypasses both paid providers. When every source fails, it leaves the previous edition and its original timestamp in place. Old product flags do not enable this collector. Preview deployments cannot run collection.
 
-Public routes are `/api/feed`, `/api/search` and `/api/health`. The authenticated `/api/cron/refresh` route serves Vercel Cron and authorized operators. All reads preserve expiry and coverage. The app reads once per visit or explicit refresh and expires evidence locally without polling.
+Public routes are `/api/feed`, `/api/search` and `/api/health`. The authenticated `/api/cron/refresh` route serves Vercel Cron and authorized operators. The separate authenticated `/api/cron/signals` route also requires `NEWSBEAT_EARLY_SIGNALS_ENABLED=true`. Weekday checks run from 09:30 through 15:59 New York time and skip editions without candidates. There is no holiday calendar. Missing trades never establish a quiet market. All reads preserve expiry and coverage. The app reads once per visit or explicit refresh and expires evidence locally without polling.

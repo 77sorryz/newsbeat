@@ -5,6 +5,7 @@ import Activity from "./terminal-activity";
 import PaneShortcuts from "./pane-shortcuts";
 import HeadlineTape from "./headline-tape";
 import { Icon } from "./icons";
+import { currentQuote, price, quoteIndex } from "./stock-observation";
 import { usePublishedFeed } from "./use-published-feed";
 import { FRESH_MS, REFRESH_MS, STOCKS, type Signal } from "@rarebird/contracts";
 import { companies } from "@/lib/report-companies";
@@ -48,6 +49,9 @@ export default function NewsDesk() {
     return () => searchController.current?.abort();
   }, []);
   const { feed, loading, failed, now, refresh, available } = usePublishedFeed(stock, initialized);
+  const scopedQuote = stock
+    ? [...quoteIndex(feed?.quotes ?? [], available, now).values()].find((q) => q.symbol === stock)
+    : null;
   const signals = available.filter((s) => filter === "all" || s.kind === filter);
   const reports = useMemo(
     () => feed?.reports.filter((r) => Date.parse(r.published_at) + 12 * 3600_000 > now) ?? [],
@@ -275,6 +279,14 @@ export default function NewsDesk() {
         <div className="stock-scope">
           <span>
             Company focus <strong>{stock}</strong>
+            {scopedQuote && (
+              <>
+                {" "}
+                · {price(scopedQuote)} ·{" "}
+                {currentQuote(scopedQuote, now) ? "Observed" : "Last observed"}{" "}
+                {time(scopedQuote.observed_at)} · Alpaca {scopedQuote.feed.toUpperCase()}
+              </>
+            )}
           </span>
           <button onClick={() => choose(null)}>Show all companies ×</button>
         </div>
@@ -386,21 +398,22 @@ export default function NewsDesk() {
                 {current.market.quote ? (
                   <>
                     <div className="observation-value">
-                      <strong>
-                        {current.market.quote.price.toLocaleString("en-US", {
-                          style: "currency",
-                          currency: "USD",
-                          maximumFractionDigits: 2,
-                        })}
-                      </strong>
-                      <span className={changeTone(current.market.quote.change_percent)}>
-                        {current.market.quote.change_percent !== null
-                          ? signed(current.market.quote.change_percent) + " vs prior close"
-                          : "Prior close unavailable"}
-                      </span>
+                      <strong>{price(current.market.quote)}</strong>
+                      {current.market.reaction_percent !== null && current.market.baseline_price ? (
+                        <span>
+                          Pre-report{" "}
+                          {price({ ...current.market.quote, price: current.market.baseline_price })}
+                        </span>
+                      ) : (
+                        current.market.quote.change_percent !== null && (
+                          <span className={changeTone(current.market.quote.change_percent)}>
+                            {signed(current.market.quote.change_percent)} vs prior close
+                          </span>
+                        )
+                      )}
                     </div>
                     <p>
-                      {now - Date.parse(current.market.quote.observed_at) <= FRESH_MS
+                      {currentQuote(current.market.quote, now)
                         ? "Current observation"
                         : "Last available observation"}{" "}
                       · {time(current.market.quote.observed_at)}
@@ -418,6 +431,12 @@ export default function NewsDesk() {
                         <br />
                         {time(current.market.reaction_start!)} →{" "}
                         {time(current.market.reaction_end!)}
+                        {current.market.peak_abs_percent !== undefined && (
+                          <>
+                            <br />
+                            Largest observed move {current.market.peak_abs_percent.toFixed(2)}%
+                          </>
+                        )}
                       </p>
                     )}
                   </>

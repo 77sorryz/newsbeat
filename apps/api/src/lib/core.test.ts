@@ -7,7 +7,8 @@ import { emptyMemory, iso, pruneMemory, RETENTION_MS, REFRESH_MS, type Memory } 
 import { matchStocks, makeReport, deduplicate } from "./matching.js";
 import { buildFeed } from "./signals.js";
 import { blobConfigured, MemoryRepository, type ObjectStore } from "./blob-memory.js";
-import { refreshMemory, refreshNewsOnly, runRefresh } from "./refresh.js";
+import { sessionMinute, priceTargets, earlyCandidate } from "./early-prices.js";
+import { refreshMemory, refreshNewsOnly, refreshSignals, runRefresh } from "./refresh.js";
 import { collectProviders, parseStockSnapshot } from "./providers.js";
 import { scoringInput } from "./scoring.js";
 import type { TypeSafeUsageLedger } from "./typesafe-usage.js";
@@ -335,29 +336,7 @@ test("successful bounded scoring is saved once with its original judgments and r
       }),
       evaluate: async (input, ledger) => {
         calls++;
-        const hash = createHash("sha256").update(JSON.stringify(input)).digest("hex");
-        await ledger.start({
-          attempt_id: "test-attempt",
-          scope: "events",
-          request: { input, request_hash: hash, asset_ids: [apple.beat_id] },
-        });
-        const answers = Object.fromEntries(
-          Object.keys(input.questions).map((key) => [key, { type: "noul" as const, noul: 0.95 }]),
-        );
-        await ledger.complete("test-attempt", {
-          status: "succeeded",
-          model: "test-model",
-          input_tokens: 10,
-          output_tokens: 10,
-        });
-        return {
-          model: "test-model",
-          answers,
-          usage: { input_tokens: 10, output_tokens: 10 },
-          request_hash: hash,
-          request_id: "test-request",
-          cached: false,
-        };
+        return mockJudgment(input, ledger);
       },
     },
   );
@@ -523,4 +502,264 @@ test("the web refresh is disabled outside production on Vercel", async () => {
       else process.env[key] = before[key];
     }
   }
+});
+
+const mockJudgment: NonNullable<
+  NonNullable<Parameters<typeof refreshSignals>[2]>["evaluate"]
+> = async (input, ledger) => {
+  const hash = createHash("sha256").update(JSON.stringify(input)).digest("hex");
+  await ledger.start({
+    attempt_id: "test-attempt",
+    scope: "events",
+    request: { input, request_hash: hash, asset_ids: [apple.beat_id] },
+  });
+  const answers = Object.fromEntries(
+    Object.keys(input.questions).map((key) => [key, { type: "noul" as const, noul: 0.95 }]),
+  );
+  await ledger.complete("test-attempt", {
+    status: "succeeded",
+    model: "test-model",
+    input_tokens: 10,
+    output_tokens: 10,
+  });
+  return {
+    model: "test-model",
+    answers,
+    usage: { input_tokens: 10, output_tokens: 10 },
+    request_hash: hash,
+    request_id: "test-request",
+    cached: false,
+  };
+};
+
+const edition = Date.parse("2026-12-30T15:40:00Z");
+const limits = { scoring: true, callCap: 6, questionCap: 72 };
+async function publishedEdition() {
+  let now = edition;
+  const repo = new MemoryRepository(new TestStore(), () => now);
+  const memory = emptyMemory();
+  const report = makeReport(
+    "Apple raises guidance after iPhone demand update",
+    "https://example.test/early",
+    "Publisher",
+    iso(now - 4 * 60000),
+    now,
+  )!;
+  memory.reports = [report];
+  memory.generated_at = iso(now);
+  memory.coverage.news_round = 12;
+  memory.coverage.notes = [];
+  const lease = await repo.acquire();
+  await lease!.publish(memory);
+  now += 180000;
+  return {
+    repo,
+    report,
+    advance: (ms: number) => {
+      now += ms;
+    },
+  };
+}
+function minutes(now: number) {
+  return Array.from({ length: 20 }, (_, i) => ({
+    end: now - (19 - i) * 60000,
+    close: i < 19 ? 100 : 100.1,
+    high: i < 19 ? 100 : 100.12,
+    low: 99.98,
+  }));
+}
+
+test("signal phase enriches the published story once, preserves the edition, and frees the next news slot", async () => {
+  const { repo, report, advance } = await publishedEdition();
+  let requests = 0;
+  const dependencies = {
+    bars: async (symbols: string[], now: number) => {
+      requests++;
+      assert.deepEqual(symbols, ["AAPL"]);
+      return new Map([["AAPL", minutes(now)]]);
+    },
+    evaluate: mockJudgment,
+  };
+  const run = await refreshSignals(repo, limits, dependencies);
+  assert.equal(run.status, "published");
+  assert.deepEqual(run.price_check, {
+    status: "checked",
+    checked_at: iso(repo.clock()),
+    requested: 1,
+    received: 1,
+    comparable: 1,
+    quiet: 1,
+    scored: 1,
+  });
+  assert.equal((await refreshSignals(repo, limits, dependencies)).status, "already_checked");
+  assert.equal(requests, 1);
+  const memory = await repo.read();
+  const feed = buildFeed(memory, repo.clock());
+  assert.equal(feed.generated_at, iso(edition));
+  assert.equal(feed.coverage.news_round, 12);
+  assert.equal(feed.quotes?.[0]?.price, 100.1);
+  const signal = feed.signals[0]!;
+  assert.equal(signal.kind, "developing");
+  assert.equal(signal.market.baseline_at, report.published_at);
+  assert.equal(signal.market.baseline_price, 100);
+  assert.equal(signal.market.peak_abs_percent, 0.12);
+  assert.equal(signal.evidence[0]?.id, report.id);
+  const scoped = buildFeed(memory, repo.clock(), undefined, "MSFT");
+  assert.deepEqual(scoped.quotes, []);
+  assert.equal(scoped.coverage.quotes, 0);
+  assert.equal(scoped.coverage.price_check, undefined);
+  for (const tweak of [
+    (m: Memory) => {
+      m.price_checks![0]!.report_id = "unrelated";
+    },
+    (m: Memory) => {
+      m.quotes[apple.beat_id]!.symbol = "MSFT";
+    },
+    (m: Memory) => {
+      m.price_checks![0]!.peak_abs_percent = 1;
+    },
+    (m: Memory) => {
+      m.price_checks![0]!.published_at = iso(edition);
+    },
+    (m: Memory) => {
+      m.quotes[apple.beat_id]!.kind = "daily_close";
+    },
+  ]) {
+    const changed = structuredClone(memory);
+    changed.samples[apple.beat_id] = [[edition - 300000, 100]];
+    tweak(changed);
+    assert.equal(buildFeed(changed, repo.clock()).signals[0]?.kind, "news_watch");
+  }
+  assert.equal(buildFeed(memory, repo.clock() + 12 * 60000).signals[0]?.kind, "news_watch");
+  advance(7 * 60000);
+  assert.equal((await refreshSignals(repo, limits, dependencies)).status, "no_edition");
+  await refreshNewsOnly(
+    repo,
+    async () =>
+      new Response("<rss><channel></channel></rss>", {
+        headers: { "Content-Type": "application/rss+xml" },
+      }),
+  );
+  const next = await repo.read();
+  assert.equal(next.coverage.news_round, 13);
+  assert.equal(buildFeed(next, repo.clock()).signals[0]?.kind, "developing");
+  advance(180000);
+  const second = await refreshSignals(repo, limits, dependencies);
+  assert.equal(second.price_check?.scored, 0);
+  assert.equal((await repo.control()).value.attempts.length, 1);
+  assert.equal(requests, 2);
+});
+test("no paid work on a spike and reversal, a boundary move, sparse bars, a late print, missing baseline or an outage", async () => {
+  for (const scenario of [
+    "reversal",
+    "boundary",
+    "gap",
+    "stale",
+    "noBefore",
+    "outage",
+    "noAfter",
+    "noBudget",
+  ]) {
+    const { repo } = await publishedEdition();
+    let evaluations = 0;
+    const run = await refreshSignals(
+      repo,
+      { ...limits, questionCap: scenario === "noBudget" ? 5 : 72 },
+      {
+        bars: async (_, now) => {
+          const rows = minutes(now);
+          switch (scenario) {
+            case "reversal":
+              rows.at(-4)!.low = 98;
+              break;
+            case "boundary":
+              rows.at(-2)!.high = 100.35;
+              break;
+            case "gap":
+              rows.splice(-6, 3);
+              break;
+            case "stale":
+              rows.splice(-4);
+              break;
+            case "noBefore":
+              rows.splice(0, 14);
+              break;
+            case "noAfter":
+              rows.splice(-3);
+              break;
+            case "outage":
+              throw new Error("offline");
+          }
+          return new Map([["AAPL", rows]]);
+        },
+        evaluate: async () => {
+          evaluations++;
+          throw new Error("unexpected");
+        },
+      },
+    );
+    assert.equal(evaluations, 0, scenario);
+    assert.equal(run.price_check?.quiet, scenario === "noBudget" ? 1 : 0, scenario);
+    if (scenario === "noBudget") assert.equal(run.price_check?.status, "budget_limit");
+    if (scenario === "outage") assert.equal(run.price_check?.status, "unavailable");
+    assert.equal((await repo.read()).reports.length, 1);
+    assert.equal((await repo.control()).value.attempts.length, 0);
+  }
+});
+test("a failed reservation stays spent and the news remains readable", async () => {
+  const { repo, advance } = await publishedEdition();
+  let calls = 0;
+  const bars = async (_: string[], now: number) => new Map([["AAPL", minutes(now)]]);
+  const run = await refreshSignals(repo, limits, {
+    bars,
+    evaluate: async (input, ledger) => {
+      await ledger.start({
+        attempt_id: "pending",
+        scope: "events",
+        request: { input, request_hash: "orphan", asset_ids: [apple.beat_id] },
+      });
+      calls++;
+      throw new Error("timeout after sending");
+    },
+  });
+  assert.equal(run.price_check?.status, "scoring_failed");
+  const memory = await repo.read();
+  assert.deepEqual(memory.reports[0]?.scores, {});
+  assert.equal((await repo.control()).value.attempts[0]?.questions, 6);
+  advance(7 * 60000);
+  memory.generated_at = iso(repo.clock());
+  await (await repo.acquire())!.publish(memory);
+  advance(180000);
+  await refreshSignals(repo, limits, {
+    bars,
+    evaluate: async () => {
+      calls++;
+      throw new Error("unexpected");
+    },
+  });
+  assert.equal(calls, 1);
+});
+test("US session hours follow DST and filtering bounds new company lookups", async () => {
+  for (const stamp of [
+    "2026-12-30T14:29Z",
+    "2026-12-30T21:00Z",
+    "2026-07-15T20:00Z",
+    "2026-12-26T16:00Z",
+  ])
+    assert.equal(sessionMinute(Date.parse(stamp)), -1);
+  assert.equal(sessionMinute(Date.parse("2026-07-15T13:30Z")), 0);
+  const { report, repo } = await publishedEdition();
+  const memory = emptyMemory();
+  memory.reports = STOCKS.slice(0, 25).map((s, i) => ({
+    ...report,
+    id: String(i),
+    candidates: [s.beat_id],
+  }));
+  assert.equal(priceTargets(memory, repo.clock()).symbols.length, 12);
+  memory.reports = [{ ...report, title: "Why Apple shares jump after earnings" }];
+  assert.equal(priceTargets(memory, repo.clock()).symbols.length, 0);
+  memory.reports = [
+    { ...report, title: "Apple reports third quarter results: Stock In Play Today" },
+  ];
+  assert.equal(earlyCandidate(memory.reports[0]!, repo.clock()), false);
 });

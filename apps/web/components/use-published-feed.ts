@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { FeedSchema, FRESH_MS, DEVELOPING_NEWS_MS, type Feed } from "@rarebird/contracts";
+import { currentQuote } from "./stock-observation";
 
 export function usePublishedFeed(
   stock: string | null = null,
@@ -68,10 +69,12 @@ export function usePublishedFeed(
       ]),
       ...feed.signals.map((s) => s.expires_at),
       ...feed.signals.map((s) => new Date(Date.parse(s.published_at) + 3600_000).toISOString()),
-      ...feed.signals.map((s) =>
-        s.market.quote
-          ? new Date(Date.parse(s.market.quote.observed_at) + FRESH_MS).toISOString()
-          : null,
+      ...[...(feed.quotes ?? []), ...feed.signals.map((s) => s.market.quote)].flatMap((q) =>
+        q
+          ? [FRESH_MS, 12 * 3600_000].map((age) =>
+              new Date(Date.parse(q.observed_at) + age).toISOString(),
+            )
+          : [],
       ),
     ]
       .flatMap((value) => (value ? [Date.parse(value)] : []))
@@ -118,19 +121,47 @@ export function usePublishedFeed(
     () =>
       feed?.signals
         .filter((s) => Date.parse(s.expires_at) > now)
-        .map((s) =>
-          s.kind === "developing" &&
-          (now - Date.parse(s.published_at) >= 3600_000 ||
-            !s.market.quote ||
-            now - Date.parse(s.market.quote.observed_at) > FRESH_MS)
-            ? {
-                ...s,
-                kind: "news_watch" as const,
-                context:
-                  "Material company reporting. The early observation window has ended. Refresh the saved snapshot to check the latest available market context.",
-              }
-            : s,
-        ) ?? [],
+        .map((s) => {
+          const quote = s.market.quote;
+          if (!quote && s.kind === "news_watch") return s;
+          const valid =
+            quote &&
+            quote.beat_id === s.beat_id &&
+            quote.symbol === s.ticker &&
+            Date.parse(quote.observed_at) <= now &&
+            now - Date.parse(quote.observed_at) < 12 * 3600_000
+              ? quote
+              : null;
+          const current = valid && currentQuote(valid, now) && s.market.status === "current";
+          const expired = s.kind === "developing" && now - Date.parse(s.published_at) >= 3600_000;
+          const paired =
+            s.market.reaction_percent !== null &&
+            s.market.reaction_start &&
+            s.market.reaction_end &&
+            Date.parse(s.market.reaction_start) <= Date.parse(s.published_at) &&
+            Date.parse(s.market.reaction_end) >= Date.parse(s.published_at) &&
+            s.market.reaction_end === quote?.observed_at;
+          if (current && !expired && (s.kind === "news_watch" || paired)) return s;
+          return {
+            ...s,
+            kind: "news_watch" as const,
+            context: expired
+              ? "The early observation window has ended."
+              : "A current price comparison is unavailable.",
+            market: {
+              ...s.market,
+              quote: valid,
+              status: current
+                ? ("current" as const)
+                : valid
+                  ? ("last_observation" as const)
+                  : ("unavailable" as const),
+              reaction_percent: null,
+              reaction_start: null,
+              reaction_end: null,
+            },
+          };
+        }) ?? [],
     [feed, now],
   );
   return {
