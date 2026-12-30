@@ -1,7 +1,54 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
-import { FeedSchema, FRESH_MS, DEVELOPING_NEWS_MS, type Feed } from "@rarebird/contracts";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  FeedSchema,
+  FRESH_MS,
+  REFRESH_MS,
+  DEVELOPING_NEWS_MS,
+  type Feed,
+} from "@rarebird/contracts";
 import { currentQuote } from "./stock-observation";
+
+// Follow the two publishing slots, allowing the worker and the public cache to settle.
+// A visit after publication already has that version and can skip the corresponding check.
+function nextCheck(feed: Feed, now: number) {
+  if (!feed.coverage.collection_enabled) return 0;
+  const slot = now - (now % REFRESH_MS);
+  const news = slot + 90_000;
+  const prices = slot + 5 * 60_000;
+  const generated = feed.generated_at ? Date.parse(feed.generated_at) : 0;
+  if (generated < slot && now < news) return news;
+  if (
+    generated >= slot &&
+    checked(feed) < slot &&
+    now < prices &&
+    feed.reports.some((report) => now - Date.parse(report.published_at) < DEVELOPING_NEWS_MS)
+  ) {
+    const day = new Date(prices).getUTCDay();
+    const ny = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "America/New_York",
+      hour: "2-digit",
+      minute: "2-digit",
+    }).format(prices);
+    if (day > 0 && day < 6 && ny >= "09:30" && ny < "16:00") return prices;
+  }
+  return news + REFRESH_MS;
+}
+
+function checked(feed: Feed) {
+  return feed.coverage.price_check ? Date.parse(feed.coverage.price_check.checked_at) : 0;
+}
+
+// Price enrichment republishes the same news timestamp. An older CDN response must
+// never roll a wire back, even when both editions have the same news timestamp.
+function latest(previous: Feed | null, incoming: Feed) {
+  if (!previous?.generated_at) return incoming;
+  const current = Date.parse(previous.generated_at);
+  const next = incoming.generated_at ? Date.parse(incoming.generated_at) : 0;
+  if (next < current || (next === current && checked(previous) > checked(incoming)))
+    return previous;
+  return incoming;
+}
 
 export function usePublishedFeed(
   stock: string | null = null,
@@ -11,48 +58,128 @@ export function usePublishedFeed(
   const [feed, setFeed] = useState<Feed | null>(null);
   const [loading, setLoading] = useState(true);
   const [problem, setProblem] = useState<"limited" | "unavailable" | null>(null);
-  const [revision, setRevision] = useState(0);
+  const [lastAutomatic, setLastAutomatic] = useState(false);
+  const active = useRef<(() => void) | null>(null);
   const [now, setNow] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const [offline, setOffline] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [due, setDue] = useState(0);
+  const failures = useRef(0);
+  const wire = keepEdition && !stock;
+  const read = useCallback(
+    (background: boolean) => {
+      // Manual refresh and a scheduled check can land on the same tick.
+      if (active.current) return;
+      const controller = new AbortController();
+      let alive = true;
+      if (background) {
+        setRefreshing(true);
+      } else {
+        setLoading(true);
+        setProblem(null);
+        setDue(0);
+        // A manual wire refresh keeps the rows visible. Research clears on symbol changes.
+        if (!wire) setFeed(null);
+      }
+      const timeout = window.setTimeout(() => controller.abort(), 12000);
+      function cancel() {
+        if (!alive) return;
+        alive = false;
+        active.current = null;
+        window.clearTimeout(timeout);
+        controller.abort();
+      }
+      active.current = cancel;
+      async function load() {
+        let limited = false;
+        let retryAt = 0;
+        try {
+          const response = await fetch(
+            "/api/feed" + (stock ? "?symbol=" + encodeURIComponent(stock) : ""),
+            {
+              signal: controller.signal,
+            },
+          );
+          if (response.status === 429) {
+            limited = true;
+            const retry = response.headers.get("Retry-After");
+            if (retry)
+              retryAt = /^\d+$/.test(retry)
+                ? Date.now() + Number(retry) * 1000
+                : Date.parse(retry) || 0;
+          }
+          if (!response.ok) throw new Error("feed_unavailable");
+          const data = FeedSchema.parse(await response.json());
+          if (!alive) return;
+          const at = Date.now();
+          failures.current = 0;
+          setFeed((previous) => (wire ? latest(previous, data) : data));
+          setLastAutomatic(background);
+          setNow(at);
+          setProblem(null);
+          if (wire) setDue(nextCheck(data, at));
+        } catch {
+          if (!alive) return;
+          if (!background) setFeed(null);
+          setProblem(limited ? "limited" : "unavailable");
+          if (wire) {
+            const delay = Math.min(3, ++failures.current) * REFRESH_MS;
+            setDue(Math.max(Date.now() + delay, retryAt));
+          }
+        } finally {
+          window.clearTimeout(timeout);
+          if (alive) {
+            alive = false;
+            active.current = null;
+            setRefreshing(false);
+            setLoading(false);
+          }
+        }
+      }
+      void load();
+      return cancel;
+    },
+    [wire, stock],
+  );
   useEffect(() => {
     if (!initialized) return;
-    const controller = new AbortController();
-    let alive = true;
-    setLoading(true);
-    setProblem(null);
-    // The main wire stays readable during a manual check. Scoped research must clear on symbol changes.
-    if (!keepEdition || stock) setFeed(null);
-    const timeout = window.setTimeout(() => controller.abort(), 12000);
-    fetch("/api/feed" + (stock ? "?symbol=" + encodeURIComponent(stock) : ""), {
-      signal: controller.signal,
-    })
-      .then(async (response) => {
-        if (response.status === 429) throw new Error("feed_limited");
-        if (!response.ok) throw new Error("feed_unavailable");
-        return FeedSchema.parse(await response.json());
-      })
-      .then((data) => {
-        if (alive) {
-          setFeed(data);
-          setNow(Date.now());
-        }
-      })
-      .catch((error: unknown) => {
-        if (!alive) return;
-        setFeed(null);
-        setProblem(
-          error instanceof Error && error.message === "feed_limited" ? "limited" : "unavailable",
-        );
-      })
-      .finally(() => {
-        window.clearTimeout(timeout);
-        if (alive) setLoading(false);
-      });
+    read(false);
+    return () => active.current?.();
+  }, [initialized, read]);
+
+  // Keep the deadline while asleep, then catch up once regardless of how many
+  // editions were missed. Neither typing nor local expiry starts a request.
+  useEffect(() => {
+    if (!wire || !initialized) return;
+    let timer: number | undefined;
+    let cancel: (() => void) | undefined;
+    function schedule() {
+      window.clearTimeout(timer);
+      setOffline(!navigator.onLine);
+      if (paused || document.hidden || !navigator.onLine) {
+        cancel?.();
+        cancel = undefined;
+        setRefreshing(false);
+        return;
+      }
+      if (!due || loading || cancel) return;
+      const wait = due - Date.now();
+      if (wait <= 0) cancel = read(true);
+      else timer = window.setTimeout(schedule, Math.min(wait, 2_147_483_647));
+    }
+    schedule();
+    document.addEventListener("visibilitychange", schedule);
+    window.addEventListener("online", schedule);
+    window.addEventListener("offline", schedule);
     return () => {
-      alive = false;
-      window.clearTimeout(timeout);
-      controller.abort();
+      window.clearTimeout(timer);
+      cancel?.();
+      document.removeEventListener("visibilitychange", schedule);
+      window.removeEventListener("online", schedule);
+      window.removeEventListener("offline", schedule);
     };
-  }, [revision, stock, initialized, keepEdition]);
+  }, [wire, initialized, paused, loading, due, read]);
   // Expire evidence locally. Page views and expiry never start inference or provider requests.
   useEffect(() => {
     if (!feed) return;
@@ -175,6 +302,13 @@ export function usePublishedFeed(
     failed: problem !== null,
     limited: problem === "limited",
     now,
-    refresh: () => setRevision((n) => n + 1),
+    paused,
+    togglePause: () => setPaused((value) => !value),
+    offline,
+    refreshing,
+    lastAutomatic,
+    refresh: () => {
+      read(false);
+    },
   };
 }

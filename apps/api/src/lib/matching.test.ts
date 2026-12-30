@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isCompanyNews, matchStocks } from "./matching.js";
+import { isCompanyNews, matchStocks, makeReport, screenPriorReports } from "./matching.js";
 
 const tickers = (title: string) => matchStocks(title).map((stock) => stock.ticker);
 
@@ -20,6 +20,24 @@ test("a wrestling headline does not identify Rollins Inc", () => {
   );
   assert.deepEqual(tickers("Rollins announces a quarterly dividend"), ["ROL"]);
   assert.deepEqual(tickers("Seth Rollins appears in a video for NYSE:ROL"), ["ROL"]);
+});
+
+test("a family relationship does not put Carter's stock on the wire", () => {
+  const title = "Aaron Carter's son seeks $20 million from a dentist";
+  assert.deepEqual(tickers(title), []);
+  assert.deepEqual(tickers("Carter's reports quarterly earnings"), ["CRI"]);
+  assert.deepEqual(tickers(title + " in a video on Netflix"), ["NFLX"]);
+  assert.deepEqual(tickers(title + " in a report about NYSE:CRI"), ["CRI"]);
+  const now = Date.parse("2026-12-30T21:40:00Z");
+  const original = makeReport(
+    "Carter's reports quarterly earnings",
+    "https://example.test/issuer",
+    "Test",
+    new Date(now).toISOString(),
+    now,
+  )!;
+  assert.deepEqual(screenPriorReports([{ ...original, title }]), []);
+  assert.deepEqual(screenPriorReports([original]), [original]);
 });
 
 test("a block transaction is not an alias for Block Inc", () => {

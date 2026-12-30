@@ -100,7 +100,9 @@ const reviewIds = new Set(
       shortForms.has(s.label) ||
       explicitOnly.has(s.ticker) ||
       ambiguousSymbols.has(s.ticker) ||
-      ["V", "RS", "NDAQ", "DOW", "KO", "ETN", "NE", "INTC", "GOOGL", "GOOG"].includes(s.ticker),
+      ["V", "RS", "NDAQ", "DOW", "KO", "ETN", "NE", "INTC", "GOOGL", "GOOG", "CRI"].includes(
+        s.ticker,
+      ),
   ).map((s) => s.beat_id),
 );
 // An all-caps name alone is ambiguous. In a direct comparison, accept the
@@ -152,6 +154,10 @@ export function matchStocks(title: string): Stock[] {
     .replace(/\bAmazon (?:lakes?|river|rainforest|basin)\b/gi, " ")
     .replace(/\b(?:price targets?|target cuts?(?=\s*(?:$|[.,:;!?]|by\b|from\b|to\b)))\b/gi, " ")
     .replace(/\bSeth Rollins\b/gi, " ")
+    .replace(
+      /\bCarter['’]s(?=\s+(?:son|daughter|wife|husband|brother|sister|mother|father|widow)\b)/gi,
+      " ",
+    )
     .replace(/(?<!H&R )\bblock[- ](?:transactions?|trades?|buybacks?|repurchases?)\b/gi, " ")
     .replace(
       /\b(?:Dow\s*(?:[,&/]|and)\s*(?:S&P\s*500|Nasdaq)|(?:S&P\s*500|Nasdaq)\s*(?:[,&/]|and)\s*Dow)(?!\s+(?:Inc|Chemical)\b)\b/gi,

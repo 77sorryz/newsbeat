@@ -197,8 +197,9 @@ export default function About() {
               </div>
             </dl>
             <p>
-              Newsbeat checks a rotating set of companies. Select Refresh to load the latest
-              edition. Saved stories stay in this browser until 12 hours after publication.
+              The open terminal follows new editions automatically. Select Live to pause or resume.
+              The green new count filters to stories first seen in the latest edition. Select a
+              scrolling headline to open it. Saved stories expire 12 hours after publication.
             </p>
           </section>
           <section>

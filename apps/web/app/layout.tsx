@@ -4,7 +4,7 @@ import Header from "@/components/header";
 import "./globals.css";
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_ORIGIN),
-  title: { default: SITE_TITLE, template: "%s | Newsbeat" },
+  title: { default: SITE_TITLE, template: "%s | NewsBeat" },
   description: SITE_DESCRIPTION,
   alternates: { canonical: "/" },
   icons: {
@@ -17,7 +17,7 @@ export const metadata: Metadata = {
   },
   openGraph: {
     type: "website",
-    siteName: "Newsbeat",
+    siteName: "NewsBeat",
     title: SITE_TITLE,
     description: SITE_DESCRIPTION,
     url: SITE_ORIGIN,

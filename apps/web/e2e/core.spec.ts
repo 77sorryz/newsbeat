@@ -6,6 +6,9 @@ import { makeReport, deduplicate } from "../../api/src/lib/matching";
 const NOW = Date.parse("2026-12-28T12:00:00.000Z"),
   stock = STOCKS.find((s) => s.ticker === "AAPL")!;
 function feed(...extra: Report[]) {
+  return feedAt(NOW, ...extra);
+}
+function feedAt(at: number, ...extra: Report[]) {
   const memory = emptyMemory(),
     report = makeReport(
       "Apple raises guidance after iPhone demand update",
@@ -26,7 +29,7 @@ function feed(...extra: Report[]) {
     scored_at: iso(NOW),
     sequence: 1,
   };
-  memory.generated_at = iso(NOW);
+  memory.generated_at = iso(at);
   memory.reports = [report, ...extra];
   memory.quotes[stock.beat_id] = {
     beat_id: stock.beat_id,
@@ -65,7 +68,7 @@ function feed(...extra: Report[]) {
     notes: [],
     reports_truncated: false,
   };
-  return buildFeed(memory, NOW);
+  return buildFeed(memory, at);
 }
 test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(NOW);
@@ -306,7 +309,7 @@ test("ticker search, company and source filters use the same local edition", asy
   await expect(stories).toContainText("Apple raises guidance");
   await page.getByLabel("Filter by source").selectOption("TEST ONLY Motor Report");
   await expect(stories).toHaveCount(0);
-  await expect(page.getByText(/No headlines match/)).toBeVisible();
+  await expect(page.getByText(/No matching headlines/)).toBeVisible();
   await fits(page);
   await page.getByRole("button", { name: "Clear filters" }).click();
   await expect(stories).toHaveCount(2);
@@ -389,7 +392,7 @@ test("each homepage story expires at its own publication deadline without pollin
   await expect(page.getByRole("article")).toHaveCount(0);
   expect(requests).toEqual(["GET /api/feed"]);
 });
-test("scheduled source checks age the displayed edition locally without polling", async ({
+test("pausing the live wire stops updates while prices and signals still age locally", async ({
   page,
 }) => {
   await page.clock.install({ time: NOW });
@@ -401,21 +404,176 @@ test("scheduled source checks age the displayed edition locally without polling"
     return route.fulfill({ json: snapshot });
   });
   await page.goto("/");
-  await expect(page.locator(".key-strip")).toContainText("Source checks every 10 min");
-  await expect(page.locator(".snapshot")).toContainText("Snapshot");
+  await expect(page.locator(".key-strip")).toContainText("10 min updates");
+  await expect(page.locator(".snapshot")).toContainText("Live");
+  await page.getByRole("button", { name: "Pause automatic news updates" }).click();
+  await expect(page.locator(".snapshot")).toContainText("Paused");
   await expect(page.locator(".story-finding b")).toContainText("AAPL · Early watch · TypeSafe AI");
   await expect(page.locator(".measured-reaction")).toContainText("+0.10%");
   await expect(page.locator(".measured-reaction")).not.toContainText("+0.60%");
   await expect(page.locator(".board-signal")).toContainText("$200.20");
   await expect(page.locator(".story-quote")).toContainText("Observed");
   await page.clock.fastForward(12 * 60_000 + 100);
-  await expect(page.locator(".snapshot")).toContainText("Last batch");
+  await expect(page.locator(".snapshot")).toContainText("Delayed");
   await expect(page.locator(".story-finding b")).toContainText("News watch");
   await expect(page.locator(".measured-reaction")).toHaveCount(0);
   await expect(page.locator(".wire-early")).toHaveCount(0);
   await expect(page.locator(".board-signal")).not.toContainText("$200.20");
   await expect(page.locator(".story-quote")).toContainText("Last observed");
   expect(reads).toBe(1);
+});
+
+function scheduledEdition(at: number) {
+  const update = makeReport(
+    "Ford recalls trucks after a safety review",
+    "https://example.test/ford-arrival",
+    "TEST ONLY Motor Report",
+    iso(at - 120000),
+    at,
+  )!;
+  const snapshot = at === NOW ? feed() : feedAt(at, update);
+  snapshot.coverage.collection_enabled = true;
+  return snapshot;
+}
+
+test("the visible wire picks up an edition once, keeps the selected story and filters to arrivals", async ({
+  page,
+}) => {
+  await page.clock.install({ time: NOW });
+  let reads = 0;
+  await page.route("**/api/**", (route) => {
+    expect(new URL(route.request().url()).pathname).toBe("/api/feed");
+    return route.fulfill({ json: scheduledEdition(reads++ ? NOW + 600000 : NOW) });
+  });
+  await page.goto("/");
+  const stories = page.getByRole("article");
+  await expect(stories).toHaveCount(1);
+  await expect(page.locator(".arrivals")).toHaveCount(0);
+  await stories.first().locator("button.select-story").click();
+  await page.clock.fastForward(10 * 60_000);
+  expect(reads).toBe(1);
+  await page.clock.fastForward(91_000);
+  await expect(stories).toHaveCount(2);
+  await expect(page.locator(".story-detail:visible")).toContainText("Apple raises guidance");
+  if (page.viewportSize()!.width <= 720)
+    await page.getByRole("button", { name: "Close story" }).click();
+  await expect(page.locator(".snapshot")).toContainText("12:10 UTC");
+  const latest = page.locator(".arrivals");
+  await expect(latest).toHaveText("1 new");
+  await latest.click();
+  await expect(stories).toHaveCount(1);
+  await expect(stories).toContainText("Ford recalls");
+  const firstItem = page.locator(".tape-story").first();
+  await expect(firstItem).toContainText("Ford recalls");
+  await firstItem.click({ position: { x: 25, y: 10 } });
+  await expect(page.locator(".story-detail:visible")).toContainText("Ford recalls");
+  if (page.viewportSize()!.width <= 720)
+    await page.getByRole("button", { name: "Close story" }).click();
+  await latest.click();
+  await expect(stories).toHaveCount(2);
+  await fits(page);
+  expect(reads).toBe(2);
+});
+
+test("the wire catches up once after sleep, retaining the edition on throttling", async ({
+  page,
+}) => {
+  await page.clock.install({ time: NOW });
+  let reads = 0;
+  await page.route("**/api/feed", (route) => {
+    reads++;
+    if (reads === 2) return route.fulfill({ status: 429, headers: { "Retry-After": "1200" } });
+    return route.fulfill({ json: scheduledEdition(reads === 1 ? NOW : NOW + 50 * 60_000) });
+  });
+  await page.goto("/");
+  const status = page.locator(".snapshot");
+  await expect(status).toContainText("Live");
+  await page.evaluate(() => {
+    Object.defineProperty(document, "hidden", { value: true, configurable: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await page.clock.fastForward(32 * 60_000);
+  expect(reads).toBe(1);
+  await page.evaluate(() => {
+    Reflect.deleteProperty(document, "hidden");
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect(status).toContainText("Limited");
+  await expect(page.getByRole("article")).toContainText("Apple raises");
+  await page.clock.fastForward(19 * 60_000);
+  expect(reads).toBe(2);
+  await page.clock.fastForward(61_000);
+  await expect(status).toContainText("Live");
+  await expect(page.getByRole("article")).toHaveCount(2);
+  expect(reads).toBe(3);
+});
+
+test("offline tabs wait for reconnect and a paused tab resumes without replaying missed checks", async ({
+  page,
+}) => {
+  await page.clock.install({ time: NOW });
+  let reads = 0;
+  await page.route("**/api/feed", (route) =>
+    route.fulfill({ json: scheduledEdition(NOW + reads++ * 20 * 60_000) }),
+  );
+  await page.goto("/");
+  const status = page.locator(".snapshot");
+  await expect(status).toContainText("Live");
+  await page.context().setOffline(true);
+  await expect(status).toContainText("Offline");
+  await page.clock.fastForward(22 * 60_000);
+  expect(reads).toBe(1);
+  await page.context().setOffline(false);
+  await expect(status).toContainText("12:20 UTC");
+  await page.getByRole("button", { name: "Pause automatic news updates" }).click();
+  await page.clock.fastForward(20 * 60_000);
+  expect(reads).toBe(2);
+  await page.getByRole("button", { name: "Resume automatic news updates" }).click();
+  await expect(status).toContainText("12:40 UTC");
+  expect(reads).toBe(3);
+});
+
+test("a same-edition price check updates the wire without a false news alert or quote rollback", async ({
+  page,
+}) => {
+  const opening = NOW + 150 * 60_000;
+  await page.clock.install({ time: opening });
+  const news = feed();
+  news.generated_at = iso(opening);
+  news.coverage.collection_enabled = true;
+  news.reports[0]!.first_seen_at = iso(opening);
+  news.reports[0]!.published_at = iso(opening - 60_000);
+  news.reports[0]!.scores = {};
+  news.signals = [];
+  news.quotes = [];
+  const checkedAt = iso(opening + 180_000);
+  const updated = structuredClone(news);
+  updated.coverage.price_check = {
+    checked_at: checkedAt,
+    requested: 1,
+    received: 1,
+    comparable: 0,
+    quiet: 0,
+    scored: 0,
+    status: "checked",
+  };
+  updated.quotes = [{ ...feed().quotes![0]!, observed_at: checkedAt, collected_at: checkedAt }];
+  let reads = 0;
+  await page.route("**/api/**", (route) => {
+    expect(new URL(route.request().url()).pathname).toBe("/api/feed");
+    return route.fulfill({ json: ++reads === 2 ? updated : news });
+  });
+  await page.goto("/");
+  const lead = page.locator(".board-signal");
+  await expect(lead).toContainText("Apple raises");
+  await page.clock.fastForward(5 * 60_000 + 100);
+  await expect(lead).toContainText("$200.20");
+  await expect(page.locator(".edition-note")).toHaveCount(0);
+  expect(reads).toBe(2);
+  await page.getByRole("button", { name: "Refresh news feed" }).click();
+  await expect(page.locator(".wire-refresh")).toBeEnabled();
+  await expect(lead).toContainText("$200.20");
+  expect(reads).toBe(3);
 });
 
 test("the feed console reads one saved snapshot only when requested", async ({ page }) => {
@@ -586,7 +744,7 @@ test("research links publishers, company counts and hourly volume without extra 
     return route.fulfill({ json: snapshot });
   });
   await page.goto("/app");
-  await expect(page.locator(".wordmark")).toHaveText("Newsbeat");
+  await expect(page.locator(".wordmark")).toHaveText("NewsBeat");
   await expect(page.locator(".wordmark :is(svg,img)")).toHaveCount(0);
   const publisher = page.getByRole("button", { name: "Filter by TEST ONLY Motor Report" });
   const monitor = page.getByRole("table", { name: "Company monitor" });

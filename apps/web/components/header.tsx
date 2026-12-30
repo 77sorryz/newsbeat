@@ -102,8 +102,8 @@ export default function Header() {
   return (
     <header className="site-header" ref={header}>
       <div className="shell">
-        <a className="wordmark" href="/" aria-label="Newsbeat home">
-          Newsbeat
+        <a className="wordmark" href="/" aria-label="NewsBeat home">
+          NewsBeat
         </a>
         <button
           ref={button}

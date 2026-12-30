@@ -14,6 +14,7 @@ import { companiesFor, forPublisher } from "@/lib/report-companies";
 import { Icon } from "./icons";
 import Activity, { publicationBins } from "./terminal-activity";
 import PaneShortcuts from "./pane-shortcuts";
+import WireStatus from "./wire-status";
 import HeadlineTape from "./headline-tape";
 import TerminalSignals, { TOPIC_WINDOW } from "./terminal-signals";
 import { newsTopic } from "@/lib/news-topic";
@@ -204,9 +205,6 @@ function Companies({
           </button>
         ))}
       </div>
-      <div className="company-hint">
-        Select a ticker to filter <span>Dev = developing · 90m</span>
-      </div>
     </section>
   );
 }
@@ -215,12 +213,22 @@ type HeadlineProps = {
   report: Report;
   index: number;
   current: boolean;
+  arriving: boolean;
   saved: boolean;
   signal?: Signal;
   select: () => void;
   toggle: () => void;
 };
-function Headline({ report, index, current, saved, signal, select, toggle }: HeadlineProps) {
+function Headline({
+  report,
+  index,
+  current,
+  arriving,
+  saved,
+  signal,
+  select,
+  toggle,
+}: HeadlineProps) {
   const issuers = companiesFor(report);
   const early =
     signal?.kind === "developing" && signal.market.reaction_percent !== null
@@ -231,6 +239,7 @@ function Headline({ report, index, current, saved, signal, select, toggle }: Hea
       className="headline-row"
       data-report={report.id}
       data-current={current}
+      data-arrival={arriving}
       data-index={index}
     >
       <span className="row-index" aria-hidden>
@@ -264,7 +273,11 @@ function Headline({ report, index, current, saved, signal, select, toggle }: Hea
           {early ? (
             <span className="wire-developing wire-early">{early}</span>
           ) : (
-            report.developing_news && <span className="wire-developing">Developing</span>
+            report.developing_news && (
+              <span className="wire-developing wire-flag" title="Developing story">
+                <span className="visually-hidden">Developing</span>
+              </span>
+            )
           )}
           {report.title}
         </button>
@@ -529,11 +542,10 @@ function Detail({
 }
 
 export default function MarketFeed() {
-  const { feed, published, available, loading, failed, limited, now, refresh } = usePublishedFeed(
-    null,
-    true,
-    true,
-  );
+  const wire = usePublishedFeed(null, true, true);
+  const { feed, published, available, loading, failed, limited, now, refresh, lastAutomatic } =
+    wire;
+  const [latestOnly, setLatestOnly] = useState(false);
   const [query, setQuery] = useState("");
   const [source, setSource] = useState("");
   const [ticker, setTicker] = useState("");
@@ -577,9 +589,11 @@ export default function MarketFeed() {
     };
     if (previous) {
       setUpdateNote(
-        additions.size === 0
-          ? "No new headlines"
-          : additions.size + (additions.size === 1 ? " new headline" : " new headlines"),
+        lastAutomatic && !additions.size
+          ? ""
+          : additions.size === 0
+            ? "No new headlines"
+            : additions.size + (additions.size === 1 ? " new headline" : " new headlines"),
       );
     }
     if (window.matchMedia("(prefers-reduced-motion: no-preference)").matches) {
@@ -600,10 +614,11 @@ export default function MarketFeed() {
     if (!previous) return;
     const timer = window.setTimeout(() => setUpdateNote(""), 3800);
     return () => window.clearTimeout(timer);
-  }, [published]);
+  }, [published, lastAutomatic]);
 
   function reset() {
     setQuery("");
+    setLatestOnly(false);
     setTopic("");
     setLeadsOnly(false);
     setTicker("");
@@ -667,12 +682,26 @@ export default function MarketFeed() {
       }
     return ids;
   }, [reports, saved]);
-  const scope = useMemo(
-    () => (savedView ? reports.filter((r) => bookmarks.has(r.id)) : reports),
-    [savedView, reports, bookmarks],
-  );
   const collected = feed?.generated_at;
   const at = collected ? Date.parse(collected) : now;
+  const expired = !!feed?.expires_at && Date.parse(feed.expires_at) <= now;
+  const freshBatch =
+    feed?.coverage.collection_enabled &&
+    feed.status === "current" &&
+    at <= now &&
+    now - at < FRESH_MS;
+  // Discovery time belongs to the grouped story, even when viewing another publisher.
+  const justIn = useMemo(
+    () => new Set(reports.filter((r) => r.first_seen_at === collected).map((r) => r.id)),
+    [reports, collected],
+  );
+  const scope = useMemo(
+    () =>
+      reports.filter(
+        (r) => (!savedView || bookmarks.has(r.id)) && (!latestOnly || justIn.has(r.id)),
+      ),
+    [savedView, reports, bookmarks, latestOnly, justIn],
+  );
   // Always classify the original story. A publisher selection only swaps its article.
   const topics = useMemo(() => {
     const byId = new Map<string, string>();
@@ -755,14 +784,15 @@ export default function MarketFeed() {
     filtered.findIndex((r) => r.id === choice),
   );
   const active = filtered[index];
-  const filtering = !!(term || source || ticker || topic || leadsOnly);
-  const expired = !!feed?.expires_at && Date.parse(feed.expires_at) <= now;
+  const rendered = Math.max(limit, index + 1);
+  const filtering = !!(term || source || ticker || topic || leadsOnly || latestOnly);
   const coverage = feed?.coverage;
   const failedChecks = coverage && coverage.source_checks > coverage.sources_ok;
-  const snapshotOld = collected && now - Date.parse(collected) >= FRESH_MS;
-  const canBrowse = !!scope.length;
+  const canBrowse = !!scope.length || (latestOnly && reports.length > 0);
+  const arrivalCount = freshBatch ? visible.filter((r) => justIn.has(r.id)).length : 0;
   const initialLoad = loading && !feed;
-  const viewSheet = sheet && !!active;
+  // An expired selection must never silently switch the reader to a different headline.
+  const viewSheet = sheet && !!active && active.id === choice;
   function selectIndex(i: number, focus = false) {
     const item = filtered[i];
     if (!item) return;
@@ -777,6 +807,10 @@ export default function MarketFeed() {
         if (focus) row?.focus({ preventScroll: true });
         row?.closest("article")?.scrollIntoView({ block: "nearest" });
       });
+  }
+  function selectStory(id: string) {
+    const i = filtered.findIndex((r) => r.id === id);
+    if (i !== -1) choose(i);
   }
   function choose(i: number) {
     const mobile = window.matchMedia("(max-width: 720px)").matches;
@@ -817,7 +851,7 @@ export default function MarketFeed() {
     };
   }, [viewSheet]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     function key(event: KeyboardEvent) {
       if (
         event.defaultPrevented ||
@@ -846,7 +880,14 @@ export default function MarketFeed() {
         }
       } else if (!sheet && key === "escape") {
         reset();
-      } else if (!sheet && key === "r" && !event.repeat && !loading) {
+      } else if (
+        !sheet &&
+        key === "r" &&
+        !event.repeat &&
+        !loading &&
+        !wire.refreshing &&
+        !wire.offline
+      ) {
         event.preventDefault();
         refresh();
       } else if (active) {
@@ -936,11 +977,7 @@ export default function MarketFeed() {
             autoCorrect="off"
             spellCheck={false}
             aria-label="Search stories, companies or tickers"
-            placeholder={
-              canBrowse || loading
-                ? "Search ticker, company or headline"
-                : "Look up a company or ticker"
-            }
+            placeholder="Search news or ticker"
             maxLength={100}
           />
           {query ? (
@@ -963,54 +1000,23 @@ export default function MarketFeed() {
             GO <span aria-hidden>↵</span>
           </button>
         </form>
-        <div className="edition-info" data-loading={loading}>
-          {coverage && (
-            <span
-              className="check-count"
-              data-old={!!snapshotOld || expired || failed || !coverage.source_checks}
-            >
-              RSS{" "}
-              <b data-alert={!!failedChecks}>
-                {coverage.sources_ok}/{coverage.source_checks}
-              </b>
-            </span>
-          )}
-          <span className="snapshot" data-old={!!snapshotOld || expired || failed} role="status">
-            <b>
-              {loading
-                ? feed
-                  ? "Checking…"
-                  : "Reading feed…"
-                : failed
-                  ? "Feed unavailable"
-                  : expired
-                    ? "Expired"
-                    : !collected
-                      ? "No edition"
-                      : updateNote || (snapshotOld ? "Last batch" : "Snapshot")}
-            </b>
-            {collected && (!loading || !canBrowse) && (
-              <time dateTime={collected}>{stamp(collected)}</time>
-            )}
-          </span>
-          <button
-            type="button"
-            title="Check for a newer published edition (R)"
-            aria-label="Refresh news feed"
-            aria-keyshortcuts="R"
-            onClick={refresh}
-            disabled={loading}
-          >
-            <Icon name="refresh" size={16} /> <span>Refresh</span>
-          </button>
-        </div>
+        <WireStatus {...wire} note={updateNote} />
       </div>
       {initialLoad ? (
         <div className="tape-loading" aria-hidden="true">
-          <Icon name="activity" size={16} /> Reading news wire…
+          <Icon name="activity" size={16} /> Connecting…
         </div>
       ) : canBrowse && filtered.length > 0 ? (
-        <HeadlineTape reports={filtered} />
+        <HeadlineTape
+          reports={filtered}
+          count={arrivalCount}
+          latestOnly={latestOnly}
+          toggleLatest={() => {
+            setLatestOnly(!latestOnly);
+            changeFilter();
+          }}
+          onSelect={selectStory}
+        />
       ) : null}
       {canBrowse && (
         <TerminalSignals
@@ -1032,16 +1038,12 @@ export default function MarketFeed() {
             setTopic(name);
             changeFilter();
           }}
-          onSelect={(id) => {
-            const i = filtered.findIndex((r) => r.id === id);
-            if (i !== -1) choose(i);
-          }}
+          onSelect={selectStory}
         />
       )}
       {failedChecks && (
         <p className="wire-notice">
-          Partial coverage · {coverage.sources_ok} of {coverage.source_checks} source checks
-          succeeded.
+          Partial coverage · {coverage.sources_ok}/{coverage.source_checks} feeds
         </p>
       )}
       {sessionOnly && (
@@ -1104,6 +1106,9 @@ export default function MarketFeed() {
                     }}
                   >
                     <option value="">All sources</option>
+                    {source && !sources.includes(source) && (
+                      <option value={source}>{source}</option>
+                    )}
                     {sources.map((s) => (
                       <option key={s} value={s}>
                         {s}
@@ -1118,6 +1123,7 @@ export default function MarketFeed() {
             <div className="wire-filters">
               <span>
                 {[
+                  latestOnly && "Latest edition",
                   leadsOnly && "Developing only",
                   topic && topic + " (3h)",
                   ticker,
@@ -1189,10 +1195,9 @@ export default function MarketFeed() {
                       ? "The host limited this request. Wait a moment, then try again."
                       : "Check your connection and try the published feed again."
                     : !reports.length
-                      ? "The wire covers 12 hours. " +
-                        (coverage?.collection_enabled
-                          ? `Newsbeat checks sources every ${REFRESH_MS / 60_000} minutes. Refresh to see the latest edition.`
-                          : "New headlines appear when an editor publishes a batch.")
+                      ? coverage?.collection_enabled
+                        ? "News updates every " + REFRESH_MS / 60_000 + " minutes."
+                        : "Waiting for the next edition."
                       : "Bookmark a headline to keep it here until it expires."}
                 </p>
                 {savedView && !failed ? (
@@ -1208,12 +1213,13 @@ export default function MarketFeed() {
               </div>
             ) : (
               <>
-                {filtered.slice(0, limit).map((r, i) => (
+                {filtered.slice(0, rendered).map((r, i) => (
                   <Headline
                     key={r.id}
                     report={r}
                     index={i}
                     current={index === i}
+                    arriving={!!freshBatch && justIn.has(r.id)}
                     saved={bookmarks.has(r.id)}
                     select={() => choose(i)}
                     toggle={() => toggle(r.id)}
@@ -1222,11 +1228,11 @@ export default function MarketFeed() {
                 ))}
                 {!filtered.length && (
                   <p role="status" className="wire-empty">
-                    No headlines match these filters. Try another company or source.
+                    No matching headlines.
                   </p>
                 )}
-                {filtered.length > limit && (
-                  <button className="more-stories" onClick={() => setLimit((n) => n + 20)}>
+                {filtered.length > rendered && (
+                  <button className="more-stories" onClick={() => setLimit(rendered + 20)}>
                     Show more headlines <Icon name="down" />
                   </button>
                 )}
@@ -1282,19 +1288,21 @@ export default function MarketFeed() {
           <kbd>Esc</kbd> Reset
         </div>
         <span>
-          {coverage
-            ? (coverage.collection_enabled
-                ? `Source checks every ${REFRESH_MS / 60_000} min`
-                : "Manual updates") + " · 12h window"
-            : ""}
+          {coverage && (
+            <>
+              {coverage.reports > feed.reports.length && !savedView && (
+                <>
+                  {feed.reports.length}/{coverage.reports} stories ·{" "}
+                </>
+              )}
+              {coverage.collection_enabled
+                ? REFRESH_MS / 60_000 + " min updates"
+                : "Manual updates"}{" "}
+              · 12h
+            </>
+          )}
         </span>
       </div>
-      {coverage && coverage.reports > feed.reports.length && (
-        <p className="wire-notice">
-          Showing {feed.reports.length} of {coverage.reports} stories. Recent developments lead the
-          wire for 90 minutes. Repeated coverage is grouped by story.
-        </p>
-      )}
     </>
   );
 }
