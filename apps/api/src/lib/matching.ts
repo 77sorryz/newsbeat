@@ -100,6 +100,34 @@ const reviewIds = new Set(
       ["V", "RS", "NDAQ", "DOW", "KO", "INTC", "GOOGL", "GOOG"].includes(s.ticker),
   ).map((s) => s.beat_id),
 );
+// An all-caps name alone is ambiguous. In a direct comparison, accept the
+// exact catalog name only when the opposite company is independently matched.
+const comparison = /\s+(?:vs\.?|versus|or)\s+/i;
+function comparisonPeer(title: string, known: Stock[]) {
+  const [left, right] = title.split(comparison, 2);
+  if (!left || !right) return;
+  const before = left.match(/\b([A-Z][A-Z0-9]{2,5})$/)?.[1];
+  const after = right.match(/^([A-Z][A-Z0-9]{2,5})(?=\s*[:?,!—–]|$)/)?.[1];
+  for (const [symbol, opposite] of [
+    [before, right],
+    [after, left],
+  ] as const) {
+    if (!symbol) continue;
+    const peer = symbols.get(symbol);
+    if (!peer || peer.label !== symbol) continue;
+    if (
+      known.some(
+        (s) =>
+          s.beat_id !== peer.beat_id &&
+          [s.label, ...s.keywords].some(
+            (name) =>
+              name.length > 2 && new RegExp("\\b" + escape(name) + "\\b", "i").test(opposite),
+          ),
+      )
+    )
+      return peer;
+  }
+}
 export function matchStocks(title: string): Stock[] {
   const matches = new Map<string, Stock>();
   for (const match of title.matchAll(
@@ -206,7 +234,12 @@ export function matchStocks(title: string): Stock[] {
     const stock = symbols.get(match[1]!);
     if (stock) matches.set(stock.beat_id, stock);
   }
-  return [...matches.values()].slice(0, 4);
+  const result = [...matches.values()];
+  if (result.length && result.length < 4 && comparison.test(title)) {
+    const peer = comparisonPeer(title, result);
+    if (peer && !matches.has(peer.beat_id)) result.push(peer);
+  }
+  return result.slice(0, 4);
 }
 export function headlineKey(title: string, publisher = "") {
   let value = title.normalize("NFKC").toLowerCase().trim();
@@ -293,6 +326,7 @@ const hasEvent = (title: string) => events.some((pattern) => pattern.test(title)
 export const developing = (r: Report) => r.source === EDGAR_SOURCE || hasEvent(r.title);
 
 const noise = [
+  /\b(?:Black Friday|Cyber Monday|record[- ]low|all[- ]time low) (?:price|deal)s?\b.*\b(?:Amazon|Walmart|Best Buy) deals?\b/i,
   /\b(?:stock[- ]price (?:prediction|forecast)s?|outage (?:roundup|ranking)s?)\b/i,
   /\b(?:for|now) (?:just|only) [$£€]\d{1,4}(?:\.\d{2})?\b(?![.,]\d|\s*(?:million|billion|trillion|per share|a share)\b)/i,
   /\b(?:class action (?:alert|reminder)|investor alert|lead plaintiff|shareholder alert|reminds investors|deadline to (?:join|lead))\b/i,
@@ -319,9 +353,10 @@ export function screenPriorReports(reports: Report[]) {
   return reports.flatMap((report) => {
     if (report.source === EDGAR_SOURCE || Object.keys(report.scores).length) return [report];
     if (noise.some((pattern) => pattern.test(report.title))) return [];
-    if (!report.candidates.some((id) => reviewIds.has(id))) return [report];
+    const paired = comparison.test(report.title);
+    if (!paired && !report.candidates.some((id) => reviewIds.has(id))) return [report];
     const valid = new Set(matchStocks(report.title).map((s) => s.beat_id));
-    const candidates = report.candidates.filter((id) => valid.has(id));
+    const candidates = paired ? [...valid] : report.candidates.filter((id) => valid.has(id));
     return candidates.length ? [{ ...report, candidates }] : [];
   });
 }

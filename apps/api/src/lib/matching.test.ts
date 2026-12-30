@@ -190,3 +190,17 @@ test("HP can mean a brand or an unrelated NYSE ticker", () => {
   assert.deepEqual(tickers("Helmerich & Payne announces quarterly results"), ["HP"]);
   assert.deepEqual(tickers("NYSE:HP appoints a new director"), ["HP"]);
 });
+
+test("explicit comparisons keep both companies when a name is also an uppercase ticker", () => {
+  assert.deepEqual(tickers("Nvidia vs. AMD: which stock is worth more?").sort(), ["AMD", "NVDA"]);
+  assert.deepEqual(tickers("AMD versus Nvidia: earnings comparison").sort(), ["AMD", "NVDA"]);
+  assert.deepEqual(tickers("THOR Industries or RLI: one dividend stock").sort(), ["RLI", "THO"]);
+  assert.deepEqual(tickers("Microsoft is testing a product in Q1 or Q2"), ["MSFT"]);
+  assert.deepEqual(tickers("Nvidia launches RTX graphics cards"), ["NVDA"]);
+  assert.deepEqual(tickers("Weigh the case for changing auditors or RLI"), []);
+  assert.equal(
+    isCompanyNews("AMD Ryzen back close to Black Friday price in latest Amazon deal"),
+    false,
+  );
+  assert.equal(isCompanyNews("Amazon deal to acquire a payments firm wins approval"), true);
+});

@@ -230,3 +230,18 @@ test("publication removes old unscored mistakes and preserves identity, discover
     filing,
   ]);
 });
+
+test("publication repairs a partially matched comparison without changing its identity", () => {
+  const full = makeReport(
+    "Nvidia vs. AMD: earnings comparison",
+    "https://example.test/compare",
+    "Wire",
+    new Date(now - 60000).toISOString(),
+    now,
+  )!;
+  assert.equal(full.candidates.length, 2);
+  const old = { ...full, candidates: full.candidates.slice(0, 1) };
+  const deal = { ...old, title: "Laptop at a record low price in the latest Amazon deal" };
+  assert.deepEqual(screenPriorReports([old, deal]), [full]);
+  assert.deepEqual(screenPriorReports([full]), [full]);
+});
