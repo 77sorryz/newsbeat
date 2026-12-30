@@ -47,23 +47,7 @@ export default function NewsDesk() {
     setInitialized(true);
     return () => searchController.current?.abort();
   }, []);
-  const { feed, loading, failed, now, refresh } = usePublishedFeed(stock, initialized);
-  const available =
-    feed?.signals
-      .filter((s) => Date.parse(s.expires_at) > now)
-      .map((s) =>
-        s.kind === "developing" &&
-        (now - Date.parse(s.published_at) >= 3600_000 ||
-          !s.market.quote ||
-          now - Date.parse(s.market.quote.observed_at) > FRESH_MS)
-          ? {
-              ...s,
-              kind: "news_watch" as const,
-              context:
-                "Material company reporting. The early observation window has ended. Refresh the saved snapshot to check the latest available market context.",
-            }
-          : s,
-      ) ?? [];
+  const { feed, loading, failed, now, refresh, available } = usePublishedFeed(stock, initialized);
   const signals = available.filter((s) => filter === "all" || s.kind === filter);
   const reports = useMemo(
     () => feed?.reports.filter((r) => Date.parse(r.published_at) + 12 * 3600_000 > now) ?? [],

@@ -14,6 +14,8 @@ import { Icon } from "./icons";
 import Activity, { publicationBins } from "./terminal-activity";
 import PaneShortcuts from "./pane-shortcuts";
 import HeadlineTape from "./headline-tape";
+import TerminalSignals, { TOPIC_WINDOW } from "./terminal-signals";
+import { newsTopic } from "@/lib/news-topic";
 import { usePublishedFeed } from "./use-published-feed";
 
 const HOUR = 3600000;
@@ -66,21 +68,23 @@ function readSaved() {
 }
 
 function rankCompanies(reports: Report[], at: number) {
-  const ranks = new Map<Stock, number[]>();
+  const ranks = new Map<Stock, { times: number[]; leads: number }>();
   for (const r of reports) {
     const time = Date.parse(r.published_at);
     for (const stock of companiesFor(r)) {
-      const times = ranks.get(stock);
-      if (times) times.push(time);
-      else ranks.set(stock, [time]);
+      const row = ranks.get(stock) ?? { times: [], leads: 0 };
+      row.times.push(time);
+      if (r.developing_news) row.leads++;
+      ranks.set(stock, row);
     }
   }
-  return Array.from(ranks, ([stock, times]) => ({
+  return Array.from(ranks, ([stock, { times, leads }]) => ({
     stock,
+    leads,
     count: times.length,
     last: new Date(times[0]!).toISOString(),
     bins: publicationBins(times, at, 3),
-  })).sort((a, b) => b.count - a.count);
+  }));
 }
 
 function recentStories(bins: number[]) {
@@ -99,9 +103,17 @@ function Companies({
   ticker: string;
   select: (ticker: string) => void;
 }) {
-  const [sort, setSort] = useState<"count" | "last">("count");
-  const rows =
-    sort === "count" ? companies : [...companies].sort((a, b) => b.last.localeCompare(a.last));
+  const [sort, setSort] = useState<"count" | "last" | "leads">("leads");
+  const rows = useMemo(
+    () =>
+      [...companies].sort(
+        (a, b) =>
+          (sort === "leads" ? b.leads - a.leads : 0) ||
+          (sort !== "last" ? b.count - a.count : 0) ||
+          b.last.localeCompare(a.last),
+      ),
+    [companies, sort],
+  );
   const peak = companies.reduce((max, row) => Math.max(max, ...row.bins), 1);
   return (
     <section className="term-panel company-monitor">
@@ -124,8 +136,17 @@ function Companies({
           <span>Ticker</span>
           <span>Company</span>
           <span className="recent-news" title="Stories per 10 minutes over the last 3 hours">
-            3h news
+            3h<span> news</span>
           </span>
+          <button
+            type="button"
+            aria-label="Rank by developing stories"
+            aria-pressed={sort === "leads"}
+            title="Developing stories · past 90 minutes"
+            onClick={() => setSort("leads")}
+          >
+            Dev{sort === "leads" && " ▼"}
+          </button>
           <button
             type="button"
             aria-label="Rank by story count"
@@ -143,7 +164,7 @@ function Companies({
             UTC{sort === "last" && " ▼"}
           </button>
         </div>
-        {rows.map(({ stock: s, count, last, bins }) => (
+        {rows.map(({ stock: s, count, last, bins, leads }) => (
           <button
             type="button"
             className="issuer-row"
@@ -173,13 +194,16 @@ function Companies({
                   .join("")}
               />
             </svg>
+            <span className="issuer-leads" data-active={leads > 0} title={leads + " developing"}>
+              {leads || "–"}
+            </span>
             <span className="issue-count">{count}</span>
             <span title={stamp(last)}>{last.slice(11, 16)}</span>
           </button>
         ))}
       </div>
       <div className="company-hint">
-        Select a ticker to filter <span>Stories per 10 min</span>
+        Select a ticker to filter <span>Dev = developing · 90m</span>
       </div>
     </section>
   );
@@ -293,6 +317,9 @@ type DetailProps = {
   total: number;
   saved: boolean;
   selectIndex: (index: number) => void;
+  topics: Map<string, string>;
+  wire: Report[];
+  signal?: Signal;
   selectRelated: (r: Report) => void;
   toggle: () => void;
   close?: () => void;
@@ -305,10 +332,30 @@ function Detail({
   saved,
   selectIndex,
   selectRelated,
+  topics,
+  wire,
+  signal,
   toggle,
   close,
 }: DetailProps) {
   const tickers = companiesFor(report);
+  const topic = topics.get(report.id);
+  // One shortcut per other issuer, pointing to its first visible story on this topic.
+  const peers: Report[] = [];
+  if (topic) {
+    const seen = new Set(report.candidates);
+    for (const story of wire) {
+      if (
+        topics.get(story.id) !== topic ||
+        !story.candidates.length ||
+        story.candidates.some((id) => seen.has(id))
+      )
+        continue;
+      peers.push(story);
+      story.candidates.forEach((id) => seen.add(id));
+      if (peers.length === 5) break;
+    }
+  }
   const related = reports
     .filter((r) => r.id !== report.id && r.candidates.some((id) => report.candidates.includes(id)))
     .slice(0, 3);
@@ -354,8 +401,22 @@ function Detail({
             </a>
           ))}
           <span>{report.source}</span>
+          {topic && <span className="story-topic">{topic}</span>}
         </div>
         <h3>{report.title}</h3>
+        {signal && (
+          <a className="story-finding" href={desk(signal.ticker)}>
+            <b>
+              {signal.ticker} ·{" "}
+              {signal.kind === "market_move"
+                ? "Measured move"
+                : signal.kind === "developing"
+                  ? "Developing"
+                  : "News watch"}
+            </b>
+            {signal.context} <Icon name="right" size={14} />
+          </a>
+        )}
         <div className="pub-times">
           <span>
             Published <b>{stamp(report.published_at)}</b>
@@ -397,6 +458,28 @@ function Detail({
             ))}
           </div>
         ) : null}
+        {peers.length > 0 && (
+          <div className="topic-tickers" role="group" aria-label={"Other tickers in " + topic}>
+            <span>Also in {topic}</span>
+            {peers.map((story) => {
+              const symbol = companiesFor(story)
+                .map((s) => s.ticker)
+                .join(" / ");
+              return (
+                <button
+                  type="button"
+                  key={story.id}
+                  onClick={() => selectRelated(story)}
+                  title={story.title}
+                  aria-label={symbol + " · " + story.title}
+                >
+                  {symbol}{" "}
+                  <time dateTime={story.published_at}>{clock(story.published_at).slice(0, 5)}</time>
+                </button>
+              );
+            })}
+          </div>
+        )}
         {related.length > 0 && (
           <div className="related-stories">
             <h4>Related headlines</h4>
@@ -415,7 +498,7 @@ function Detail({
 }
 
 export default function MarketFeed() {
-  const { feed, published, loading, failed, limited, now, refresh } = usePublishedFeed(
+  const { feed, published, available, loading, failed, limited, now, refresh } = usePublishedFeed(
     null,
     true,
     true,
@@ -423,6 +506,8 @@ export default function MarketFeed() {
   const [query, setQuery] = useState("");
   const [source, setSource] = useState("");
   const [ticker, setTicker] = useState("");
+  const [topic, setTopic] = useState("");
+  const [leadsOnly, setLeadsOnly] = useState(false);
   const [savedView, setSavedView] = useState(false);
   const [saved, setSaved] = useState<string[]>([]);
   const [sessionOnly, setSessionOnly] = useState(false);
@@ -488,6 +573,8 @@ export default function MarketFeed() {
 
   function reset() {
     setQuery("");
+    setTopic("");
+    setLeadsOnly(false);
     setTicker("");
     setSource("");
     setChoice("");
@@ -554,30 +641,69 @@ export default function MarketFeed() {
     [savedView, reports, bookmarks],
   );
   const collected = feed?.generated_at;
-  const companies = useMemo(
-    () => rankCompanies(scope, collected ? Date.parse(collected) : now),
-    [scope, collected, now],
-  );
+  const at = collected ? Date.parse(collected) : now;
+  // Always classify the original story. A publisher selection only swaps its article.
+  const topics = useMemo(() => {
+    const byId = new Map<string, string>();
+    for (const r of scope) {
+      const age = at - Date.parse(r.published_at);
+      if (age < 0 || age > TOPIC_WINDOW) continue;
+      const name = newsTopic(r.title);
+      if (name) byId.set(r.id, name);
+    }
+    return byId;
+  }, [scope, at]);
+  const findings = useMemo(() => {
+    const byId = new Map<string, Signal>();
+    for (const signal of available) {
+      for (const evidence of signal.evidence) {
+        if (!byId.has(evidence.id)) byId.set(evidence.id, signal);
+      }
+    }
+    return byId;
+  }, [available]);
   const sources = [
     ...new Set(
       scope.flatMap((r) => [r.source, ...(r.also_reported_by ?? []).map((copy) => copy.source)]),
     ),
   ].sort();
   const term = query.trim().toLowerCase();
-  const filtered = (source ? scope.map((r) => forPublisher(r, source)) : scope).filter((r) => {
-    if (source && r.source !== source) return false;
-    const stocks = companiesFor(r);
-    if (ticker && !stocks.some((s) => s.ticker === ticker)) return false;
-    if (!term) return true;
-    if (term.startsWith("$") || term.length === 1)
-      return stocks.some((s) => s.ticker.toLowerCase() === term.replace(/^\$/, ""));
-    return [
-      r.title,
-      r.source,
-      ...(source ? [] : (r.also_reported_by ?? []).flatMap((copy) => [copy.title, copy.source])),
-      ...stocks.flatMap((s) => [s.label, s.ticker]),
-    ].some((v) => v.toLowerCase().includes(term));
-  });
+  const matches = useMemo(
+    () =>
+      scope.filter((story) => {
+        if (leadsOnly && !story.developing_news) return false;
+        const r = source ? forPublisher(story, source) : story;
+        if (source && r.source !== source) return false;
+        const stocks = companiesFor(r);
+        if (!term) return true;
+        if (term.startsWith("$") || term.length === 1)
+          return stocks.some((s) => s.ticker.toLowerCase() === term.replace(/^\$/, ""));
+        return [
+          r.title,
+          r.source,
+          ...(source
+            ? []
+            : (r.also_reported_by ?? []).flatMap((copy) => [copy.title, copy.source])),
+          ...stocks.flatMap((s) => [s.label, s.ticker]),
+        ].some((v) => v.toLowerCase().includes(term));
+      }),
+    [scope, leadsOnly, source, term],
+  );
+  // Ticker options follow the topic, and topic options follow the ticker.
+  const companies = useMemo(
+    () => rankCompanies(topic ? matches.filter((r) => topics.get(r.id) === topic) : matches, at),
+    [topic, matches, topics, at],
+  );
+  const byTicker = useMemo(
+    () =>
+      ticker ? matches.filter((r) => companiesFor(r).some((s) => s.ticker === ticker)) : matches,
+    [ticker, matches],
+  );
+  const visible = useMemo(
+    () => (topic ? byTicker.filter((r) => topics.get(r.id) === topic) : byTicker),
+    [topic, byTicker, topics],
+  );
+  const filtered = visible.map((r) => (source ? forPublisher(r, source) : r));
   const hasLeads = filtered.some((r) => r.developing_news);
   const priority = order === "developing" && hasLeads;
   if (priority || source)
@@ -592,7 +718,7 @@ export default function MarketFeed() {
     filtered.findIndex((r) => r.id === choice),
   );
   const active = filtered[index];
-  const filtering = !!(term || source || ticker);
+  const filtering = !!(term || source || ticker || topic || leadsOnly);
   const expired = !!feed?.expires_at && Date.parse(feed.expires_at) <= now;
   const coverage = feed?.coverage;
   const failedChecks = coverage && coverage.source_checks > coverage.sources_ok;
@@ -672,6 +798,15 @@ export default function MarketFeed() {
         event.preventDefault();
         search.current?.focus();
         search.current?.select();
+      } else if (!sheet && !event.repeat && (key === "t" || key === "d")) {
+        const group = key === "t" ? ".board-topic" : ".board-signal";
+        const target =
+          document.querySelector<HTMLButtonElement>(group + "[aria-pressed=true]") ??
+          document.querySelector<HTMLButtonElement>(group);
+        if (target) {
+          event.preventDefault();
+          target.focus();
+        }
       } else if (!sheet && key === "escape") {
         reset();
       } else if (!sheet && key === "r" && !event.repeat && !loading) {
@@ -711,6 +846,13 @@ export default function MarketFeed() {
     <Detail
       report={active}
       reports={scope}
+      topics={topics}
+      wire={filtered}
+      signal={
+        findings.get(active.id)?.evidence[0]?.url === active.url
+          ? findings.get(active.id)
+          : undefined
+      }
       index={index}
       total={filtered.length}
       saved={bookmarks.has(active.id)}
@@ -835,9 +977,31 @@ export default function MarketFeed() {
       ) : canBrowse && filtered.length > 0 ? (
         <HeadlineTape reports={filtered} />
       ) : null}
+      {canBrowse && (
+        <TerminalSignals
+          reports={byTicker}
+          topics={topics}
+          at={at}
+          selected={active?.id}
+          topic={topic}
+          leadsOnly={leadsOnly}
+          onLeads={() => {
+            setLeadsOnly(!leadsOnly);
+            changeFilter();
+          }}
+          onTopic={(name) => {
+            setTopic(name);
+            changeFilter();
+          }}
+          onSelect={(id) => {
+            const i = filtered.findIndex((r) => r.id === id);
+            if (i !== -1) choose(i);
+          }}
+        />
+      )}
       {failedChecks && (
         <p className="wire-notice">
-          Some news may be missing. {coverage.sources_ok} of {coverage.source_checks} RSS requests
+          Partial coverage · {coverage.sources_ok} of {coverage.source_checks} source checks
           succeeded.
         </p>
       )}
@@ -883,6 +1047,9 @@ export default function MarketFeed() {
                     }}
                   >
                     <option value="">All tickers</option>
+                    {ticker && !companies.some((row) => row.stock.ticker === ticker) && (
+                      <option value={ticker}>{ticker}</option>
+                    )}
                     {companies.map(({ stock: s }) => (
                       <option key={s.beat_id} value={s.ticker}>
                         {s.ticker} · {s.label}
@@ -910,7 +1077,17 @@ export default function MarketFeed() {
           </div>
           {filtering && canBrowse && (
             <div className="wire-filters">
-              <span>{[ticker, source, query.trim()].filter(Boolean).join(" · ")}</span>
+              <span>
+                {[
+                  leadsOnly && "Developing only",
+                  topic && topic + " (3h)",
+                  ticker,
+                  source,
+                  query.trim(),
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </span>
               <button onClick={reset}>
                 Clear filters <Icon name="close" size={14} />
               </button>
@@ -1001,10 +1178,7 @@ export default function MarketFeed() {
                     saved={bookmarks.has(r.id)}
                     select={() => choose(i)}
                     toggle={() => toggle(r.id)}
-                    signal={feed?.signals.find(
-                      (s) =>
-                        Date.parse(s.expires_at) > now && s.evidence.some((e) => e.id === r.id),
-                    )}
+                    signal={findings.get(r.id)}
                   />
                 ))}
                 {!filtered.length && (
@@ -1036,11 +1210,7 @@ export default function MarketFeed() {
                 }}
               />
               {collected && (
-                <Activity
-                  reports={scope}
-                  at={Date.parse(collected)}
-                  key={savedView ? "saved" : "all"}
-                />
+                <Activity reports={visible} at={at} key={savedView ? "saved" : "all"} />
               )}
             </aside>
             {viewSheet ? (
@@ -1068,7 +1238,8 @@ export default function MarketFeed() {
       <div className="key-strip">
         <div>
           <kbd>/</kbd> Search <kbd>↑</kbd>
-          <kbd>↓</kbd> Select <kbd>Enter</kbd> Open source <kbd>S</kbd> Save <kbd>R</kbd> Refresh{" "}
+          <kbd>↓</kbd> Select <kbd>D</kbd> Signals <kbd>T</kbd> Topics{" "}
+          <kbd className="go-key">Enter</kbd> Open source <kbd>S</kbd> Save <kbd>R</kbd> Refresh{" "}
           <kbd>Esc</kbd> Reset
         </div>
         <span>

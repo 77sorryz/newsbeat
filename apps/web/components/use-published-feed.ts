@@ -114,7 +114,27 @@ export function usePublishedFeed(
     );
     return { ...feed, reports };
   }, [feed, now]);
+  const available = useMemo(
+    () =>
+      feed?.signals
+        .filter((s) => Date.parse(s.expires_at) > now)
+        .map((s) =>
+          s.kind === "developing" &&
+          (now - Date.parse(s.published_at) >= 3600_000 ||
+            !s.market.quote ||
+            now - Date.parse(s.market.quote.observed_at) > FRESH_MS)
+            ? {
+                ...s,
+                kind: "news_watch" as const,
+                context:
+                  "Material company reporting. The early observation window has ended. Refresh the saved snapshot to check the latest available market context.",
+              }
+            : s,
+        ) ?? [],
+    [feed, now],
+  );
   return {
+    available,
     feed: edition,
     published: feed,
     loading,

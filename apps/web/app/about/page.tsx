@@ -50,6 +50,22 @@ export default function About() {
                 </dd>
               </div>
               <div>
+                <dt>News signals</dt>
+                <dd>
+                  Choose a ticker in the signal strip to inspect its story. Select News signals to
+                  show only developments from the past 90 minutes. The Dev column ranks companies by
+                  those stories.
+                </dd>
+              </div>
+              <div>
+                <dt>Hot topics</dt>
+                <dd>
+                  Headline keywords identify one main topic per story when possible. Counts cover
+                  distinct stories in your filtered edition during the three hours before the
+                  snapshot. Each bar spans 30 minutes, with the newest on the right.
+                </dd>
+              </div>
+              <div>
                 <dt>Coverage</dt>
                 <dd>
                   When publishers report the same event, open the story to compare their sources.
@@ -71,7 +87,7 @@ export default function About() {
           </section>
           <section>
             <h2>
-              <span aria-hidden>02 /</span> Signal key
+              <span aria-hidden>02 /</span> Research signals
             </h2>
             <p>These labels apply only to reports that pass all three evidence checks.</p>
             <dl>
@@ -137,6 +153,12 @@ export default function About() {
                 <dd>
                   Select a report. Press Enter to open its source. On a phone, tap the headline for
                   details.
+                </dd>
+              </div>
+              <div>
+                <dt>D · T</dt>
+                <dd>
+                  Jump to news signals or hot topics. Move left or right and press Enter to select.
                 </dd>
               </div>
               <div>

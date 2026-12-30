@@ -234,6 +234,9 @@ test("a full edition keeps the lead, headlines and older reports in order withou
     await expect(page.locator("#monitor-title")).toBeInViewport();
   }
   const companies = page.locator("button.issuer-row");
+  await expect(companies.first()).toContainText("Apple");
+  await expect(companies.first().locator(".issuer-leads")).toHaveText("1");
+  await page.getByRole("button", { name: "Rank by story count" }).click();
   await expect(companies.first()).toContainText("Ford");
   await expect(companies.first().locator("svg")).toHaveAttribute(
     "aria-label",
@@ -388,8 +391,10 @@ test("scheduled source checks age the displayed edition locally without polling"
   await page.goto("/");
   await expect(page.locator(".key-strip")).toContainText("Source checks every 10 min");
   await expect(page.locator(".snapshot")).toContainText("Snapshot");
+  await expect(page.locator(".story-finding b")).toContainText("Developing");
   await page.clock.fastForward(12 * 60_000 + 100);
   await expect(page.locator(".snapshot")).toContainText("Last batch");
+  await expect(page.locator(".story-finding b")).toContainText("News watch");
   expect(reads).toBe(1);
 });
 
@@ -784,6 +789,87 @@ test("checking manually retains current stories and reports only genuine additio
   expect(reads).toBe(3);
 });
 
+test("the trader board links distinct developing events, topics, tickers and activity offline", async ({
+  page,
+}) => {
+  const story = (title: string, slug: string, minutes: number) =>
+    makeReport(
+      title,
+      "https://example.test/" + slug,
+      "Wire " + slug,
+      iso(NOW - minutes * 60_000),
+      NOW - minutes * 60_000,
+    )!;
+  const recall = story("Ford recalls 25,000 trucks over faulty brakes", "brakes", 30);
+  const copy = story("Faulty brakes prompt Ford to recall 25000 trucks", "copy", 15);
+  const reports = deduplicate(
+    [],
+    [
+      recall,
+      copy,
+      story("Tesla recalls 250 cars after a safety review", "cars", 120),
+      story("Tesla recalls 700 cars after a separate safety review", "old", 181),
+      story("Apple raises guidance after iPhone demand update", "outlook", 8),
+      story("Ford assembly plant update", "local", 12),
+    ],
+  );
+  const snapshot = buildFeed({ ...emptyMemory(), generated_at: iso(NOW), reports }, NOW);
+  expect(snapshot.signals).toHaveLength(0);
+  let reads = 0;
+  await page.route("**/api/**", (route) => {
+    reads++;
+    return route.fulfill({ json: snapshot });
+  });
+  await page.goto("/");
+  const headlines = page.getByRole("article");
+  const board = page.getByRole("group", { name: "News signals" });
+  const topics = page.getByRole("group", { name: "Hot topics" });
+  const recallTopic = topics.getByRole("button", { name: "Recalls · 2 stories" });
+  await expect(headlines).toHaveCount(5);
+  await expect(board.locator(".board-signal")).toHaveCount(2);
+  await expect(topics.locator(".board-topic").first()).toHaveAccessibleName("Recalls · 2 stories");
+  await expect(recallTopic).toHaveAttribute("title", /0 \/ 0 \/ 1 \/ 0 \/ 0 \/ 1$/);
+  await page.keyboard.press("d");
+  await expect(board.locator(".board-signal").first()).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Enter");
+  const detail = page.locator(".story-detail:visible");
+  await expect(detail.locator("h3")).toHaveText(recall.title);
+  await expect(detail.locator(".wire-coverage a")).toHaveAttribute("href", copy.url);
+  await expect(detail.locator(".story-finding")).toHaveCount(0);
+  const peers = detail.getByRole("group", { name: "Other tickers in Recalls" });
+  await expect(peers.getByRole("button")).toHaveCount(1);
+  await peers.getByRole("button", { name: /^TSLA/ }).click();
+  await expect(detail.locator("h3")).toContainText("Tesla recalls 250 cars");
+  await expect(detail.locator(".topic-tickers button")).toHaveCount(1);
+  if (page.viewportSize()!.width <= 720)
+    await page.getByRole("button", { name: "Close story" }).click();
+  await page.keyboard.press("t");
+  await expect(recallTopic).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(recallTopic).toHaveAttribute("aria-pressed", "true");
+  await expect(headlines).toHaveCount(2);
+  await expect(page.locator("button.issuer-row")).toHaveCount(2);
+  await expect(page.locator(".plot-readout")).toContainText("2 stories in 3 hours");
+  await expect(board.locator(".board-signal")).toHaveCount(1);
+  await page.getByLabel("Filter by source").selectOption("Wire copy");
+  await expect(headlines).toHaveCount(1);
+  await expect(headlines).toContainText(copy.title);
+  await expect(topics.locator(".board-topic")).toHaveAccessibleName("Recalls · 1 story");
+  await page.getByLabel("Filter by source").selectOption("");
+  await page.getByRole("button", { name: "Show only news signals" }).click();
+  await expect(headlines).toHaveCount(1);
+  await expect(headlines).toContainText(recall.title);
+  await page.keyboard.press("Escape");
+  await expect(headlines).toHaveCount(5);
+  await page.locator("button.issuer-row").filter({ hasText: "Tesla" }).click();
+  await expect(headlines).toHaveCount(2);
+  await expect(topics.locator(".board-topic")).toHaveAccessibleName("Recalls · 1 story");
+  await expect(board).toHaveCount(0);
+  await fits(page);
+  expect(reads).toEqual(1);
+});
+
 test("developments lead the wire, publisher copies stay accessible and priority ages out locally", async ({
   page,
 }) => {
@@ -839,6 +925,8 @@ test("developments lead the wire, publisher copies stay accessible and priority 
   await page.clock.fastForward(59 * 60_000);
   await expect(stories.first()).toContainText(newer.title);
   await expect(page.locator(".wire-developing")).toHaveCount(0);
+  await expect(page.locator(".board-signal")).toHaveCount(0);
+  await expect(page.locator(".issuer-leads[data-active=true]")).toHaveCount(0);
   expect(reads).toEqual(1);
   await page.goto("/app?stock=F");
   await expect(page.locator(".research-developing")).toHaveCount(0);
