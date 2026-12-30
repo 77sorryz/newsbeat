@@ -86,14 +86,18 @@ const aliases = STOCKS.flatMap((stock) => {
 }).sort((a, b) => b.name.length - a.name.length);
 const appleIssuer = new RegExp("\\bApple\\b" + issuerContext, "i");
 const symbols = new Map(STOCKS.map((s) => [s.ticker.toUpperCase(), s]));
-const ambiguousSymbols = new Set(["LPG", "COO", "HR", "IT", "ON", "ALL", "ICE"]);
+// HP is a brand used in coverage of HP Inc. (HPQ), but the NYSE ticker
+// belongs to Helmerich & Payne. A bare "HP announces" identifies neither.
+const explicitOnly = new Set(["HP", "COO", "HR", "IT"]);
+const ambiguousSymbols = new Set(["LPG", "ON", "ALL", "ICE"]);
 const reviewIds = new Set(
   STOCKS.filter(
     (s) =>
       qualified.has(s.label) ||
       shortForms.has(s.label) ||
+      explicitOnly.has(s.ticker) ||
       ambiguousSymbols.has(s.ticker) ||
-      ["V", "RS", "NDAQ", "DOW", "KO", "GOOGL", "GOOG"].includes(s.ticker),
+      ["V", "RS", "NDAQ", "DOW", "KO", "INTC", "GOOGL", "GOOG"].includes(s.ticker),
   ).map((s) => s.beat_id),
 );
 export function matchStocks(title: string): Stock[] {
@@ -134,6 +138,18 @@ export function matchStocks(title: string): Stock[] {
   const identified = new Set([...matches.values()].map((s) => s.label));
   for (const { stock, lower, pattern } of aliases) {
     if (!normalized.includes(lower) || !pattern.test(remaining)) continue;
+    // "Intel" also means intelligence in political and sports reporting.
+    // Keep an explicit company reference even alongside intelligence news.
+    if (
+      stock.ticker === "INTC" &&
+      /\b(?:(?:shared?|shares|sharing|gather(?:ed|ing)?|leak(?:ed|ing)?|secret|classified|military|foreign|defen[cs]e|U\.?S\.?|CIA|FBI) intel\b|intel (?:on|briefings?|agencies|agency|officers?|officials?|chief|fails? to|gathering)|on loan from|transfer window)\b/i.test(
+        title,
+      ) &&
+      !/\b(?:INTC|Intel(?:['’]s|,)? (?:Corp(?:oration)?|chips?|processors?|shares|stock|earnings|CEO|CFO|revenue|guidance|dividend))\b/i.test(
+        title,
+      )
+    )
+      continue;
     // Immigration updates and overseas namesakes routinely share these names.
     // Require issuer context for a bare name. Explicit symbols were matched above.
     if (
@@ -184,6 +200,7 @@ export function matchStocks(title: string): Stock[] {
     /\b([A-Z][A-Z0-9.\-]{1,5})\s+(?:announces|reports|raises guidance|cuts guidance|wins|agrees|acquires|files|recalls|halts|appoints|launches|SEC filing)\b/gi,
   )) {
     // An acronym inside another issuer's name or a job title isn't a ticker.
+    if (explicitOnly.has(match[1]!)) continue;
     if (ambiguousSymbols.has(match[1]!) && match.index !== 0) continue;
     // Event verbs may be title-cased, but a ticker must be uppercase.
     const stock = symbols.get(match[1]!);

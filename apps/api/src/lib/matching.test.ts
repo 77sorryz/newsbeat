@@ -160,3 +160,33 @@ test("qualified company names, local issuer context and explicit symbols survive
   assert.deepEqual(tickers("Alphabet ($GOOG, $GOOGL) issues shares"), ["GOOG", "GOOGL"]);
   assert.deepEqual(tickers("Microsoft and APi Group announce new API").sort(), ["APG", "MSFT"]);
 });
+
+test("intel about politics or sports is not the semiconductor issuer", () => {
+  for (const title of [
+    "Spanish club signs Moroccan Intel Ilias Akhomach on loan from Villarreal",
+    "U.S. Intel Fails to Back Claim",
+    "U.S. intel fails to support a $100 million claim",
+    "Prime minister rejects reports he shared intel on Cuba",
+    "Defense chief says military intel reports were inaccurate",
+  ])
+    assert.deepEqual(tickers(title), [], title);
+  assert.deepEqual(tickers("Amazon, Intel filings list billions in severance").sort(), [
+    "AMZN",
+    "INTC",
+  ]);
+  assert.deepEqual(tickers("Intel is trapped at $57 with China orders piling up"), ["INTC"]);
+  assert.deepEqual(tickers("Intel reports quarterly earnings"), ["INTC"]);
+  assert.deepEqual(tickers("Intel cuts its revenue forecast"), ["INTC"]);
+  assert.deepEqual(tickers("Intel to acquire a chip startup"), ["INTC"]);
+  assert.deepEqual(tickers("Intel Corporation announces a new initiative"), ["INTC"]);
+  assert.deepEqual(tickers("Microsoft shares intel on Cuba"), ["MSFT"]);
+  assert.deepEqual(tickers("Military intel report lists $INTC"), ["INTC"]);
+});
+
+test("HP can mean a brand or an unrelated NYSE ticker", () => {
+  assert.deepEqual(tickers("HP appoints Del Priore as head of corporate VC arm"), []);
+  assert.deepEqual(tickers("HP Inc. appoints new head of corporate VC arm"), ["HPQ"]);
+  assert.deepEqual(tickers("Hewlett Packard Enterprise (HPE) appoints CEO"), ["HPE"]);
+  assert.deepEqual(tickers("Helmerich & Payne announces quarterly results"), ["HP"]);
+  assert.deepEqual(tickers("NYSE:HP appoints a new director"), ["HP"]);
+});
