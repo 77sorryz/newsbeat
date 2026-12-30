@@ -8,6 +8,7 @@ import {
   type Feed,
 } from "@rarebird/contracts";
 import { earlyCandidate, QUIET_LIMIT } from "./early-prices.js";
+import { EDGAR_SOURCE } from "./providers/edgar.js";
 import { developingNews } from "./stories.js";
 import { iso, pruneMemory, RETENTION_MS, type Memory } from "./memory.js";
 const stocks = new Map(STOCKS.map((s) => [s.beat_id, s]));
@@ -62,9 +63,21 @@ export function buildFeed(
   const matchingId = symbol
     ? STOCKS.find((s) => s.ticker === symbol.toUpperCase())?.beat_id
     : undefined;
-  const rows = symbol
-    ? memory.reports.filter((r) => !!matchingId && r.candidates.includes(matchingId))
-    : memory.reports;
+  // Keep the original judgment and receipt in storage, but don't associate
+  // a rejected namesake with a ticker, its quote, or its public news count.
+  const rows = memory.reports.flatMap((report) => {
+    const candidates =
+      report.source === EDGAR_SOURCE
+        ? report.candidates
+        : report.candidates.filter((id) => (report.scores[id]?.identity ?? 1) >= 0.5);
+    if (!candidates.length || (symbol && (!matchingId || !candidates.includes(matchingId))))
+      return [];
+    if (candidates.length === report.candidates.length) return [report];
+    const scores = Object.fromEntries(
+      Object.entries(report.scores).filter(([id]) => candidates.includes(id)),
+    );
+    return [{ ...report, candidates, scores }];
+  });
   const groups = new Map<
     string,
     Array<{ report: Report; judgment: Signal["judgment"]; rank: number }>
@@ -143,12 +156,16 @@ export function buildFeed(
         ? "market_move"
         : "news_watch";
     const context = early
-      ? "New, material reporting with less than 0.35% measured movement since the available pre-report observation. This is a developing-news watch, not a return forecast."
-      : reaction !== null
-        ? `The available quote is ${reaction >= 0 ? "up" : "down"} ${Math.abs(reaction).toFixed(2)}% from the pre-report observation. The timing does not establish that the story caused the move.`
-        : currentQuote
-          ? "Material company reporting. There is no comparable pre-report measurement, so the price reaction is unconfirmed."
-          : "Material company reporting. A current market measurement is unavailable, so the price reaction is unconfirmed.";
+      ? `TypeSafe AI flagged new, material news. The largest observed move since the pre-report price was ${peak!.toFixed(3)}%, below the 0.35% threshold.`
+      : kind === "news_watch" && judgment.novelty < 0.65
+        ? `The report is relevant, but its novelty score of ${judgment.novelty.toFixed(2)} is below the 0.65 early-watch threshold.`
+        : kind === "news_watch" && peak !== null && peak >= QUIET_LIMIT
+          ? `The stock already moved as much as ${peak.toFixed(2)}% from its pre-report price.`
+          : reaction !== null
+            ? `The available quote is ${reaction >= 0 ? "up" : "down"} ${Math.abs(reaction).toFixed(2)}% from the pre-report observation. The timing does not establish that the story caused the move.`
+            : currentQuote
+              ? "Material company reporting. There is no comparable pre-report measurement, so the price reaction is unconfirmed."
+              : "Material company reporting. A current market measurement is unavailable, so the price reaction is unconfirmed.";
     signals.push({
       id: `${memory.epoch}:${report.id}:${id}`,
       beat_id: id,

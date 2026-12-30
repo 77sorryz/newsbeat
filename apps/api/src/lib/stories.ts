@@ -1,4 +1,4 @@
-import { DEVELOPING_NEWS_MS, STOCKS, type Report } from "@rarebird/contracts";
+import { DEVELOPING_NEWS_MS, STOCKS, useful, type Report } from "@rarebird/contracts";
 import { EDGAR_SOURCE } from "./providers/edgar.js";
 
 // This is editorial ordering of headlines. It does not assert a market reaction.
@@ -8,6 +8,7 @@ const commentary = [
   /\b(?:stocks?|shares?) (?:are |have )?(?:up|down|rall\w*|jump\w*|soar\w*|slide\w*|fell|fall\w*|ris\w*|rose|surge\w*|gain\w*|slip\w*|drop\w*|hold\w*)\b/i,
 ];
 const actions = [
+  /\b(?:approved|cleared|authorized|banned)\s+(?:in|by|for)\b/i,
   /\b(?:cut\w*|rais\w*|slash\w*|lower\w*|withdraw\w*|boost\w*|suspend\w*|revis\w*|updat\w*)\b.{0,32}\b(?:outlook|forecast|guidance|jobs?|workforce|dividend|production)\b/i,
   /\b(?:reports?|releases?|posts?|announces?|declares?)\b.{0,35}\b(?:results|earnings|sales|revenues?|profits?|loss|layoffs?|closure|buyback|dividend|merger|offering)\b/i,
   /\b(?:recalls?(?!\s*:)|in talks to acquire|investigates|(?:eyes|considers?|hints at) .{0,26}(?:acquisition|acquiring|asset sales?)|announces? (?:a |an )?(?:new |strategic |definitive )?(?:contract|acquisition|partnership|settlement))\b/i,
@@ -22,6 +23,13 @@ export function developingNews(report: Report, now: number) {
   const age = now - Date.parse(report.published_at);
   if (age < 0 || age >= DEVELOPING_NEWS_MS) return false;
   if (report.source === EDGAR_SOURCE) return true;
+  if (
+    report.candidates.every((id) => {
+      const judgment = report.scores[id];
+      return !!judgment && (!useful(judgment) || judgment.novelty < 0.65);
+    })
+  )
+    return false;
   return (
     !commentary.some((pattern) => pattern.test(report.title)) &&
     actions.some((pattern) => pattern.test(report.title))

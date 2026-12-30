@@ -517,9 +517,16 @@
   color: var(--key);
 }
 .story-finding {
+  display: block;
   color: var(--ink);
   font: 14px/1.25 var(--text);
   margin-bottom: 10px;
+}
+.story-finding:hover {
+  text-decoration: none;
+}
+.story-finding:hover b {
+  text-decoration: underline;
 }
 .story-finding b {
   color: var(--blue);
@@ -541,7 +548,7 @@
   color: var(--ink);
 }
 .measured-reaction {
-  display: inline-block;
+  display: block;
   margin-right: 8px;
   font: 12px/1.5 var(--mono);
   color: var(--key);

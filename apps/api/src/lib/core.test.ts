@@ -763,3 +763,37 @@ test("US session hours follow DST and filtering bounds new company lookups", asy
   ];
   assert.equal(earlyCandidate(memory.reports[0]!, repo.clock()), false);
 });
+
+test("leadership names do not consume a stock lookup or AI review for a namesake", () => {
+  const headline = "CannaPharmaRx appoints Dell Hines to board, forms audit committee";
+  assert.deepEqual(matchStocks(headline), []);
+  assert.equal(makeReport(headline, "https://example.test/board", "Release", iso(NOW), NOW), null);
+  const tickers = (title: string) => matchStocks(title).map((s) => s.ticker);
+  assert.deepEqual(tickers("Microsoft names Taylor Ford as CFO"), ["MSFT"]);
+  assert.deepEqual(tickers("Ford appoints Bo Yang as China president"), ["F"]);
+  assert.deepEqual(tickers("Dell Technologies appoints Kim Adams to its board"), ["DELL"]);
+  assert.deepEqual(
+    tickers("Company appoints Dell Hines to board alongside Nasdaq:DELL executive"),
+    ["DELL"],
+  );
+});
+test("low identity is hidden on reads and a low novelty review retires developing priority without losing receipts", () => {
+  const memory = fixture();
+  const report = memory.reports[0]!;
+  const score = report.scores[apple.beat_id]!;
+  score.novelty = 0.19;
+  const reviewed = buildFeed(memory, NOW);
+  assert.equal(reviewed.signals[0]?.kind, "news_watch");
+  assert.match(reviewed.signals[0]!.context, /novelty score of 0.19/);
+  assert.equal(reviewed.reports[0]?.developing_news, undefined);
+  score.identity = 0.08;
+  assert.equal(buildFeed(memory, NOW).reports.length, 0);
+  assert.equal(buildFeed(memory, NOW, undefined, "AAPL").quotes?.length, 0);
+  const ford = STOCKS.find((s) => s.ticker === "F")!;
+  report.candidates.push(ford.beat_id);
+  const mixed = buildFeed(memory, NOW);
+  assert.deepEqual(mixed.reports[0]?.candidates, [ford.beat_id]);
+  assert.deepEqual(mixed.reports[0]?.scores, {});
+  assert.equal(report.scores[apple.beat_id]?.request_hash, judgment.request_hash);
+  assert.equal(report.candidates.length, 2);
+});

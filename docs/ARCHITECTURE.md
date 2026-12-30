@@ -22,7 +22,7 @@ The preserved transport validates all requested answers, ranges, returned keys a
 
 The scheduled signal worker waits three minutes after each scheduled news refresh. It can submit at most two quiet report/company pairs per run. It unlocks one batch per US session hour up to six HTTP calls and 72 questions per UTC day. Configured limits can lower these caps. The separate full operator command defaults to 144 questions and 12 calls when caps are absent. Failed and unresolved attempts remain counted. Reserved report/company jobs cannot be retried automatically under a different batch hash. Cached results avoid another provider request.
 
-The six judgments are company identity, relevance, novelty, materiality, favorable development and adverse development. Accepted evidence requires identity of at least 0.90, relevance of 0.65 and materiality of 0.40. Unscored reporting remains visible with an explicit label. No model is called from a public read endpoint.
+The six judgments are company identity, relevance, novelty, materiality, favorable development and adverse development. Accepted evidence requires identity of at least 0.90, relevance of 0.65 and materiality of 0.40. The company matcher excludes personal names in board appointments. For non-filing headlines, a review below 0.50 identity hides the rejected association on public reads while the stored judgment stays intact. A reviewed story loses developing priority if none of its issuers has qualifying novel evidence or an outstanding review. Unscored reporting remains visible with an explicit label. No model is called from a public read endpoint.
 
 ## Signal selection
 

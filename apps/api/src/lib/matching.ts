@@ -131,6 +131,10 @@ function comparisonPeer(title: string, known: Stock[]) {
       return peer;
   }
 }
+// People in leadership headlines can share the names of listed companies.
+// Keep issuers elsewhere in the headline and all explicit ticker references.
+const boardAppointee =
+  /\b(?:appoints?|elects?|names?|nominates?|hires?)\s+(?!(?:\w+ )?(?:technologies|inc|corp|corporation|group)\b)[\p{L}’'.-]+(?:\s+[\p{L}’'.-]+){1,3}(?=\s+(?:to (?:the |its )?(?:board|audit committee)|as (?:new |its )?(?:CEO|CFO|president|director|chair\w*|chief|head|VP))\b)/iu;
 export function matchStocks(title: string): Stock[] {
   const matches = new Map<string, Stock>();
   for (const match of title.matchAll(
@@ -142,6 +146,7 @@ export function matchStocks(title: string): Stock[] {
   // Remove only the incidental phrase from the alias search. Keep explicit
   // tickers, other companies and the original reporting intact.
   let remaining = title
+    .replace(boardAppointee, " ")
     .replace(/\b(?:Eaton Vance|Noble Yeats)\b/gi, " ")
     .replace(/\bCoca[- ]Cola (?:HBC|Europacific Partners|FEMSA|Bottling)\b/gi, " ")
     .replace(/\bAmazon (?:lakes?|river|rainforest|basin)\b/gi, " ")
@@ -358,7 +363,12 @@ export function screenPriorReports(reports: Report[]) {
     if (report.source === EDGAR_SOURCE || Object.keys(report.scores).length) return [report];
     if (noise.some((pattern) => pattern.test(report.title))) return [];
     const paired = comparison.test(report.title);
-    if (!paired && !report.candidates.some((id) => reviewIds.has(id))) return [report];
+    if (
+      !paired &&
+      !boardAppointee.test(report.title) &&
+      !report.candidates.some((id) => reviewIds.has(id))
+    )
+      return [report];
     const valid = new Set(matchStocks(report.title).map((s) => s.beat_id));
     const candidates = paired ? [...valid] : report.candidates.filter((id) => valid.has(id));
     return candidates.length ? [{ ...report, candidates }] : [];
