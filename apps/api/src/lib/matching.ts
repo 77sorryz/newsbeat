@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { STOCKS, type Report, type Stock } from "@rarebird/contracts";
 import { EDGAR_SOURCE, filingStocks } from "./providers/edgar.js";
+import { groupStories, withSources } from "./stories.js";
 import { RETENTION_MS, iso } from "./memory.js";
 
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -15,6 +16,7 @@ const qualified = new Map<string, string[]>([
   ["Dana", ["Dana Incorporated", "Dana Inc"]],
   ["City", ["City Holding Company", "City Holding Co"]],
   ["Hub", ["Hub Group"]],
+  ["Booking", ["Booking Holdings", "Booking.com"]],
   ["Fox", ["Fox Corp", "Fox Corporation"]],
   ["Ball", ["Ball Corporation", "Ball Corp"]],
   ["Bill", ["BILL Holdings"]],
@@ -56,6 +58,7 @@ const shortForms = new Set([
   "Bill",
   "Block",
   "Box",
+  "Booking",
   "Carnival",
   "Fox",
   "Gap",
@@ -97,7 +100,7 @@ const reviewIds = new Set(
       shortForms.has(s.label) ||
       explicitOnly.has(s.ticker) ||
       ambiguousSymbols.has(s.ticker) ||
-      ["V", "RS", "NDAQ", "DOW", "KO", "INTC", "GOOGL", "GOOG"].includes(s.ticker),
+      ["V", "RS", "NDAQ", "DOW", "KO", "ETN", "NE", "INTC", "GOOGL", "GOOG"].includes(s.ticker),
   ).map((s) => s.beat_id),
 );
 // An all-caps name alone is ambiguous. In a direct comparison, accept the
@@ -139,6 +142,7 @@ export function matchStocks(title: string): Stock[] {
   // Remove only the incidental phrase from the alias search. Keep explicit
   // tickers, other companies and the original reporting intact.
   let remaining = title
+    .replace(/\b(?:Eaton Vance|Noble Yeats)\b/gi, " ")
     .replace(/\bCoca[- ]Cola (?:HBC|Europacific Partners|FEMSA|Bottling)\b/gi, " ")
     .replace(/\bAmazon (?:lakes?|river|rainforest|basin)\b/gi, " ")
     .replace(/\b(?:price targets?|target cuts?(?=\s*(?:$|[.,:;!?]|by\b|from\b|to\b)))\b/gi, " ")
@@ -372,20 +376,21 @@ export const eligibleForScoring = (r: Report, now: number) =>
 export function deduplicate(previous: Report[], incoming: Report[]) {
   const rows = new Map<string, Report>();
   for (const report of [...previous, ...incoming].sort(
-    (a, b) => Date.parse(a.first_seen_at) - Date.parse(b.first_seen_at),
+    (a, b) =>
+      Date.parse(a.first_seen_at) - Date.parse(b.first_seen_at) ||
+      Date.parse(a.published_at) - Date.parse(b.published_at),
   )) {
-    const key = reportKey(report),
+    const key = JSON.stringify([reportKey(report), [...report.candidates].sort()]),
       old = rows.get(key);
     if (!old) rows.set(key, report);
     else
       rows.set(key, {
-        ...old,
-        candidates: [...new Set([...old.candidates, ...report.candidates])].slice(0, 4),
+        ...withSources(old, report),
         scores: { ...report.scores, ...old.scores },
         published_at: iso(Math.min(Date.parse(old.published_at), Date.parse(report.published_at))),
       });
   }
-  return [...rows.values()]
+  return groupStories([...rows.values()])
     .sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at))
     .slice(0, 500);
 }

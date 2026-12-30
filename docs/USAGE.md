@@ -42,7 +42,7 @@ The repository is empty until a collection is published. A read returns an expli
 | `collectProviders(previous, now, fetcher?)`        | Collect bounded news, SEC filings and optional stock observations. Calling it deliberately starts provider reads.                         |
 | `matchStocks(title)`                               | Resolve company candidates from a headline.                                                                                               |
 | `makeReport(title, url, source, publishedAt, now)` | Validate a report, preserve its source and attach company candidates.                                                                     |
-| `deduplicate(previous, incoming)`                  | Merge normalized repeat headlines while retaining the earliest discovery and saved judgments.                                             |
+| `deduplicate(previous, incoming)`                  | Group duplicate coverage and retain original links, earliest discovery and saved judgments.                                               |
 | `buildFeed(snapshot, now, flags?, symbol?)`        | Select accepted findings and enforce evidence expiry.                                                                                     |
 | `refreshMemory(repository, config, dependencies?)` | Run one leased collection and optional bounded evaluation, then publish. This is the operator entry point and deliberately performs work. |
 | `MemoryRepository(store?, clock?)`                 | Coordinate snapshots, leases and paid-call reservations.                                                                                  |
@@ -60,6 +60,8 @@ The collector returns `Collection`, containing reports, quotes, successful sourc
 Collection and evaluation are separate operations. Explicitly invoking the library's operator functions performs the configured work. The CLI and hosted refresh handler additionally enforce deployment switches. Use `scoring: false`, `questionCap: 0` and `callCap: 0` for an ingestion-only integration.
 
 ## Interpret the result
+
+The terminal and `feed.reports` put developing stories first. The optional `developing_news` flag marks a recent headline or filing for up to 90 minutes from publication. It makes no claim about price action. A grouped story can include up to four additional publisher records in `also_reported_by`, each with its own headline, URL and timestamps. The story counts once in the feed.
 
 `feed.signals` contains accepted findings with evidence and judgments. `feed.reports` also includes retrieval candidates that may be unscored or rejected. Treat a candidate as a proposed match until its judgment passes the acceptance gates.
 

@@ -42,6 +42,21 @@ export default function About() {
                 </dd>
               </div>
               <div>
+                <dt>Developing news</dt>
+                <dd>
+                  Recent filings and company updates such as recalls, deals and guidance changes
+                  lead the wire for 90 minutes from publication. This label describes the news. It
+                  does not confirm a price reaction.
+                </dd>
+              </div>
+              <div>
+                <dt>Coverage</dt>
+                <dd>
+                  When publishers report the same event, open the story to compare their sources.
+                  Changes to the terms or outcome can appear as separate updates.
+                </dd>
+              </div>
+              <div>
                 <dt>Time</dt>
                 <dd>The time beside each headline is the publisher’s release time in UTC.</dd>
               </div>

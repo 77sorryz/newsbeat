@@ -1,6 +1,6 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
-import { CompanyMonitor, PublisherMonitor } from "./research-monitor";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { CompanyMonitor, groupPublishers, PublisherMonitor } from "./research-monitor";
 import Activity from "./terminal-activity";
 import PaneShortcuts from "./pane-shortcuts";
 import HeadlineTape from "./headline-tape";
@@ -65,12 +65,19 @@ export default function NewsDesk() {
           : s,
       ) ?? [];
   const signals = available.filter((s) => filter === "all" || s.kind === filter);
-  const reports =
-    feed?.reports.filter((r) => Date.parse(r.published_at) + 12 * 3600_000 > now) ?? [];
+  const reports = useMemo(
+    () => feed?.reports.filter((r) => Date.parse(r.published_at) + 12 * 3600_000 > now) ?? [],
+    [feed, now],
+  );
   const hasScores = reports.some((r) => Object.keys(r.scores).length > 0);
   const reportingOnly = !loading && !failed && reports.length > 0 && !available.length;
-  const source = reportingOnly && reports.some((r) => r.source === publisher) ? publisher : "";
-  const visibleReports = source ? reports.filter((r) => r.source === source) : reports;
+  const publishers = useMemo(
+    () => (reportingOnly ? groupPublishers(reports) : []),
+    [reportingOnly, reports],
+  );
+  const selectedSource = publishers.find((p) => p.name === publisher);
+  const source = selectedSource?.name ?? "";
+  const visibleReports = selectedSource?.stories ?? reports;
   const edition = feed?.generated_at ? Date.parse(feed.generated_at) : now;
   const current = available.find((s) => s.id === selected);
   useEffect(() => {
@@ -588,11 +595,36 @@ export default function NewsDesk() {
                         })}
                       </td>
                       <td className="research-headline">
+                        {report.developing_news && (
+                          <span className="wire-developing">Developing</span>
+                        )}
                         <a href={report.url} target="_blank" rel="noreferrer">
                           {report.title}
                           {"\u00a0"}
                           <Icon name="external" size={14} />
                         </a>
+                        {report.also_reported_by?.length ? (
+                          <details className="research-coverage">
+                            <summary>Also reported by ({report.also_reported_by.length})</summary>
+                            {report.also_reported_by.map((copy) => (
+                              <a
+                                key={copy.source + copy.url}
+                                href={copy.url}
+                                target="_blank"
+                                rel="noreferrer"
+                                aria-label={
+                                  copy.source + " · " + time(copy.published_at) + " · " + copy.title
+                                }
+                                title={copy.title}
+                              >
+                                <time dateTime={copy.published_at}>{time(copy.published_at)}</time>
+                                <span>
+                                  {copy.source} <Icon name="external" size={12} />
+                                </span>
+                              </a>
+                            ))}
+                          </details>
+                        ) : null}
                       </td>
                       <td className="report-publisher">{report.source}</td>
                       {hasScores && (
@@ -617,7 +649,7 @@ export default function NewsDesk() {
           <>
             <Activity reports={visibleReports} at={edition} pane="02" />
             <CompanyMonitor reports={visibleReports} at={edition} choose={choose} stock={stock} />
-            <PublisherMonitor reports={reports} source={source} onChange={selectPublisher} />
+            <PublisherMonitor rows={publishers} source={source} onChange={selectPublisher} />
             <PaneShortcuts research />
           </>
         )}
@@ -657,9 +689,8 @@ export default function NewsDesk() {
             {feed.coverage.reports > feed.reports.length && (
               <p>
                 This edition includes {feed.reports.length} of {feed.coverage.reports} reports.
-                {stock
-                  ? " It shows the latest reports for this ticker."
-                  : " The first 21 are the newest. The rest prioritize a wider range of companies."}
+                Developing news appears first. Other publishers covering the same story are listed
+                under its headline.
               </p>
             )}
             {feed.coverage.notes.map((note) => (

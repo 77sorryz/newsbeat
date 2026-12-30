@@ -3,6 +3,7 @@ export { STOCKS } from "./stocks.js";
 
 // One scheduled refresh plus a short allowance for collection and cache propagation.
 export const REFRESH_MS = 10 * 60_000;
+export const DEVELOPING_NEWS_MS = 90 * 60_000;
 export const FRESH_MS = REFRESH_MS + 2 * 60_000;
 
 export type Stock = { beat_id: string; ticker: string; label: string; keywords: string[] };
@@ -21,13 +22,17 @@ export const JudgmentSchema = z.object({
   sequence: z.number().int().nonnegative(),
 });
 export type Judgment = z.infer<typeof JudgmentSchema>;
-export const ReportSchema = z.object({
+const StorySource = z.object({
   id: z.string(),
   title: z.string().min(12).max(500),
   url: z.string().url().max(1000),
   source: z.string().min(1).max(120),
   published_at: timestamp,
   first_seen_at: timestamp,
+});
+export const ReportSchema = StorySource.extend({
+  also_reported_by: z.array(StorySource).max(4).optional(),
+  developing_news: z.boolean().optional(),
   candidates: z.array(z.string()).max(4),
   scores: z.record(JudgmentSchema),
 });

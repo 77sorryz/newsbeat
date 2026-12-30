@@ -27,6 +27,7 @@ test("27 checks cover every company search term from every starting phase", () =
     "Post Holdings",
     "Snap Inc",
     "Hub Group",
+    "Booking Holdings",
     "BILL Holdings",
     "Target Corp",
     "Block Inc",

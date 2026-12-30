@@ -1,5 +1,5 @@
 import type { Report } from "@rarebird/contracts";
-import { companies } from "@/lib/report-companies";
+import { companies, forPublisher } from "@/lib/report-companies";
 
 const HOUR = 3600000;
 const clock = (at: number) => new Date(at).toISOString().slice(11, 16);
@@ -118,16 +118,30 @@ export function CompanyMonitor({
   );
 }
 
+// Count a story once per publisher, using that publisher's own timestamp.
+// These are temporary views for the reporting table and activity monitors.
+// Scores stay attached to their original report in the feed and signal pane.
+export function groupPublishers(reports: Report[]) {
+  const editions = reports.flatMap((report) => {
+    if (!report.also_reported_by?.length) return [report];
+    const views = [
+      report,
+      ...report.also_reported_by.map((copy) => forPublisher(report, copy.source)),
+    ];
+    return views;
+  });
+  return groups(editions, (r) => [r.source]);
+}
+
 export function PublisherMonitor({
-  reports,
+  rows,
   source,
   onChange,
 }: {
-  reports: Report[];
+  rows: ReturnType<typeof groupPublishers>;
   source: string;
   onChange: (s: string) => void;
 }) {
-  const rows = groups(reports, (r) => [r.source]);
   return (
     <section className="term-panel publisher-monitor" aria-labelledby="publishers-title">
       <div className="term-bar">

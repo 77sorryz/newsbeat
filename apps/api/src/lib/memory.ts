@@ -53,6 +53,11 @@ export function pruneMemory(input: Memory, now: number): Memory {
       .filter((r) => timely(r.published_at) && timely(r.first_seen_at))
       .map((r) => ({
         ...r,
+        ...(r.also_reported_by && {
+          also_reported_by: r.also_reported_by.filter(
+            (s) => timely(s.published_at) && timely(s.first_seen_at),
+          ),
+        }),
         scores: Object.fromEntries(Object.entries(r.scores).filter(([, j]) => timely(j.scored_at))),
       })),
     quotes: Object.fromEntries(

@@ -504,6 +504,71 @@ article.headline-row[data-current="true"] :is(time, .publisher, .wire-save, .row
   font: 13px/1.2 var(--mono);
   color: var(--blue);
 }
+.wire-developing {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 1px 4px;
+  background: #88231b;
+  color: #fff;
+  vertical-align: 1px;
+  font: 11px/1.2 var(--mono);
+  text-transform: uppercase;
+}
+.wire-heading {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-width: 0;
+}
+.wire-priority {
+  font: 12px var(--ui);
+  color: var(--blue);
+  text-transform: uppercase;
+  min-height: 23px;
+}
+.wire-priority[aria-pressed="true"] {
+  color: var(--key);
+}
+.wire-priority[aria-pressed="true"]::before {
+  content: "▼ ";
+  font-size: 10px;
+}
+.wire-priority:hover {
+  text-decoration: underline;
+}
+.publisher small {
+  color: var(--blue);
+  font: 12px var(--mono);
+  white-space: nowrap;
+}
+.wire-coverage {
+  margin: var(--detail-pad) calc(-1 * var(--detail-pad)) 0;
+  border-top: 1px solid var(--line);
+}
+.wire-coverage a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 7px var(--detail-pad);
+  border-bottom: 1px solid var(--rule);
+  color: var(--blue);
+  font: 14px var(--ui);
+}
+.wire-coverage a:hover {
+  background: #102338;
+}
+.wire-coverage time {
+  white-space: nowrap;
+  color: var(--muted);
+  font: 12px var(--mono);
+}
+.wire-coverage span {
+  overflow-wrap: anywhere;
+}
+.wire-coverage svg {
+  margin-left: auto;
+  flex-shrink: 0;
+}
 .row-title {
   min-width: 0;
   padding: 4px 0;
@@ -763,6 +828,7 @@ button.issuer-row span:last-child {
   border-top: 1px solid var(--line);
   margin: var(--detail-pad) calc(-1 * var(--detail-pad)) calc(-1 * var(--detail-pad));
 }
+.wire-coverage h4,
 .related-stories h4 {
   margin: 0;
   padding: 5px var(--detail-pad);
@@ -1263,6 +1329,9 @@ body:has(.story-sheet[open]) {
   .headline-scroll {
     max-height: none;
     overflow: visible;
+  }
+  .wire-coverage a {
+    min-height: 44px;
   }
   .headline-row.terminal-labels {
     display: none;

@@ -2,7 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { STOCKS, type Report } from "@rarebird/contracts";
 import { buildFeed } from "@rarebird/api";
 import { emptyMemory, iso, RETENTION_MS } from "../../api/src/lib/memory";
-import { makeReport } from "../../api/src/lib/matching";
+import { makeReport, deduplicate } from "../../api/src/lib/matching";
 const NOW = Date.parse("2026-12-28T12:00:00.000Z"),
   stock = STOCKS.find((s) => s.ticker === "AAPL")!;
 function feed(...extra: Report[]) {
@@ -782,4 +782,70 @@ test("checking manually retains current stories and reports only genuine additio
   await expect(rows).toHaveCount(2);
   await fits(page);
   expect(reads).toBe(3);
+});
+
+test("developments lead the wire, publisher copies stay accessible and priority ages out locally", async ({
+  page,
+}) => {
+  await page.clock.install({ time: NOW });
+  const news = makeReport(
+    "Ford recalls 25,000 trucks over faulty brakes",
+    "https://example.test/recall",
+    "Motor Wire",
+    iso(NOW - 32 * 60_000),
+    NOW - 30 * 60_000,
+  )!;
+  const copy = makeReport(
+    "Faulty brakes prompt Ford to recall 25000 trucks",
+    "https://example.test/second",
+    "Business Post",
+    iso(NOW - 21 * 60_000),
+    NOW - 20 * 60_000,
+  )!;
+  const newer = makeReport(
+    "Why Ford stock rose after earnings",
+    "https://example.test/overview",
+    "Business Daily",
+    iso(NOW - 60000),
+    NOW,
+  )!;
+  const snapshot = buildFeed(
+    { ...emptyMemory(), generated_at: iso(NOW), reports: deduplicate([], [news, copy, newer]) },
+    NOW,
+  );
+  let reads = 0;
+  await page.route("**/api/feed**", (route) => {
+    reads++;
+    return route.fulfill({ json: snapshot });
+  });
+  await page.goto("/");
+  const stories = page.getByRole("article");
+  await expect(stories).toHaveCount(2);
+  await expect(stories.first()).toContainText(news.title);
+  await expect(stories.first()).toContainText("Developing");
+  await expect(stories.first()).toContainText("+1");
+  await expect(page.locator(".tape-story").first()).toContainText(news.title);
+  await stories.first().locator(".select-story").click();
+  await expect(page.locator(".wire-coverage a:visible")).toHaveAttribute("href", copy.url);
+  await fits(page);
+  if (page.viewportSize()!.width <= 720)
+    await page.getByRole("button", { name: "Close story" }).click();
+  const sources = page.getByLabel("Filter by source");
+  await sources.selectOption("Business Post");
+  await expect(stories).toHaveCount(1);
+  await expect(stories.first()).toContainText(copy.title);
+  await expect(stories.first().locator(".publisher")).toHaveAttribute("href", copy.url);
+  await sources.selectOption("");
+  await page.clock.fastForward(59 * 60_000);
+  await expect(stories.first()).toContainText(newer.title);
+  await expect(page.locator(".wire-developing")).toHaveCount(0);
+  expect(reads).toEqual(1);
+  await page.goto("/app?stock=F");
+  await expect(page.locator(".research-developing")).toHaveCount(0);
+  await page.locator(".research-coverage summary").click();
+  await expect(page.locator(".research-coverage a")).toHaveAttribute("href", copy.url);
+  await page.getByRole("button", { name: "Filter by Business Post" }).click();
+  await expect(page.locator(".research-headline").first()).toContainText(copy.title);
+  await fits(page);
+  expect(reads).toEqual(2);
 });

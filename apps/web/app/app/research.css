@@ -303,6 +303,28 @@ td.report-publisher {
 .report-company button[aria-pressed="true"] strong {
   color: var(--ink);
 }
+.research-coverage {
+  color: var(--blue);
+  font: 12px/1.4 var(--ui);
+}
+.research-coverage summary {
+  width: fit-content;
+  max-width: 100%;
+  padding-block: 3px;
+  cursor: pointer;
+}
+.research-headline .research-coverage a {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  padding-block: 4px;
+  color: var(--blue);
+  font: 13px/1.25 var(--ui);
+}
+.research-coverage time {
+  color: var(--muted);
+  font: 11px/1.45 var(--mono);
+}
 .research-headline a {
   font: 15px/1.2 var(--text);
   color: var(--accent);
@@ -838,6 +860,11 @@ button.publisher-line[aria-pressed="true"] {
   .research-headline {
     grid-row: 2;
     grid-column: 2/-1;
+  }
+  .research-coverage summary,
+  .research-headline .research-coverage a {
+    padding-block: 11px;
+    font-size: 14px;
   }
   .research-headline a {
     font-size: 16px;

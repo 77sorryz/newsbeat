@@ -1,6 +1,6 @@
 "use client";
-import { useEffect, useState } from "react";
-import { FeedSchema, FRESH_MS, type Feed } from "@rarebird/contracts";
+import { useEffect, useMemo, useState } from "react";
+import { FeedSchema, FRESH_MS, DEVELOPING_NEWS_MS, type Feed } from "@rarebird/contracts";
 
 export function usePublishedFeed(
   stock: string | null = null,
@@ -58,9 +58,14 @@ export function usePublishedFeed(
     const deadlines = [
       feed.expires_at,
       feed.generated_at ? new Date(Date.parse(feed.generated_at) + FRESH_MS).toISOString() : null,
-      ...feed.reports.map((r) =>
-        new Date(Date.parse(r.published_at) + 12 * 3600_000).toISOString(),
-      ),
+      ...feed.reports.flatMap((r) => [
+        ...(r.developing_news
+          ? [new Date(Date.parse(r.published_at) + DEVELOPING_NEWS_MS).toISOString()]
+          : []),
+        ...[r, ...(r.also_reported_by ?? [])].map((item) =>
+          new Date(Date.parse(item.published_at) + 12 * 3600_000).toISOString(),
+        ),
+      ]),
       ...feed.signals.map((s) => s.expires_at),
       ...feed.signals.map((s) => new Date(Date.parse(s.published_at) + 3600_000).toISOString()),
       ...feed.signals.map((s) =>
@@ -84,8 +89,34 @@ export function usePublishedFeed(
     };
   }, [feed, now]);
 
+  // A lead ages into the ordinary wire locally, without another feed read.
+  const edition = useMemo(() => {
+    if (!feed) return null;
+    let changed = false;
+    const reports = feed.reports.map((r) => {
+      const expired = r.developing_news && now - Date.parse(r.published_at) >= DEVELOPING_NEWS_MS;
+      const others = r.also_reported_by?.filter(
+        (item) => now - Date.parse(item.published_at) < 12 * 3600_000,
+      );
+      if (!expired && others?.length === r.also_reported_by?.length) return r;
+      changed = true;
+      return {
+        ...r,
+        developing_news: expired ? false : r.developing_news,
+        also_reported_by: others,
+      };
+    });
+    if (!changed) return feed;
+    reports.sort(
+      (a, b) =>
+        Number(!!b.developing_news) - Number(!!a.developing_news) ||
+        b.published_at.localeCompare(a.published_at),
+    );
+    return { ...feed, reports };
+  }, [feed, now]);
   return {
-    feed,
+    feed: edition,
+    published: feed,
     loading,
     failed: problem !== null,
     limited: problem === "limited",

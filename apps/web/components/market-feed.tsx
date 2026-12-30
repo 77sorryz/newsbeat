@@ -9,7 +9,7 @@ import {
   type Stock,
   type Signal,
 } from "@rarebird/contracts";
-import { companiesFor } from "@/lib/report-companies";
+import { companiesFor, forPublisher } from "@/lib/report-companies";
 import { Icon } from "./icons";
 import Activity, { publicationBins } from "./terminal-activity";
 import PaneShortcuts from "./pane-shortcuts";
@@ -223,7 +223,15 @@ function Headline({ report, index, current, saved, signal, select, toggle }: Hea
         {!issuers.length && "—"}
       </div>
       <div className="row-title">
-        <button className="select-story" type="button" aria-pressed={current} onClick={select}>
+        <button
+          className="select-story"
+          type="button"
+          aria-pressed={current}
+          onClick={select}
+          aria-label={report.title}
+          aria-description={report.developing_news ? "Developing news" : undefined}
+        >
+          {report.developing_news && <span className="wire-developing">Developing</span>}
           {report.title}
         </button>
         {signal && (
@@ -241,6 +249,9 @@ function Headline({ report, index, current, saved, signal, select, toggle }: Hea
         title={"Open " + report.source}
       >
         <span>{report.source}</span>
+        {report.also_reported_by?.length ? (
+          <small title="More publishers in story detail">+{report.also_reported_by.length}</small>
+        ) : null}
         <Icon name="external" size={13} />
       </a>
       <button
@@ -368,6 +379,24 @@ function Detail({
           </button>
           <CopyStoryLink url={report.url} />
         </div>
+        {report.also_reported_by?.length ? (
+          <div className="wire-coverage">
+            <h4>Also reported by</h4>
+            {report.also_reported_by.map((copy) => (
+              <a
+                key={copy.source + copy.url}
+                href={copy.url}
+                target="_blank"
+                rel="noreferrer"
+                title={copy.title}
+              >
+                <time dateTime={copy.published_at}>{clock(copy.published_at)} UTC</time>
+                <span>{copy.source}</span>
+                <Icon name="external" size={13} />
+              </a>
+            ))}
+          </div>
+        ) : null}
         {related.length > 0 && (
           <div className="related-stories">
             <h4>Related headlines</h4>
@@ -386,7 +415,11 @@ function Detail({
 }
 
 export default function MarketFeed() {
-  const { feed, loading, failed, limited, now, refresh } = usePublishedFeed(null, true, true);
+  const { feed, published, loading, failed, limited, now, refresh } = usePublishedFeed(
+    null,
+    true,
+    true,
+  );
   const [query, setQuery] = useState("");
   const [source, setSource] = useState("");
   const [ticker, setTicker] = useState("");
@@ -395,7 +428,8 @@ export default function MarketFeed() {
   const [sessionOnly, setSessionOnly] = useState(false);
   const [limit, setLimit] = useState(21);
   const [choice, setChoice] = useState("");
-  const [ascending, setAscending] = useState(false);
+  const [order, setOrder] = useState<"developing" | "oldest" | "newest">("developing");
+  const ascending = order === "oldest";
   const [sheet, setSheet] = useState(false);
   const search = useRef<HTMLInputElement>(null);
   const sheetRef = useRef<HTMLDialogElement>(null);
@@ -406,11 +440,11 @@ export default function MarketFeed() {
 
   // Compare editions only. Filtering, sorting, and saving never announce old stories as arrivals.
   useLayoutEffect(() => {
-    if (!feed) return;
+    if (!published) return;
     const previous = lastEdition.current;
     // Older headlines can return to the visible window when its mix of companies changes.
     const additions = new Set(
-      feed.reports
+      published.reports
         .filter(
           (r) =>
             !previous?.ids.has(r.id) &&
@@ -419,10 +453,10 @@ export default function MarketFeed() {
         .map((r) => r.id),
     );
     lastEdition.current = {
-      ids: new Set(feed.reports.map((r) => r.id)),
+      ids: new Set(published.reports.map((r) => r.id)),
       cutoff:
-        feed.generated_at && feed.coverage.reports > feed.reports.length
-          ? Date.parse(feed.generated_at)
+        published.generated_at && published.coverage.reports > published.reports.length
+          ? Date.parse(published.generated_at)
           : -Infinity,
     };
     if (previous) {
@@ -450,7 +484,7 @@ export default function MarketFeed() {
     if (!previous) return;
     const timer = window.setTimeout(() => setUpdateNote(""), 3800);
     return () => window.clearTimeout(timer);
-  }, [feed]);
+  }, [published]);
 
   function reset() {
     setQuery("");
@@ -461,7 +495,7 @@ export default function MarketFeed() {
     if (rows.current) rows.current.scrollTop = 0;
   }
   function changeSort() {
-    setAscending(!ascending);
+    setOrder(ascending ? "newest" : "oldest");
     changeFilter();
   }
   function changeFilter() {
@@ -470,7 +504,9 @@ export default function MarketFeed() {
     if (rows.current) rows.current.scrollTop = 0;
   }
   function toggle(id: string) {
-    const next = saved.includes(id) ? saved.filter((v) => v !== id) : [...saved, id].slice(-500);
+    const next = bookmarks.has(id)
+      ? [...bookmarks].filter((v) => v !== id)
+      : [...bookmarks, id].slice(-500);
     setSaved(next);
     try {
       localStorage.setItem(savedKey, JSON.stringify(next));
@@ -505,28 +541,51 @@ export default function MarketFeed() {
         .sort((a, b) => b.published_at.localeCompare(a.published_at)),
     [feed, now],
   );
+  const bookmarks = useMemo(() => {
+    const ids = new Set(saved);
+    for (const story of reports)
+      for (const copy of story.also_reported_by ?? []) {
+        if (ids.delete(copy.id)) ids.add(story.id);
+      }
+    return ids;
+  }, [reports, saved]);
   const scope = useMemo(
-    () => (savedView ? reports.filter((r) => saved.includes(r.id)) : reports),
-    [savedView, reports, saved],
+    () => (savedView ? reports.filter((r) => bookmarks.has(r.id)) : reports),
+    [savedView, reports, bookmarks],
   );
   const collected = feed?.generated_at;
   const companies = useMemo(
     () => rankCompanies(scope, collected ? Date.parse(collected) : now),
     [scope, collected, now],
   );
-  const sources = [...new Set(scope.map((r) => r.source))].sort();
+  const sources = [
+    ...new Set(
+      scope.flatMap((r) => [r.source, ...(r.also_reported_by ?? []).map((copy) => copy.source)]),
+    ),
+  ].sort();
   const term = query.trim().toLowerCase();
-  const filtered = scope.filter((r) => {
+  const filtered = (source ? scope.map((r) => forPublisher(r, source)) : scope).filter((r) => {
     if (source && r.source !== source) return false;
     const stocks = companiesFor(r);
     if (ticker && !stocks.some((s) => s.ticker === ticker)) return false;
     if (!term) return true;
     if (term.startsWith("$") || term.length === 1)
       return stocks.some((s) => s.ticker.toLowerCase() === term.replace(/^\$/, ""));
-    return [r.title, r.source, ...stocks.flatMap((s) => [s.label, s.ticker])].some((v) =>
-      v.toLowerCase().includes(term),
-    );
+    return [
+      r.title,
+      r.source,
+      ...(source ? [] : (r.also_reported_by ?? []).flatMap((copy) => [copy.title, copy.source])),
+      ...stocks.flatMap((s) => [s.label, s.ticker]),
+    ].some((v) => v.toLowerCase().includes(term));
   });
+  const hasLeads = filtered.some((r) => r.developing_news);
+  const priority = order === "developing" && hasLeads;
+  if (priority || source)
+    filtered.sort(
+      (a, b) =>
+        (priority ? Number(!!b.developing_news) - Number(!!a.developing_news) : 0) ||
+        b.published_at.localeCompare(a.published_at),
+    );
   if (ascending) filtered.reverse();
   const index = Math.max(
     0,
@@ -564,7 +623,7 @@ export default function MarketFeed() {
     } else selectIndex(i);
   }
   function selectRelated(r: Report) {
-    const i = filtered.indexOf(r);
+    const i = filtered.findIndex((item) => item.id === r.id);
     if (i !== -1) selectIndex(i);
     else {
       reset();
@@ -654,7 +713,7 @@ export default function MarketFeed() {
       reports={scope}
       index={index}
       total={filtered.length}
-      saved={saved.includes(active.id)}
+      saved={bookmarks.has(active.id)}
       selectIndex={selectIndex}
       selectRelated={selectRelated}
       toggle={() => toggle(active.id)}
@@ -798,10 +857,21 @@ export default function MarketFeed() {
                 <button
                   type="button"
                   className="mobile-sort"
-                  aria-label={ascending ? "Show newest first" : "Show oldest first"}
-                  onClick={changeSort}
+                  aria-label={
+                    ascending
+                      ? "Show newest first"
+                      : order === "newest" && hasLeads
+                        ? "Show developing first"
+                        : "Show oldest first"
+                  }
+                  onClick={() => {
+                    if (order === "newest" && hasLeads) {
+                      setOrder("developing");
+                      changeFilter();
+                    } else changeSort();
+                  }}
                 >
-                  {ascending ? "Oldest ↑" : "Newest ↓"}
+                  {priority ? "Developing ↓" : ascending ? "Oldest ↑" : "Newest ↓"}
                 </button>
                 <div className="wire-options">
                   <select
@@ -854,10 +924,25 @@ export default function MarketFeed() {
                 onClick={changeSort}
                 title={ascending ? "Show newest first" : "Show oldest first"}
               >
-                UTC {ascending ? "▲" : "▼"}
+                UTC {priority ? "" : ascending ? "▲" : "▼"}
               </button>
               <span>Ticker</span>
-              <span>Headline</span>
+              <span className="wire-heading">
+                Headline
+                {hasLeads && (
+                  <button
+                    className="wire-priority"
+                    aria-pressed={priority}
+                    onClick={() => {
+                      setOrder(priority ? "newest" : "developing");
+                      changeFilter();
+                    }}
+                    title={priority ? "Sort by publication time" : "Show recent developments first"}
+                  >
+                    Developing first
+                  </button>
+                )}
+              </span>
               <span>Source</span>
               <Icon name="bookmark" size={14} />
             </div>
@@ -913,7 +998,7 @@ export default function MarketFeed() {
                     report={r}
                     index={i}
                     current={index === i}
-                    saved={saved.includes(r.id)}
+                    saved={bookmarks.has(r.id)}
                     select={() => choose(i)}
                     toggle={() => toggle(r.id)}
                     signal={feed?.signals.find(
@@ -996,8 +1081,8 @@ export default function MarketFeed() {
       </div>
       {coverage && coverage.reports > feed.reports.length && (
         <p className="wire-notice">
-          This edition includes {feed.reports.length} of {coverage.reports} reports. The first 21
-          are the newest. The rest prioritize a wider range of companies.
+          Showing {feed.reports.length} of {coverage.reports} stories. Recent developments lead the
+          wire for 90 minutes. Repeated coverage is grouped by story.
         </p>
       )}
     </>

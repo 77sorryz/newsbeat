@@ -7,6 +7,7 @@ import {
   type Signal,
   type Feed,
 } from "@rarebird/contracts";
+import { developingNews } from "./stories.js";
 import { iso, pruneMemory, RETENTION_MS, type Memory } from "./memory.js";
 const stocks = new Map(STOCKS.map((s) => [s.beat_id, s]));
 function catalyst(report: Report) {
@@ -23,9 +24,16 @@ function catalyst(report: Report) {
 const REPORT_LIMIT = 100;
 const FIRST_PAGE = 21;
 
-// Reports are already newest first. Protect the entire first page, then
-// include the latest report for each unseen issuer before filling spare rows.
-function selectReports(rows: Report[], scoped: boolean) {
+// Promote concrete recent events before applying the public cap. Keep UTC
+// order inside each section, then make room for a wider range of issuers.
+function selectReports(input: Report[], scoped: boolean, now: number) {
+  const leads: Report[] = [],
+    rest: Report[] = [];
+  for (const report of input) {
+    if (developingNews(report, now)) leads.push({ ...report, developing_news: true });
+    else rest.push(report);
+  }
+  const rows = [...leads, ...rest];
   if (rows.length <= REPORT_LIMIT) return rows;
   if (scoped) return rows.slice(0, REPORT_LIMIT);
   const selected = new Set<Report>();
@@ -160,6 +168,6 @@ export function buildFeed(
       notes: memory.coverage.notes,
     },
     signals: signals.sort((a, b) => b.priority - a.priority).slice(0, 80),
-    reports: selectReports(rows, Boolean(symbol)),
+    reports: selectReports(rows, Boolean(symbol), now),
   });
 }

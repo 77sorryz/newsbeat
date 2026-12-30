@@ -1,0 +1,202 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { STOCKS, type Report, DEVELOPING_NEWS_MS } from "@rarebird/contracts";
+import { deduplicate } from "./matching.js";
+import { buildFeed } from "./signals.js";
+import { EDGAR_SOURCE } from "./providers/edgar.js";
+import { emptyMemory, iso, pruneMemory } from "./memory.js";
+
+const now = Date.parse("2026-12-30T16:40:00Z");
+let seq = 0;
+function story(title: string, source = "Wire", minutes = 10, ticker = "F"): Report {
+  const id = "s" + ++seq;
+  return {
+    id,
+    title,
+    url: "https://example.test/" + id,
+    source,
+    published_at: iso(now - minutes * 60_000),
+    first_seen_at: iso(now - Math.min(5, minutes) * 60_000),
+    candidates: [STOCKS.find((s) => s.ticker === ticker)!.beat_id],
+    scores: {},
+  };
+}
+const feed = (reports: Report[]) =>
+  buildFeed({ ...emptyMemory(), reports, generated_at: iso(now) }, now);
+test("rewritten reports keep the first story, alternate publishers and stable timestamps across refreshes", () => {
+  const a = story("Ford recalls 25,000 trucks over faulty brakes", "Motor Wire", 30);
+  const b = story("Faulty brakes prompt Ford to recall 25000 trucks", "Morning Post", 20);
+  const c = story(
+    "UPDATE 1 - Ford recalls 25,000 trucks over faulty brakes By Reuters",
+    "City News",
+    10,
+  );
+  const grouped = deduplicate([a], [b, c]);
+  assert.equal(grouped.length, 1);
+  const first = grouped[0]!;
+  assert.equal(first.id, a.id);
+  assert.equal(first.first_seen_at, a.first_seen_at);
+  assert.equal(first.published_at, a.published_at);
+  assert.deepEqual(first.also_reported_by?.map((x) => x.url).sort(), [b.url, c.url].sort());
+  assert.deepEqual(deduplicate(grouped, [b, c]), grouped);
+  const later = 7 * 3600_000 + now;
+  assert.deepEqual(
+    deduplicate(grouped, [{ ...b, first_seen_at: iso(later), published_at: iso(later) }]),
+    grouped,
+  );
+  assert.deepEqual(feed(grouped).reports[0]?.also_reported_by, first.also_reported_by);
+  assert.equal(
+    pruneMemory({ ...emptyMemory(), reports: grouped }, now + 12 * 3600_000).reports.length,
+    0,
+  );
+});
+test("different wording and price formats can describe one ruling", () => {
+  const facts = story(
+    "Moderna secures $1.3bn reprieve in Covid vaccine patent dispute",
+    "Health News",
+    80,
+    "MRNA",
+  );
+  const wire = story(
+    "Moderna extends 2026 rally after $1.3bn patent reprieve",
+    "Business Wire",
+    73,
+    "MRNA",
+  );
+  const recap = story(
+    "What comes next for Moderna (NASDAQ:MRNA) after its USD 1.3 Billion court win?",
+    "Wire",
+    5,
+    "MRNA",
+  );
+  const question = story(
+    "Is more upside left for Moderna after the USD 1.3 billion ruling?",
+    "Markets",
+    3,
+    "MRNA",
+  );
+  assert.equal(deduplicate([facts], [wire, recap, question]).length, 1);
+  assert.equal(deduplicate([], [recap, question]).length, 1);
+  assert.equal(
+    deduplicate([facts], [story("Moderna wins $1.4 billion patent ruling", "Other", 4, "MRNA")])
+      .length,
+    2,
+  );
+});
+test("shared tickers are not enough, and changes of terms, timing or stage are separate events", () => {
+  for (const [a, b] of [
+    [
+      "Ford recalls 25,000 trucks over brake failures",
+      "Ford recalls 55,000 trucks over brake failures",
+    ],
+    ["Ford recalls trucks over brake failures", "Ford recalls trucks over fuel leaks"],
+    [
+      "Ford eyes acquisition of a battery startup",
+      "Ford completes acquisition of a battery startup",
+    ],
+    ["Ford recalls electric pickup trucks", "Ford expands recall of electric pickup trucks"],
+    ["Ford raises full year earnings guidance", "Ford cuts full year earnings guidance"],
+    ["Ford plans to open new factories in 2027", "Ford plans to open new factories in 2028"],
+    ["Ford to acquire Delta Motors in cash deal", "Ford to acquire Echo Motors in cash deal"],
+    ["Ford data breach investigation begins", "Ford data breach exposes driving licenses"],
+    ["Ford wins $2 billion patent ruling", "Ford wins $2 billion tax ruling"],
+    ["Ford wins $2 billion patent ruling", "Ford appeals $2 billion patent ruling"],
+    ["Ford wins government supply contract", "Ford denies winning government supply contract"],
+  ] as const)
+    assert.equal(deduplicate([], [story(a, "First"), story(b, "Second")]).length, 2, b);
+  const a = story("Ford recalls pickup trucks over a brake defect");
+  const b = story("Pickup trucks recalled over brake defect by Ford", "Other");
+  assert.equal(deduplicate([], [a, { ...b, candidates: ["other"] }]).length, 2);
+  assert.equal(deduplicate([], [a, { ...b, published_at: iso(now - 9 * 3600_000) }]).length, 2);
+  assert.equal(deduplicate([], [a, { ...b, source: EDGAR_SOURCE }]).length, 2);
+});
+test("fresh facts lead, and a reprint, stock recap, question or investor solicitation cannot renew priority", () => {
+  const age = DEVELOPING_NEWS_MS / 60_000;
+  const items = [
+    story("Ford stock jumps after quarterly earnings", "Wire", 1),
+    story("What comes next after the Ford recall?", "Markets", 2),
+    story(
+      "DEADLINE ALERT: Law firm reminds Ford investors of securities class action lawsuit",
+      "Law",
+      3,
+    ),
+    story("Ford shares rally as analysts raise price targets", "Wire", 4),
+    story("Federal regulators expand investigation into Ford door handles", "Regulator", 16),
+    story("Ford reports record quarterly earnings", "Wire", 20),
+    story("Ford cuts full-year revenue guidance", "Wire", age),
+    story("Ford announces a battery plant closure", "Wire", age + 10),
+  ];
+  const reprint = story(items.at(-1)!.title, "Second", 1);
+  const result = feed(deduplicate(items, [reprint])).reports;
+  assert.deepEqual(
+    result.filter((r) => r.developing_news).map((r) => r.id),
+    items.slice(4, 6).map((r) => r.id),
+  );
+  assert.equal(result[0]!.id, items[4]!.id);
+  assert.equal(result[2]!.id, items[0]!.id);
+  assert.equal(result.at(-1)?.published_at, items.at(-1)?.published_at);
+});
+test("a fresh filing can lead a busy first page without a model or price check", () => {
+  const news = story(
+    "Ford Motor Company · Form 8-K · 2.02 Results of operations",
+    EDGAR_SOURCE,
+    30,
+  );
+  const result = feed([
+    ...Array.from({ length: 110 }, (_, i) => story("Ford share price recap " + i, "Market", 1)),
+    news,
+  ]);
+  assert.equal(result.reports[0]?.id, news.id);
+  assert.equal(result.reports.length, 100);
+  assert.deepEqual(result.signals, []);
+});
+
+test("a named acquisition target can be a new detail after simultaneous speculation", () => {
+  const a = story("Intel CEO Hints at Acquisition of Startup Chip Firm", "Market wire", 45, "INTC");
+  const b = story(
+    "Intel (INTC) Eyes Startup Acquisition to Close Tech Gap",
+    "Company news",
+    44,
+    "INTC",
+  );
+  const update = story(
+    "INTC: Intel May Acquire Chip Startup RosaicLabs",
+    "Company news",
+    12,
+    "INTC",
+  );
+  const grouped = deduplicate([], [a, b, update]);
+  assert.equal(grouped.length, 2);
+  assert.equal(grouped[0]!.id, update.id);
+  assert.equal(grouped[1]!.also_reported_by?.[0]?.url, b.url);
+  assert.deepEqual(deduplicate(grouped, [a, b, update]), grouped);
+});
+
+test("copies are bounded, stay with their own issuer, and keep source timestamps", () => {
+  const lead = story("Ford recalls trucks over brake failures", "Original", 40);
+  const copies = Array.from({ length: 8 }, (_, i) => story(lead.title, "Source " + i, 30 - i));
+  const other = { ...story(lead.title, "Unrelated"), candidates: ["other"] };
+  const rows = deduplicate([lead], [...copies, other]);
+  assert.equal(rows.length, 2);
+  const links = rows.find((r) => r.id === lead.id)!.also_reported_by!;
+  assert.equal(links.length, 4);
+  assert.equal(links[0]!.published_at, copies[0]!.published_at);
+  assert.equal(links[0]!.first_seen_at, copies[0]!.first_seen_at);
+  assert.equal(
+    links.some((link) => "scores" in link),
+    false,
+  );
+});
+test("a recap cannot take the developing slot from a concrete update", () => {
+  const headline = story(
+    "Pfizer declares 43-cent dividend as patent deadline looms",
+    "Wire",
+    21,
+    "PFE",
+  );
+  const roundup = story("Costco to open new stores in 2027. Here’s where", "Other", 1, "COST");
+  assert.deepEqual(
+    feed([roundup, headline]).reports.map((r) => r.id),
+    [headline.id, roundup.id],
+  );
+});

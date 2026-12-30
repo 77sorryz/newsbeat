@@ -204,3 +204,12 @@ test("explicit comparisons keep both companies when a name is also an uppercase 
   );
   assert.equal(isCompanyNews("Amazon deal to acquire a payments firm wins approval"), true);
 });
+
+test("unrelated names in a breach or a filing do not lead the wire", () => {
+  assert.deepEqual(tickers("Online booking app Vagaro says breach exposes credentials"), []);
+  assert.deepEqual(tickers("Eaton Vance Short Duration Fund posts NAV return"), []);
+  assert.deepEqual(tickers("Noble Yeats wins Grand National"), []);
+  assert.deepEqual(tickers("Booking Holdings announces quarterly earnings"), ["BKNG"]);
+  assert.deepEqual(tickers("Booking.com confirms a breach"), ["BKNG"]);
+  assert.deepEqual(tickers("Eaton announces a new investment"), ["ETN"]);
+});
