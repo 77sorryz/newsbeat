@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { CompanyMonitor, PublisherMonitor } from "./research-monitor";
 import Activity from "./terminal-activity";
+import PaneShortcuts from "./pane-shortcuts";
 import HeadlineTape from "./headline-tape";
 import { Icon } from "./icons";
 import { usePublishedFeed } from "./use-published-feed";
@@ -617,6 +618,7 @@ export default function NewsDesk() {
             <Activity reports={visibleReports} at={edition} pane="02" />
             <CompanyMonitor reports={visibleReports} at={edition} choose={choose} stock={stock} />
             <PublisherMonitor reports={reports} source={source} onChange={selectPublisher} />
+            <PaneShortcuts research />
           </>
         )}
       </div>

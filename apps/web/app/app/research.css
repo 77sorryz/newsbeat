@@ -48,12 +48,12 @@
 .desk-main .copy-button,
 .desk-refresh {
   color: white;
-  min-height: 26px;
+  min-height: 30px;
   padding: 2px 12px;
   font: 13px/1.1 var(--ui);
   text-shadow: 0 1px #000;
   background: var(--chrome);
-  border: 1px outset #68747e;
+  border: 1px solid var(--key-edge);
 }
 .desk-refresh:hover,
 .desk-main .copy-button:hover {
@@ -187,7 +187,7 @@
 .research-workspace {
   display: grid;
   grid-template-columns: minmax(0, 2.1fr) minmax(325px, 1fr);
-  grid-template-rows: clamp(280px, 53dvh - 99px, 560px) clamp(238px, 47dvh - 102px, 482px);
+  grid-template-rows: clamp(280px, 53dvh - 113px, 560px) clamp(238px, 47dvh - 102px, 482px);
   gap: var(--gutter);
 }
 .raw-reports {
@@ -239,17 +239,24 @@
 }
 .monitor-scroll thead th,
 .monitor-labels {
-  background: #202328;
-  color: #e3e7ea;
+  background: var(--labels);
+  color: #bdcbd8;
+  letter-spacing: 0.02em;
   font: 12px/1.2 var(--ui);
   border-bottom: 1px solid var(--line);
-  height: 22px;
+  height: 25px;
+}
+.monitor-labels {
+  flex-shrink: 0;
 }
 .monitor-scroll thead th {
   position: sticky;
   top: 0;
   z-index: 1;
   border-right: 1px solid #383e45;
+}
+.monitor-scroll tbody tr:hover {
+  background: var(--warm);
 }
 .report-time {
   width: 82px;
@@ -274,7 +281,7 @@ td.report-publisher {
   display: flex;
   align-items: baseline;
   gap: 6px;
-  font-size: 12px;
+  font-size: 13px;
   white-space: nowrap;
   color: var(--ink);
 }
@@ -316,7 +323,7 @@ td.report-publisher {
 .hourly-monitor :is(td, th) {
   padding: 2px;
   border-right: 1px solid var(--rule);
-  height: 28px;
+  height: var(--row-size);
 }
 .hourly-monitor :is(th:first-child, .monitor-name) {
   text-align: left;
@@ -645,7 +652,7 @@ button.publisher-line[aria-pressed="true"] {
 
 @media (min-width: 721px) and (max-width: 1070px) {
   .research-workspace {
-    grid-template-rows: clamp(267px, 55dvh - 117px, 560px) clamp(214px, 45dvh - 101px, 480px);
+    grid-template-rows: clamp(267px, 55dvh - 131px, 560px) clamp(214px, 45dvh - 101px, 480px);
   }
   .monitor-scroll .report-table th,
   .monitor-scroll .report-table td {
@@ -658,7 +665,19 @@ button.publisher-line[aria-pressed="true"] {
     grid-template-columns: 1fr 50px 60px;
   }
 }
+@media (max-width: 400px) {
+  .research-workspace .pane-shortcuts svg {
+    display: none;
+  }
+}
 @media (max-width: 720px) {
+  .research-workspace .pane-shortcuts {
+    margin-top: 0;
+  }
+  .research-workspace .pane-shortcuts button {
+    font-size: 13px;
+    gap: 4px;
+  }
   .research-workspace {
     display: flex;
     flex-direction: column;
@@ -789,8 +808,8 @@ button.publisher-line[aria-pressed="true"] {
     display: grid;
     grid-template-columns: 46px minmax(0, 1fr) auto;
     align-items: start;
-    gap: 2px 6px;
-    padding: 6px;
+    gap: 5px 6px;
+    padding: 9px 8px;
     border-bottom: 1px solid var(--rule);
   }
   .monitor-scroll .report-table td {
@@ -822,6 +841,7 @@ button.publisher-line[aria-pressed="true"] {
   }
   .research-headline a {
     font-size: 16px;
+    line-height: 1.28;
   }
   .report-company {
     grid-column: 1;

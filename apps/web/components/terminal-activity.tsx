@@ -1,10 +1,49 @@
 "use client";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import type { Report } from "@rarebird/contracts";
 import styles from "./terminal-activity.module.css";
 
 const HOUR = 3600000;
+// Include a report exactly at the edition boundary in the final interval.
+export function publicationBins(times: number[], at: number, hours: number) {
+  const count = hours === 3 ? 18 : 24;
+  const start = at - hours * HOUR;
+  const step = (at - start) / count;
+  const bins = Array<number>(count).fill(0);
+  for (const t of times) {
+    if (t >= start && t <= at) bins[Math.min(count - 1, Math.floor((t - start) / step))]!++;
+  }
+  return bins;
+}
+
 const clock = (ms: number) => new Date(ms).toISOString().slice(11, 16);
+
+function chartData(reports: Report[], at: number, range?: number) {
+  const published = reports.map((r) => Date.parse(r.published_at)).filter((t) => t <= at);
+  const recent = published.filter((t) => t >= at - 3 * HOUR);
+  const hours = range ?? (recent.length >= published.length * 0.9 ? 3 : 12);
+  const start = at - hours * HOUR;
+  const width = at - start;
+  const times = (hours === 3 ? recent : published.filter((t) => t >= start)).sort((a, b) => a - b);
+  const bins = publicationBins(times, at, hours);
+  const count = bins.length;
+  const step = width / count;
+  const peak = Math.max(1, ...bins);
+  const total = times.length;
+  const max = Math.max(2, total);
+  const ticks =
+    max < 8
+      ? [0, Math.round(max / 2), max]
+      : [0, Math.round(max / 4), Math.round(max / 2), Math.round(max * 0.75), max];
+  const y = (n: number) => 100 - (96 * n) / max;
+
+  // Horizontal steps are real intervals between publications, never interpolated prices.
+  const path =
+    "M0 100" +
+    times.map((t, i) => " H" + ((t - start) / width) * 600 + " V" + y(i + 1)).join("") +
+    " H600";
+  return { hours, start, width, bins, count, step, peak, total, max, ticks, y, path };
+}
 
 export default function Activity({
   reports,
@@ -15,32 +54,14 @@ export default function Activity({
   at: number;
   pane?: string;
 }) {
-  const [hours, setHours] = useState(() =>
-    reports.every((r) => at - Date.parse(r.published_at) <= 3 * HOUR) ? 3 : 12,
+  // Follow filtered editions until the user explicitly picks a range.
+  const [range, setRange] = useState<number>();
+  const { hours, start, width, bins, count, step, peak, total, max, ticks, y, path } = useMemo(
+    () => chartData(reports, at, range),
+    [reports, at, range],
   );
   const [cursor, setCursor] = useState<number | null>(null);
-  const count = hours === 3 ? 18 : 24;
-  const start = at - hours * HOUR;
-  const width = at - start;
-  const step = width / count;
-  const bins = Array<number>(count).fill(0);
-  const times = reports
-    .map((r) => Date.parse(r.published_at))
-    .filter((t) => t >= start && t <= at)
-    .sort((a, b) => a - b);
-  for (const time of times) bins[Math.min(count - 1, Math.floor((time - start) / step))]!++;
-  const peak = Math.max(1, ...bins);
-  const total = times.length;
-  const max = Math.max(2, total);
-  const mid = Math.round(max / 2);
-  const y = (n: number) => 100 - (96 * n) / max;
-
-  // Horizontal steps are real intervals between publications, never interpolated prices.
-  const path =
-    "M0 100" +
-    times.map((t, i) => " H" + ((t - start) / width) * 600 + " V" + y(i + 1)).join("") +
-    " H600";
-  const active = cursor !== null ? Math.min(count - 1, Math.floor(cursor * count)) : null;
+  const active = cursor !== null ? Math.min(count - 1, cursor) : null;
 
   return (
     <section className="term-panel news-activity" aria-label="News volume">
@@ -48,7 +69,9 @@ export default function Activity({
         <span className="pane-id" aria-hidden>
           {pane}
         </span>
-        <h2>News activity</h2>
+        <h2 id="activity-title" tabIndex={-1}>
+          News activity
+        </h2>
         <div className="ranges" role="group" aria-label="Activity window">
           {[3, 12].map((h) => (
             <button
@@ -56,7 +79,7 @@ export default function Activity({
               key={h}
               aria-pressed={hours === h}
               onClick={() => {
-                setHours(h);
+                setRange(h);
                 setCursor(null);
               }}
             >
@@ -93,18 +116,30 @@ export default function Activity({
           }
           onPointerMove={(e) => {
             const box = e.currentTarget.getBoundingClientRect();
-            setCursor(Math.max(0, Math.min(1, (e.clientX - box.left) / box.width)));
+            const ratio = Math.max(0, Math.min(1, (e.clientX - box.left) / box.width));
+            setCursor(Math.min(count - 1, Math.floor(ratio * count)));
           }}
           onPointerLeave={() => setCursor(null)}
         >
           <div className="chart-line">
-            {[0, mid, max].map((n) => (
-              <span key={n} className="axis-value" style={{ top: y(n) + "%" }}>
+            {ticks.map((n) => (
+              <span
+                key={n}
+                className="axis-value"
+                data-peak={n === total && total === max}
+                style={{ top: y(n) + "%" }}
+              >
                 {n}
               </span>
             ))}
             <svg aria-hidden="true" viewBox="0 0 600 100" preserveAspectRatio="none">
-              {[0, mid, max].map((n) => (
+              <defs>
+                <linearGradient id="activity-fill" x1="0" x2="0" y1="0" y2="1">
+                  <stop stopColor="var(--accent)" stopOpacity="0.22" />
+                  <stop offset="1" stopColor="var(--accent)" stopOpacity="0.015" />
+                </linearGradient>
+              </defs>
+              {ticks.map((n) => (
                 <path
                   key={n}
                   d={"M0 " + y(n) + "H600"}
@@ -113,12 +148,15 @@ export default function Activity({
                   vectorEffect="non-scaling-stroke"
                 />
               ))}
+              {total > 0 && (
+                <path className={styles.trace} d={path + " V100 H0 Z"} fill="url(#activity-fill)" />
+              )}
               <path
                 className={total > 0 ? styles.trace : undefined}
                 d={path}
                 fill="none"
                 stroke="var(--accent)"
-                strokeWidth="1.5"
+                strokeWidth="1.8"
                 vectorEffect="non-scaling-stroke"
               />
             </svg>

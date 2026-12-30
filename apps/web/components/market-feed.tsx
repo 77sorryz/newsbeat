@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   FRESH_MS,
   REFRESH_MS,
@@ -11,7 +11,8 @@ import {
 } from "@rarebird/contracts";
 import { companiesFor } from "@/lib/report-companies";
 import { Icon } from "./icons";
-import Activity from "./terminal-activity";
+import Activity, { publicationBins } from "./terminal-activity";
+import PaneShortcuts from "./pane-shortcuts";
 import HeadlineTape from "./headline-tape";
 import { usePublishedFeed } from "./use-published-feed";
 
@@ -64,34 +65,53 @@ function readSaved() {
   return [];
 }
 
-function rankCompanies(reports: Report[]) {
-  const ranks = new Map<Stock, { count: number; last: string }>();
-  for (const r of reports)
+function rankCompanies(reports: Report[], at: number) {
+  const ranks = new Map<Stock, number[]>();
+  for (const r of reports) {
+    const time = Date.parse(r.published_at);
     for (const stock of companiesFor(r)) {
-      const existing = ranks.get(stock);
-      if (existing) existing.count++;
-      else ranks.set(stock, { count: 1, last: r.published_at });
+      const times = ranks.get(stock);
+      if (times) times.push(time);
+      else ranks.set(stock, [time]);
     }
-  return Array.from(ranks).sort((a, b) => b[1].count - a[1].count);
+  }
+  return Array.from(ranks, ([stock, times]) => ({
+    stock,
+    count: times.length,
+    last: new Date(times[0]!).toISOString(),
+    bins: publicationBins(times, at, 3),
+  })).sort((a, b) => b.count - a.count);
+}
+
+function recentStories(bins: number[]) {
+  const count = bins.reduce((sum, n) => sum + n, 0);
+  return count + (count === 1 ? " story" : " stories") + " in the last 3 hours";
 }
 
 function Companies({
   companies,
   ticker,
+  selected,
   select,
 }: {
+  selected?: Report;
   companies: ReturnType<typeof rankCompanies>;
   ticker: string;
   select: (ticker: string) => void;
 }) {
-  const max = companies[0]?.[1].count || 1;
+  const [sort, setSort] = useState<"count" | "last">("count");
+  const rows =
+    sort === "count" ? companies : [...companies].sort((a, b) => b.last.localeCompare(a.last));
+  const peak = companies.reduce((max, row) => Math.max(max, ...row.bins), 1);
   return (
     <section className="term-panel company-monitor">
       <div className="term-bar">
         <span className="pane-id" aria-hidden>
           02
         </span>
-        <h2>Company monitor</h2>
+        <h2 id="monitor-title" tabIndex={-1}>
+          Company monitor
+        </h2>
         <span className="panel-count">{pad(companies.length)}</span>
         {ticker && (
           <button className="all-tickers" onClick={() => select("")}>
@@ -100,16 +120,34 @@ function Companies({
         )}
       </div>
       <div className="company-scroll">
-        <div className="issuer-row terminal-labels" aria-hidden="true">
+        <div className="issuer-row terminal-labels">
           <span>Ticker</span>
           <span>Company</span>
-          <span>Stories</span>
-          <span>Last UTC</span>
+          <span className="recent-news" title="Stories per 10 minutes over the last 3 hours">
+            3h news
+          </span>
+          <button
+            type="button"
+            aria-label="Rank by story count"
+            aria-pressed={sort === "count"}
+            onClick={() => setSort("count")}
+          >
+            Total{sort === "count" && " ▼"}
+          </button>
+          <button
+            type="button"
+            aria-label="Rank by last publication"
+            aria-pressed={sort === "last"}
+            onClick={() => setSort("last")}
+          >
+            UTC{sort === "last" && " ▼"}
+          </button>
         </div>
-        {companies.map(([s, { count, last }]) => (
+        {rows.map(({ stock: s, count, last, bins }) => (
           <button
             type="button"
             className="issuer-row"
+            data-related={selected?.candidates.includes(s.beat_id)}
             key={s.beat_id}
             aria-pressed={ticker === s.ticker}
             onClick={() => select(ticker === s.ticker ? "" : s.ticker)}
@@ -117,17 +155,32 @@ function Companies({
           >
             <strong>{s.ticker}</strong>
             <span>{s.label}</span>
-            <span className="issue-count">
-              <i aria-hidden>
-                <i style={{ width: (100 * count) / max + "%" }} />
-              </i>
-              {count}
-            </span>
+            <svg
+              className="recent-news"
+              viewBox="0 0 90 18"
+              preserveAspectRatio="none"
+              role="img"
+              aria-label={recentStories(bins)}
+            >
+              <path d="M0 17.5H90" stroke="var(--line)" strokeDasharray="4 1" />
+              <path
+                stroke="currentColor"
+                strokeWidth="4"
+                d={bins
+                  .map((n, i) =>
+                    n ? "M" + (i * 5 + 2) + " 18v-" + Math.max(1, (18 * n) / peak) : "",
+                  )
+                  .join("")}
+              />
+            </svg>
+            <span className="issue-count">{count}</span>
             <span title={stamp(last)}>{last.slice(11, 16)}</span>
           </button>
         ))}
       </div>
-      <div className="company-hint">Select a ticker to filter the wire</div>
+      <div className="company-hint">
+        Select a ticker to filter <span>Stories per 10 min</span>
+      </div>
     </section>
   );
 }
@@ -204,6 +257,24 @@ function Headline({ report, index, current, saved, signal, select, toggle }: Hea
   );
 }
 
+function CopyStoryLink({ url }: { url: string }) {
+  const [copy, setCopy] = useState("Copy link");
+  async function copyStory() {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopy("Copied");
+    } catch {
+      setCopy("Copy failed");
+    }
+  }
+  return (
+    <button type="button" onClick={copyStory} aria-live="polite">
+      <Icon name={copy === "Copied" ? "check" : "copy"} size={15} />
+      {copy}
+    </button>
+  );
+}
+
 type DetailProps = {
   report: Report;
   reports: Report[];
@@ -226,19 +297,10 @@ function Detail({
   toggle,
   close,
 }: DetailProps) {
-  const [copy, setCopy] = useState<"Copy link" | "Copied" | "Copy failed">("Copy link");
   const tickers = companiesFor(report);
   const related = reports
     .filter((r) => r.id !== report.id && r.candidates.some((id) => report.candidates.includes(id)))
     .slice(0, 3);
-  async function copyStory() {
-    try {
-      await navigator.clipboard.writeText(report.url);
-      setCopy("Copied");
-    } catch {
-      setCopy("Copy failed");
-    }
-  }
   return (
     <section className="term-panel story-detail" aria-label="Story details">
       <div className="term-bar">
@@ -273,7 +335,7 @@ function Detail({
           )}
         </div>
       </div>
-      <div className="story-view">
+      <div className="story-view" key={report.id}>
         <div className="story-issuers">
           {tickers.map((s) => (
             <a href={desk(s.ticker)} key={s.beat_id}>
@@ -304,10 +366,7 @@ function Detail({
             <Icon name="bookmark" size={15} />
             {saved ? "Saved" : "Save"}
           </button>
-          <button type="button" onClick={copyStory} aria-live="polite">
-            <Icon name={copy === "Copied" ? "check" : "copy"} size={15} />
-            {copy}
-          </button>
+          <CopyStoryLink url={report.url} />
         </div>
         {related.length > 0 && (
           <div className="related-stories">
@@ -401,6 +460,10 @@ export default function MarketFeed() {
     setLimit(21);
     if (rows.current) rows.current.scrollTop = 0;
   }
+  function changeSort() {
+    setAscending(!ascending);
+    changeFilter();
+  }
   function changeFilter() {
     setChoice("");
     setLimit(20);
@@ -435,11 +498,22 @@ export default function MarketFeed() {
     };
   }, []);
 
-  const reports = (feed?.reports ?? [])
-    .filter((r) => Date.parse(r.published_at) + 12 * HOUR > now)
-    .sort((a, b) => b.published_at.localeCompare(a.published_at));
-  const scope = savedView ? reports.filter((r) => saved.includes(r.id)) : reports;
-  const companies = rankCompanies(scope);
+  const reports = useMemo(
+    () =>
+      (feed?.reports ?? [])
+        .filter((r) => Date.parse(r.published_at) + 12 * HOUR > now)
+        .sort((a, b) => b.published_at.localeCompare(a.published_at)),
+    [feed, now],
+  );
+  const scope = useMemo(
+    () => (savedView ? reports.filter((r) => saved.includes(r.id)) : reports),
+    [savedView, reports, saved],
+  );
+  const collected = feed?.generated_at;
+  const companies = useMemo(
+    () => rankCompanies(scope, collected ? Date.parse(collected) : now),
+    [scope, collected, now],
+  );
   const sources = [...new Set(scope.map((r) => r.source))].sort();
   const term = query.trim().toLowerCase();
   const filtered = scope.filter((r) => {
@@ -460,7 +534,6 @@ export default function MarketFeed() {
   );
   const active = filtered[index];
   const filtering = !!(term || source || ticker);
-  const collected = feed?.generated_at;
   const expired = !!feed?.expires_at && Date.parse(feed.expires_at) <= now;
   const coverage = feed?.coverage;
   const failedChecks = coverage && coverage.source_checks > coverage.sources_ok;
@@ -546,12 +619,17 @@ export default function MarketFeed() {
         event.preventDefault();
         refresh();
       } else if (active) {
+        const focused =
+          event.target instanceof Element
+            ? event.target.closest<HTMLElement>("article.headline-row")
+            : null;
+        const rowIndex = focused ? Number(focused.dataset.index) : index;
         if (key === "arrowdown" || key === "arrowup") {
           event.preventDefault();
-          selectIndex(index + (key === "arrowdown" ? 1 : -1), true);
+          selectIndex(rowIndex + (key === "arrowdown" ? 1 : -1), true);
         } else if (key === "s" && !event.repeat) {
           event.preventDefault();
-          toggle(active.id);
+          toggle((filtered[rowIndex] ?? active).id);
         } else if (
           key === "enter" &&
           !event.repeat &&
@@ -572,7 +650,6 @@ export default function MarketFeed() {
 
   const details = active && (
     <Detail
-      key={active.id}
       report={active}
       reports={scope}
       index={index}
@@ -652,14 +729,17 @@ export default function MarketFeed() {
         </form>
         <div className="edition-info" data-loading={loading}>
           {coverage && (
-            <span className="check-count">
+            <span
+              className="check-count"
+              data-old={!!snapshotOld || expired || failed || !coverage.source_checks}
+            >
               RSS{" "}
               <b data-alert={!!failedChecks}>
                 {coverage.sources_ok}/{coverage.source_checks}
               </b>
             </span>
           )}
-          <span className="snapshot" role="status">
+          <span className="snapshot" data-old={!!snapshotOld || expired || failed} role="status">
             <b>
               {loading
                 ? feed
@@ -715,6 +795,14 @@ export default function MarketFeed() {
             {canBrowse && (
               <>
                 <span className="panel-count">{pad(filtered.length)}</span>
+                <button
+                  type="button"
+                  className="mobile-sort"
+                  aria-label={ascending ? "Show newest first" : "Show oldest first"}
+                  onClick={changeSort}
+                >
+                  {ascending ? "Oldest ↑" : "Newest ↓"}
+                </button>
                 <div className="wire-options">
                   <select
                     value={ticker}
@@ -725,7 +813,7 @@ export default function MarketFeed() {
                     }}
                   >
                     <option value="">All tickers</option>
-                    {companies.map(([s]) => (
+                    {companies.map(({ stock: s }) => (
                       <option key={s.beat_id} value={s.ticker}>
                         {s.ticker} · {s.label}
                       </option>
@@ -763,10 +851,7 @@ export default function MarketFeed() {
               <span className="row-index">#</span>
               <button
                 className="sort-time"
-                onClick={() => {
-                  setAscending(!ascending);
-                  changeFilter();
-                }}
+                onClick={changeSort}
                 title={ascending ? "Show newest first" : "Show oldest first"}
               >
                 UTC {ascending ? "▲" : "▼"}
@@ -857,6 +942,7 @@ export default function MarketFeed() {
             <aside className="terminal-sidebar" aria-label="Edition overview">
               <Companies
                 companies={companies}
+                selected={active}
                 ticker={ticker}
                 select={(s) => {
                   setTicker(s);
@@ -890,6 +976,7 @@ export default function MarketFeed() {
                 )}
               </div>
             )}
+            {collected && <PaneShortcuts />}
           </>
         )}
       </div>

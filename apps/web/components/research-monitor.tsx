@@ -47,7 +47,9 @@ export function CompanyMonitor({
         <span className="pane-id" aria-hidden>
           03
         </span>
-        <h2 id="monitor-title">Company monitor</h2>
+        <h2 id="monitor-title" tabIndex={-1}>
+          Company monitor
+        </h2>
         <span className="terminal-hint">Reports by hour</span>
       </div>
       <div className="monitor-scroll">
@@ -132,7 +134,9 @@ export function PublisherMonitor({
         <span className="pane-id" aria-hidden>
           04
         </span>
-        <h2 id="publishers-title">Publishers</h2>
+        <h2 id="publishers-title" tabIndex={-1}>
+          Publishers
+        </h2>
         <button className="all-publishers" aria-pressed={!source} onClick={() => onChange("")}>
           All sources
         </button>

@@ -159,6 +159,17 @@ test("the keyboard controls the wire without a second feed read", async ({ page 
   expect(reads).toEqual(["GET /api/feed"]);
 });
 
+test("wire shortcuts follow the focused headline when tabbing", async ({ page }) => {
+  const reads = await openEdition(page);
+  const ford = page.getByRole("article").last();
+  await ford.locator(".select-story").focus();
+  await page.keyboard.press("s");
+  await expect(ford.locator(".wire-save")).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("ArrowUp");
+  await expect(page.getByRole("article").first().locator(".select-story")).toBeFocused();
+  expect(reads).toEqual(["GET /api/feed"]);
+});
+
 test("story selection, paging, source links and sorting use only the current edition", async ({
   page,
 }) => {
@@ -185,10 +196,12 @@ test("story selection, paging, source links and sorting use only the current edi
   if (mobile) {
     await panel.getByRole("button", { name: "Close story" }).click();
     await expect(panel).not.toBeVisible();
+    await page.getByRole("button", { name: "Show oldest first" }).click();
   } else {
     await page.getByTitle("Show oldest first").click();
-    await expect(page.getByRole("article").first()).toContainText("Ford recalls");
   }
+  await expect(page.getByRole("article").first()).toContainText("Ford recalls");
+  await expect(page.locator("button.issuer-row[data-related=true]")).toContainText("Ford");
   expect(reads).toEqual(["GET /api/feed"]);
 });
 
@@ -214,6 +227,33 @@ test("a full edition keeps the lead, headlines and older reports in order withou
   const stories = page.getByRole("article");
   await expect(stories).toHaveCount(21);
   await expect(stories.first()).toContainText("Apple raises guidance");
+  const jump = page.getByRole("group", { name: "Jump to panel" });
+  const mobile = page.viewportSize()!.width <= 720;
+  if (mobile) {
+    await jump.getByRole("button", { name: "Companies" }).click();
+    await expect(page.locator("#monitor-title")).toBeInViewport();
+  }
+  const companies = page.locator("button.issuer-row");
+  await expect(companies.first()).toContainText("Ford");
+  await expect(companies.first().locator("svg")).toHaveAttribute(
+    "aria-label",
+    "22 stories in the last 3 hours",
+  );
+  await page.getByRole("button", { name: "Rank by last publication" }).click();
+  await expect(companies.first()).toContainText("Apple");
+  await page.getByRole("button", { name: "Rank by story count" }).click();
+  await expect(companies.first()).toContainText("Ford");
+  if (mobile) {
+    await jump.getByRole("button", { name: "Activity" }).click();
+    await expect(page.locator("#activity-title")).toBeInViewport();
+  }
+  const total = page.locator(".axis-value[data-peak=true]");
+  await expect(total).toHaveText("23");
+  expect(await total.evaluate((el) => el.clientHeight < 24)).toBe(true);
+  if (mobile) {
+    await jump.getByRole("button", { name: "News" }).click();
+    await expect(stories.first()).toBeInViewport();
+  }
   await expect(stories.nth(4)).toContainText("plant update 4");
   await expect(stories.nth(5)).toContainText("plant update 5");
   await page.getByRole("button", { name: "Show more headlines" }).click();

@@ -3,7 +3,7 @@ import "./home.css";
 
 export default function Home() {
   return (
-    <main id="main" className="shell wire">
+    <main id="main" tabIndex={-1} className="shell wire">
       <MarketFeed />
     </main>
   );

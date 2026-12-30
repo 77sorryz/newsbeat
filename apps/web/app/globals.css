@@ -6,19 +6,21 @@
 }
 :root {
   --ink: #f3f5f7;
-  --muted: #aeb8c2;
-  --line: #474e55;
+  --muted: #a3b2c2;
+  --line: #394550;
   --paper: #000;
-  --surface: #111416;
-  --warm: #29333d;
-  --accent: #ff9d00;
-  --blue: #40dfff;
-  --green: #41f56e;
+  --surface: #0d1319;
+  --warm: #122639;
+  --accent: #ffab26;
+  --blue: #48d9ff;
+  --green: #59e78b;
   --red: #ff5454;
-  --key: #ffe565;
-  --chrome: linear-gradient(#525963, #383e45 47%, #2d3239 51%, #242930);
-  --title-bar: linear-gradient(#b3221d, #9b100d 43%, #800400 55%, #710300);
-  --active: #003b93;
+  --key: #ffdc78;
+  --chrome: linear-gradient(#323e4b, #202933);
+  --labels: #111920;
+  --key-edge: #53606d;
+  --title-bar: linear-gradient(#9d261e, #7d1715);
+  --active: #0b3d79;
   --ui: Tahoma, Arial, Helvetica, sans-serif;
   --mono:
     "Bloomberg Fixed Unicode N", "Bloomberg Fixed Unicode", "Lucida Console", Consolas,
@@ -35,7 +37,7 @@
 }
 * {
   box-sizing: border-box;
-  scrollbar-color: #555 var(--surface);
+  scrollbar-color: #404e5d var(--surface);
   scrollbar-width: thin;
 }
 body {
@@ -141,16 +143,14 @@ svg {
 .site-header {
   position: relative;
   z-index: 5;
-  background: var(--chrome);
-  border-top: 1px solid #878c92;
-  border-bottom: 1px solid #070808;
-  box-shadow: 0 1px #50575e;
-  font: 13px/1 var(--ui);
+  background: linear-gradient(#202933, #111820);
+  border-bottom: 1px solid var(--line);
+  font: 14px/1 var(--ui);
 }
 .site-header .shell {
   display: flex;
   align-items: center;
-  min-height: 31px;
+  min-height: 37px;
   gap: 14px;
 }
 .site-header a:hover {
@@ -158,10 +158,10 @@ svg {
 }
 .wordmark {
   font:
-    20px/1 Arial,
+    22px/1 Arial,
     Helvetica,
     sans-serif;
-  letter-spacing: -0.8px;
+  letter-spacing: -0.75px;
   color: white;
   padding: 0 5px;
   text-shadow: 0 1px #000;
@@ -173,32 +173,41 @@ svg {
 .site-header nav {
   display: flex;
   align-self: stretch;
-  border-left: 1px solid #13181e;
+  border-left: 1px solid var(--line);
 }
 .site-header nav a {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 8px;
   padding: 0 clamp(12px, 1.15vw, 24px);
-  border-left: 1px solid #686e74;
-  border-right: 1px solid #14191f;
-  color: #fff;
-  text-shadow: 0 1px #000;
+  border-right: 1px solid var(--line);
+  color: #e0e6ec;
 }
 .site-header nav a:hover {
-  background: #565f68;
+  background: #303e4d;
 }
 .site-header nav a[aria-current] {
-  background: linear-gradient(#090c11, #10151b);
+  background: var(--paper);
   box-shadow: inset 0 -2px var(--accent);
-  border-left-color: #12161a;
   color: var(--accent);
 }
 .site-header kbd {
+  display: grid;
+  place-items: center;
+  min-width: 18px;
+  height: 19px;
+  border: 1px solid var(--key-edge);
+  background: #10161c;
+  box-shadow: 0 1px #060809;
   color: var(--key);
-  font: 13px/1 var(--mono);
+  font: 12px/1 var(--mono);
 }
-.site-header [data-key="?"] kbd {
+.site-header [aria-current] kbd {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--paper);
+}
+.site-header [data-key="?"]:not([aria-current]) kbd {
   color: var(--green);
 }
 .desk-clock {
@@ -206,8 +215,8 @@ svg {
   gap: 12px;
   margin-left: auto;
   white-space: nowrap;
-  color: #c5cbd0;
-  font: 12px/1 var(--mono);
+  color: var(--muted);
+  font: 13px/1 var(--mono);
   text-shadow: 0 1px #080808;
   text-transform: uppercase;
   font-variant-numeric: tabular-nums;
@@ -218,7 +227,7 @@ svg {
 }
 .desk-clock span + span {
   padding-left: 12px;
-  border-left: 1px solid #687078;
+  border-left: 1px solid var(--line);
 }
 .desk-clock span:last-child b {
   color: var(--key);
@@ -269,13 +278,13 @@ svg {
   display: flex;
   align-items: center;
   gap: 14px;
-  border-top: 1px solid #59616b;
+  border-top: 1px solid var(--line);
   border-bottom: 1px solid #070708;
   margin-top: auto;
   padding: 4px 8px;
   color: #c3cbd2;
   font: 12px/1.2 var(--ui);
-  background: linear-gradient(#292f35, #1b1f24);
+  background: #131b23;
 }
 .site-footer span {
   white-space: nowrap;
@@ -292,7 +301,7 @@ svg {
 }
 .site-footer a {
   padding: 0 10px;
-  border-left: 1px solid #555e68;
+  border-left: 1px solid var(--line);
   color: #e5e9ec;
 }
 .site-footer a:hover {
@@ -310,7 +319,7 @@ svg {
   color: var(--muted);
   margin: 14px 0;
 }
-@media (max-width: 980px) {
+@media (max-width: 1050px) {
   .desk-clock span:first-child,
   .site-footer p {
     display: none;
@@ -320,7 +329,8 @@ svg {
     border: 0;
   }
   .site-header nav a {
-    padding-inline: 10px;
+    padding-inline: 9px;
+    gap: 5px;
   }
   .site-header .shell {
     gap: 7px;
@@ -338,11 +348,11 @@ svg {
 @media (max-width: 720px) {
   .site-header .shell {
     gap: 0;
-    min-height: 40px;
+    min-height: 43px;
   }
   .wordmark {
-    font-size: 19px;
-    padding: 0 2px;
+    font-size: 20px;
+    padding: 0 4px;
   }
   .desk-clock {
     font-size: 11px;
@@ -354,8 +364,7 @@ svg {
     place-items: center;
     align-self: stretch;
     min-width: 50px;
-    border-left: 1px solid #767e87;
-    box-shadow: -1px 0 #161a1e;
+    border-left: 1px solid var(--line);
     font: 13px var(--ui);
     color: #fff;
   }
@@ -381,7 +390,7 @@ svg {
   .site-header nav a {
     min-height: 44px;
     background: var(--chrome);
-    border-top: 1px solid #787f86;
+    border-top: 1px solid var(--line);
     border-bottom: 1px solid #121519;
     font-size: 15px;
     gap: 9px;
@@ -399,7 +408,7 @@ svg {
   }
   .footer-links a {
     font-size: 12px;
-    padding: 10px 5px;
+    padding: 14px 5px;
     border: none;
   }
 }

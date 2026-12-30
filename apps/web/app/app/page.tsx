@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 };
 export default function AppPage() {
   return (
-    <main id="main" className="desk-main shell wire">
+    <main id="main" tabIndex={-1} className="desk-main shell wire">
       <NewsDesk />
     </main>
   );

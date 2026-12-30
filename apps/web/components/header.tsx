@@ -133,7 +133,7 @@ export default function Header() {
                 aria-label={full}
                 aria-current={active ? "page" : undefined}
               >
-                <kbd aria-hidden>{key})</kbd>
+                <kbd aria-hidden>{key}</kbd>
                 {name}
               </a>
             );
