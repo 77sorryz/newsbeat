@@ -55,9 +55,17 @@ export default function Developers() {
           ))}
         </ul>
         <p>
-          When automatic collection is enabled, Newsbeat checks sources every {REFRESH_MS / 60_000}{" "}
-          minutes. Check <code>generated_at</code> for the edition time. Stories expire 12 hours
-          after publication.
+          When automatic collection is on, Newsbeat checks a rotating set of news sources every
+          minute. Stock and AI checks run at most once every {REFRESH_MS / 60_000} minutes during US
+          trading hours. Check <code>generated_at</code> for the edition time. Stories expire 12
+          hours after publication.
+        </p>
+        <p>
+          To save bandwidth, send the last <code>X-NewsBeat-Revision</code> header value as the{" "}
+          <code>since</code> query parameter on the same feed URL. When <code>unchanged</code> is
+          true, keep your previous feed, replace <code>generated_at</code> and{" "}
+          <code>expires_at</code>, and copy <code>news_round</code> into{" "}
+          <code>coverage.news_round</code>.
         </p>
       </section>
       <section className="api-section" id="approach" aria-labelledby="approach-title">

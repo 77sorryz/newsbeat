@@ -1,7 +1,9 @@
 import { z } from "zod";
 export { STOCKS } from "./stocks.js";
 
-// One scheduled refresh plus a short allowance for collection and cache propagation.
+// RSS polling is independent of the slower price and operator windows.
+export const NEWS_INTERVAL_MS = 60_000;
+export const NEWS_FRESH_MS = 3 * NEWS_INTERVAL_MS;
 export const REFRESH_MS = 10 * 60_000;
 export const DEVELOPING_NEWS_MS = 90 * 60_000;
 export const FRESH_MS = REFRESH_MS + 2 * 60_000;

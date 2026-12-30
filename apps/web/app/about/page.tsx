@@ -192,14 +192,15 @@ export default function About() {
                 <dd>UTC</dd>
               </div>
               <div>
-                <dt>Scheduled source checks</dt>
-                <dd>Every {REFRESH_MS / 60_000} minutes</dd>
+                <dt>Scheduled news checks</dt>
+                <dd>Every minute · rotating sources</dd>
               </div>
             </dl>
             <p>
-              The open terminal follows new editions automatically. Select Live to pause or resume.
-              The green new count filters to stories first seen in the latest edition. Select a
-              scrolling headline to open it. Saved stories expire 12 hours after publication.
+              The terminal checks for new editions once a minute while the tab is visible. Use the
+              pause button to stop or resume updates. The green new count filters to stories first
+              seen in the latest edition. Select a scrolling headline to open it. Saved stories
+              expire 12 hours after publication.
             </p>
           </section>
           <section>
@@ -208,9 +209,9 @@ export default function About() {
             </h2>
             <p>
               During US trading hours, Newsbeat checks one-minute Alpaca prices for selected
-              developing stories every ten minutes. TypeSafe AI reviews a limited number of stories
-              where prices have stayed quiet. Missing or stale prices cannot qualify for an early
-              watch. These are the minimum scores for a signal.
+              developing stories every {REFRESH_MS / 60_000} minutes. TypeSafe AI reviews a limited
+              number of stories where prices have stayed quiet. Missing or stale prices cannot
+              qualify for an early watch. These are the minimum scores for a signal.
             </p>
             <dl>
               <div>

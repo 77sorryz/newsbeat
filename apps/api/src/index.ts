@@ -1,6 +1,7 @@
+import { createHash } from "node:crypto";
 import { Hono } from "hono";
-import { FRESH_MS, STOCKS, DEVELOPING_NEWS_MS } from "@rarebird/contracts";
-import { readMemory } from "./lib/blob-memory.js";
+import { FRESH_MS, NEWS_FRESH_MS, STOCKS, DEVELOPING_NEWS_MS } from "@rarebird/contracts";
+import { readMemory, readCacheUntil } from "./lib/blob-memory.js";
 import { buildFeed } from "./lib/signals.js";
 import { collectionEnabled, scoringEnabled } from "./lib/refresh.js";
 import type { Memory } from "./lib/memory.js";
@@ -57,11 +58,13 @@ export function createApi(options: { read?: () => Promise<Memory>; clock?: () =>
         symbol,
       );
       // CDN caching ends before any evidence or market-state transition in this result.
+      const newsFresh = feed.coverage.collection_enabled ? NEWS_FRESH_MS : FRESH_MS;
       const deadlines = [
+        readCacheUntil(now),
         ...(feed.coverage.price_check
           ? [Date.parse(feed.coverage.price_check.checked_at) + 12 * 3600_000]
           : []),
-        ...(feed.generated_at ? [Date.parse(feed.generated_at) + FRESH_MS] : []),
+        ...(feed.generated_at ? [Date.parse(feed.generated_at) + newsFresh] : []),
         ...feed.reports.map((r) => Date.parse(r.published_at) + 12 * 3600_000),
         ...feed.reports
           .filter((r) => r.developing_news)
@@ -84,6 +87,28 @@ export function createApi(options: { read?: () => Promise<Memory>; clock?: () =>
         "Cache-Control",
         ttl > 0 ? `public, max-age=0, s-maxage=${ttl}, must-revalidate` : "no-store",
       );
+      // Only omit the body when the caller can reconstruct the exact feed.
+      // Status transitions and same-edition price/score changes are significant.
+      const revision = createHash("sha256")
+        .update(symbol ?? "")
+        .update(
+          JSON.stringify({
+            ...feed,
+            generated_at: null,
+            expires_at: null,
+            coverage: { ...feed.coverage, news_round: 0 },
+          }),
+        )
+        .digest("hex")
+        .slice(0, 24);
+      c.header("X-NewsBeat-Revision", revision);
+      if (c.req.query("since") === revision)
+        return c.json({
+          unchanged: true,
+          generated_at: feed.generated_at,
+          expires_at: feed.expires_at,
+          news_round: feed.coverage.news_round ?? 0,
+        });
       return c.json(feed);
     } catch {
       c.header("Cache-Control", "no-store");

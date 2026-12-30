@@ -1,4 +1,4 @@
-import { FRESH_MS, REFRESH_MS, type Feed } from "@rarebird/contracts";
+import { FRESH_MS, NEWS_FRESH_MS, type Feed } from "@rarebird/contracts";
 import { Icon } from "./icons";
 
 interface WireStatusProps {
@@ -15,14 +15,27 @@ interface WireStatusProps {
   note: string;
 }
 
-function wireState({ offline, loading, failed, limited, feed, now, paused }: WireStatusProps) {
+export function wireState({
+  offline,
+  loading,
+  failed,
+  limited,
+  feed,
+  now,
+  paused,
+}: Omit<WireStatusProps, "note">) {
   if (offline) return "Offline";
   if (loading) return "Loading";
   if (failed) return limited ? "Limited" : "Delayed";
   if (!feed?.generated_at) return "No feed";
   if (feed.expires_at && Date.parse(feed.expires_at) <= now) return "Expired";
   const age = now - Date.parse(feed.generated_at);
-  if (feed.status !== "current" || age < 0 || age >= FRESH_MS || !feed.coverage.sources_ok)
+  if (
+    feed.status !== "current" ||
+    age < 0 ||
+    age >= (feed.coverage.collection_enabled ? NEWS_FRESH_MS : FRESH_MS) ||
+    !feed.coverage.sources_ok
+  )
     return "Delayed";
   if (!feed.coverage.collection_enabled) return "Manual";
   return paused ? "Paused" : "Live";
@@ -34,7 +47,7 @@ export default function WireStatus(props: WireStatusProps) {
   const scheduled = feed?.coverage.collection_enabled;
   const status = wireState(props);
   const action = paused ? "Resume automatic news updates" : "Pause automatic news updates";
-  const description = [status, at && "News edition " + at, "Every " + REFRESH_MS / 60_000 + " min"]
+  const description = [status, at && "News edition " + at, "News checks every minute"]
     .filter(Boolean)
     .join(" · ");
   const label = (

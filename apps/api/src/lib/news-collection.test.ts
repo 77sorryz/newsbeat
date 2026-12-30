@@ -1,11 +1,85 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { STOCKS } from "@rarebird/contracts";
-import { collectNews, newsPlan } from "./providers.js";
+import { collectMinuteNews, collectNews, newsPlan } from "./providers.js";
 import { EDGAR_SOURCE, EDGAR_URL } from "./providers/edgar.js";
 import { deduplicate, developing, makeReport, mappingId, screenPriorReports } from "./matching.js";
 
 const now = Date.parse("2026-12-29T22:00:00Z");
+test("the minute wire spends one public request per slot and keeps the full rotation", async () => {
+  const names = new Set<string>();
+  const publishers = new Set<string>();
+  const events = new Set<string>();
+  const calls: string[] = [];
+  for (let i = 0; i < 270; i++) {
+    const minute = now + i * 60_000;
+    const result = await collectMinuteNews(minute, async (input) => {
+      const url = new URL(String(input));
+      calls.push(url.href);
+      if (url.href === EDGAR_URL) return new Response("<feed></feed>");
+      return new Response("<rss><channel></channel></rss>");
+    });
+    assert.equal(calls.length, i + 1);
+    assert.equal(result.source_checks, 1);
+    assert.equal(result.sources_ok, 1);
+    assert.deepEqual(result.quotes, []);
+    const url = new URL(calls[i]!);
+    const slot = i % 10,
+      cycle = Math.floor(minute / 600_000);
+    const { searches, publisher } = newsPlan(cycle);
+    if ([1, 4, 7].includes(slot)) {
+      assert.equal(url.href, EDGAR_URL);
+      continue;
+    }
+    if (slot === 9 && publisher) {
+      assert.equal(url.href, publisher.url);
+      publishers.add(url.href);
+      continue;
+    }
+    assert.equal(url.hostname, "news.google.com");
+    const query = url.searchParams.get("q")!;
+    if ([0, 3, 5, 8].includes(slot)) {
+      assert.match(query, /^when:1h .*"raises guidance"/);
+      events.add(query);
+      continue;
+    }
+    const expected = slot === 9 ? searches[1]! : searches.at(slot === 2 ? -2 : -1)!;
+    assert.ok(query.startsWith("when:" + expected.hours + "h "));
+    assert.deepEqual(
+      [...query.matchAll(/"([^"]+)"/g)].map((m) => m[1]),
+      expected.keywords,
+    );
+    for (const name of expected.keywords) names.add(name);
+  }
+  assert.equal(events.size, 3);
+  assert.equal(publishers.size, 2);
+  assert.equal(names.size, new Set(STOCKS.map((s) => s.label)).size);
+});
+
+test("a failed minute is not retried and does not displace the next source", async () => {
+  const urls: string[] = [];
+  const request: typeof fetch = async (input) => {
+    urls.push(String(input));
+    if (String(input) === EDGAR_URL) return new Response("limited", { status: 429 });
+    const date = new Date(now + 60_000).toUTCString();
+    return new Response(
+      `<rss><channel><item><title>Tesla announces a battery recall</title><link>https://example.test/recall</link><source>Wire</source><pubDate>${date}</pubDate></item></channel></rss>`,
+    );
+  };
+  const failed = await collectMinuteNews(now + 60_000, request);
+  assert.deepEqual(urls, [EDGAR_URL]);
+  assert.equal(failed.sources_ok, 0);
+  assert.equal(failed.notes.length, 1);
+  const next = await collectMinuteNews(now + 120_000, request);
+  assert.equal(urls.length, 2);
+  assert.equal(next.sources_ok, 1);
+  assert.deepEqual(
+    next.reports.map((r) => r.title),
+    ["Tesla announces a battery recall"],
+  );
+  assert.equal(next.reports[0]?.first_seen_at, new Date(now + 120_000).toISOString());
+});
+
 test("27 checks cover every company search term from every starting phase", () => {
   const aliases = new Set([
     "Dow Inc",

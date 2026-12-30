@@ -1,6 +1,7 @@
 import {
   STOCKS,
   FRESH_MS,
+  NEWS_FRESH_MS,
   FeedSchema,
   useful,
   type Report,
@@ -230,7 +231,7 @@ export function buildFeed(
     expires_at: memory.generated_at ? iso(generated + RETENTION_MS) : null,
     status: !memory.generated_at
       ? "unavailable"
-      : now >= generated && now - generated < FRESH_MS
+      : now >= generated && now - generated < (flags.collection ? NEWS_FRESH_MS : FRESH_MS)
         ? "current"
         : "stale",
     coverage: {

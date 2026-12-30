@@ -3,36 +3,23 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   FeedSchema,
   FRESH_MS,
-  REFRESH_MS,
+  NEWS_FRESH_MS,
+  NEWS_INTERVAL_MS,
   DEVELOPING_NEWS_MS,
   type Feed,
 } from "@rarebird/contracts";
 import { currentQuote } from "./stock-observation";
 
-// Follow the two publishing slots, allowing the worker and the public cache to settle.
-// A visit after publication already has that version and can skip the corresponding check.
+const RETRY_MS = 10 * 60_000;
+
+// Read the shared edition near the end of each UTC minute, after publication.
+// The same read picks up any price updates. Skip a slot we have already seen.
 function nextCheck(feed: Feed, now: number) {
   if (!feed.coverage.collection_enabled) return 0;
-  const slot = now - (now % REFRESH_MS);
-  const news = slot + 90_000;
-  const prices = slot + 5 * 60_000;
+  const slot = now - (now % NEWS_INTERVAL_MS);
+  const due = slot + 50_000;
   const generated = feed.generated_at ? Date.parse(feed.generated_at) : 0;
-  if (generated < slot && now < news) return news;
-  if (
-    generated >= slot &&
-    checked(feed) < slot &&
-    now < prices &&
-    feed.reports.some((report) => now - Date.parse(report.published_at) < DEVELOPING_NEWS_MS)
-  ) {
-    const day = new Date(prices).getUTCDay();
-    const ny = new Intl.DateTimeFormat("en-GB", {
-      timeZone: "America/New_York",
-      hour: "2-digit",
-      minute: "2-digit",
-    }).format(prices);
-    if (day > 0 && day < 6 && ny >= "09:30" && ny < "16:00") return prices;
-  }
-  return news + REFRESH_MS;
+  return generated < slot && now < due ? due : due + NEWS_INTERVAL_MS;
 }
 
 function checked(feed: Feed) {
@@ -66,6 +53,7 @@ export function usePublishedFeed(
   const [refreshing, setRefreshing] = useState(false);
   const [due, setDue] = useState(0);
   const failures = useRef(0);
+  const last = useRef<{ url: string; data: Feed; revision: string | null } | null>(null);
   const wire = keepEdition && !stock;
   const read = useCallback(
     (background: boolean) => {
@@ -77,6 +65,7 @@ export function usePublishedFeed(
         setRefreshing(true);
       } else {
         setLoading(true);
+        setRefreshing(false);
         setProblem(null);
         setDue(0);
         // A manual wire refresh keeps the rows visible. Research clears on symbol changes.
@@ -94,13 +83,12 @@ export function usePublishedFeed(
       async function load() {
         let limited = false;
         let retryAt = 0;
+        const url = "/api/feed" + (stock ? "?symbol=" + encodeURIComponent(stock) : "");
+        const previous = last.current?.url === url ? last.current : null;
+        const since = background ? previous?.revision : null;
         try {
-          const response = await fetch(
-            "/api/feed" + (stock ? "?symbol=" + encodeURIComponent(stock) : ""),
-            {
-              signal: controller.signal,
-            },
-          );
+          const query = since ? (stock ? "&since=" : "?since=") + since : "";
+          const response = await fetch(url + query, { signal: controller.signal });
           if (response.status === 429) {
             limited = true;
             const retry = response.headers.get("Retry-After");
@@ -110,21 +98,46 @@ export function usePublishedFeed(
                 : Date.parse(retry) || 0;
           }
           if (!response.ok) throw new Error("feed_unavailable");
-          const data = FeedSchema.parse(await response.json());
+          const revision = response.headers.get("X-NewsBeat-Revision");
+          const value = await response.json();
+          // A compact response can only extend the exact edition requested.
+          if (value?.unchanged === true && (!since || (revision && revision !== since)))
+            throw new Error("feed_revision_mismatch");
+          const data = FeedSchema.parse(
+            value?.unchanged === true && previous
+              ? {
+                  ...previous.data,
+                  generated_at: value.generated_at,
+                  expires_at: value.expires_at,
+                  coverage: { ...previous.data.coverage, news_round: value.news_round },
+                }
+              : value,
+          );
           if (!alive) return;
           const at = Date.now();
           failures.current = 0;
-          setFeed((previous) => (wire ? latest(previous, data) : data));
+          const accepted = latest(previous?.data ?? null, data);
+          if (accepted === data) {
+            last.current = {
+              url,
+              data,
+              revision: revision && /^[a-f0-9]{24}$/.test(revision) ? revision : null,
+            };
+          }
+          setFeed(accepted);
           setLastAutomatic(background);
           setNow(at);
           setProblem(null);
-          if (wire) setDue(nextCheck(data, at));
+          setDue(nextCheck(accepted, at));
         } catch {
           if (!alive) return;
-          if (!background) setFeed(null);
+          if (!background) {
+            last.current = null;
+            setFeed(null);
+          }
           setProblem(limited ? "limited" : "unavailable");
-          if (wire) {
-            const delay = Math.min(3, ++failures.current) * REFRESH_MS;
+          if (previous?.data.coverage.collection_enabled ?? wire) {
+            const delay = Math.min(3, ++failures.current) * RETRY_MS;
             setDue(Math.max(Date.now() + delay, retryAt));
           }
         } finally {
@@ -144,6 +157,8 @@ export function usePublishedFeed(
   );
   useEffect(() => {
     if (!initialized) return;
+    last.current = null;
+    failures.current = 0;
     read(false);
     return () => active.current?.();
   }, [initialized, read]);
@@ -151,7 +166,7 @@ export function usePublishedFeed(
   // Keep the deadline while asleep, then catch up once regardless of how many
   // editions were missed. Neither typing nor local expiry starts a request.
   useEffect(() => {
-    if (!wire || !initialized) return;
+    if (!initialized) return;
     let timer: number | undefined;
     let cancel: (() => void) | undefined;
     function schedule() {
@@ -179,7 +194,7 @@ export function usePublishedFeed(
       window.removeEventListener("online", schedule);
       window.removeEventListener("offline", schedule);
     };
-  }, [wire, initialized, paused, loading, due, read]);
+  }, [initialized, paused, loading, due, read]);
   // Expire evidence locally. Page views and expiry never start inference or provider requests.
   useEffect(() => {
     if (!feed) return;
@@ -188,7 +203,12 @@ export function usePublishedFeed(
       feed.coverage.price_check
         ? new Date(Date.parse(feed.coverage.price_check.checked_at) + 12 * 3600_000).toISOString()
         : null,
-      feed.generated_at ? new Date(Date.parse(feed.generated_at) + FRESH_MS).toISOString() : null,
+      feed.generated_at
+        ? new Date(
+            Date.parse(feed.generated_at) +
+              (feed.coverage.collection_enabled ? NEWS_FRESH_MS : FRESH_MS),
+          ).toISOString()
+        : null,
       ...feed.reports.flatMap((r) => [
         ...(r.developing_news
           ? [new Date(Date.parse(r.published_at) + DEVELOPING_NEWS_MS).toISOString()]

@@ -1,6 +1,7 @@
 import { FileObjectStore } from "./file-store.js";
 import { get, put, del, BlobPreconditionFailedError } from "@vercel/blob";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
+import { NEWS_INTERVAL_MS } from "@rarebird/contracts";
 import { z } from "zod";
 import { getCache } from "@vercel/functions";
 import {
@@ -30,6 +31,8 @@ const ControlSchema = z.object({
   lease: z.object({ owner: z.string(), until: z.number() }).nullable(),
   snapshot: z.string().nullable(),
   published_bucket: z.number().default(-1),
+  signal_slot: z.number().optional(),
+  snapshot_hash: z.string().optional(),
   last_success_at: z.string().nullable(),
   attempts: z
     .array(
@@ -117,6 +120,14 @@ export class VercelObjectStore implements ObjectStore {
 export const blobConflict = (error: unknown) =>
   error instanceof BlobPreconditionFailedError ||
   (error instanceof Error && error.message === "conflict");
+// An unchanged minute may point to the same immutable payload. Only the successful
+// check time advances. Publication, discovery and price timestamps stay untouched.
+function storedEdition(text: string, lastSuccess: string | null, now: number) {
+  const memory = MemorySchema.parse(JSON.parse(text));
+  if (lastSuccess) memory.generated_at = lastSuccess;
+  return pruneMemory(memory, now);
+}
+
 export class MemoryRepository {
   constructor(
     public store: ObjectStore = defaultStore(),
@@ -146,7 +157,7 @@ export class MemoryRepository {
       if (!pointer) return emptyMemory();
       const value = PointerSchema.parse(JSON.parse(pointer.text));
       const row = await this.store.read(value.path);
-      if (row) return pruneMemory(MemorySchema.parse(JSON.parse(row.text)), this.clock());
+      if (row) return storedEdition(row.text, value.last_success_at, this.clock());
       if (Date.parse(value.last_success_at) <= this.clock() - 12 * 3600_000) return emptyMemory();
     }
     throw new Error("snapshot_unavailable");
@@ -155,7 +166,7 @@ export class MemoryRepository {
     const { value } = await this.control();
     if (!value.snapshot) return emptyMemory();
     const row = await this.store.read(value.snapshot);
-    if (row) return pruneMemory(MemorySchema.parse(JSON.parse(row.text)), this.clock());
+    if (row) return storedEdition(row.text, value.last_success_at, this.clock());
     if (Date.parse(value.last_success_at ?? "") <= this.clock() - 12 * 3600_000)
       return emptyMemory();
     throw new Error("snapshot_unavailable");
@@ -185,26 +196,37 @@ export class MemoryRepository {
     if (value.snapshot && value.last_success_at)
       await this.publishPointer(value.snapshot, value.published_bucket, value.last_success_at);
   }
-  async acquire(enrichEdition?: string): Promise<MemoryLease | null> {
+  async acquire(enrichEdition?: string, minuteNews = false): Promise<MemoryLease | null> {
     const now = this.clock(),
       current = await this.control(),
       value = current.value;
     const slot = Math.floor(now / REFRESH_MS);
-    // The second phase may only follow this slot's published news. Half-steps
-    // preserve the order of existing pointers and leave the next slot free.
+    // Keep historical ten-minute pointer ordering. Each minute now has a tenth
+    // of a slot; the intermediate step is reserved for enrichment. The separate
+    // signal fence survives subsequent news writes and failed provider requests.
+    const minute = Math.floor((now % REFRESH_MS) / NEWS_INTERVAL_MS);
+    const enriching = enrichEdition !== undefined;
     if (
-      enrichEdition !== undefined &&
-      (value.published_bucket !== slot ||
-        value.last_success_at !== enrichEdition ||
-        Math.floor(Date.parse(enrichEdition) / REFRESH_MS) !== slot)
+      enriching &&
+      (value.last_success_at !== enrichEdition ||
+        Math.floor(Date.parse(enrichEdition) / REFRESH_MS) !== slot ||
+        (value.signal_slot ?? -1) >= slot ||
+        // Old workers used .5 to reserve a price pass.
+        (value.signal_slot === undefined &&
+          value.snapshot_hash === undefined &&
+          value.bucket === slot + 0.5))
     )
       return null;
-    const bucket = enrichEdition === undefined ? slot : slot + 0.5;
+    const bucket = slot + (minuteNews || enriching ? minute / 10 : 0) + (enriching ? 0.05 : 0);
     if (value.bucket >= bucket || (value.lease && value.lease.until > now)) return null;
     const next: Control = {
       ...value,
       bucket,
-      lease: { owner: randomUUID(), until: now + 240_000 },
+      ...(enriching && { signal_slot: slot }),
+      lease: {
+        owner: randomUUID(),
+        until: now + (minuteNews ? 45_000 : enriching ? 90_000 : 240_000),
+      },
       // Small cost receipts only; no source text or historical prices in the control document.
       attempts: value.attempts.filter(
         (a) =>
@@ -219,7 +241,7 @@ export class MemoryRepository {
     };
     try {
       await this.store.write(CONTROL, JSON.stringify(next), current.etag, 2);
-      return new MemoryLease(this, next.lease!.owner);
+      return new MemoryLease(this, next.lease!.owner, now);
     } catch (error) {
       // Creation conflicts and lost acknowledgments are resolved by state, not by resending a write.
       const observed = await this.control().catch(() => null);
@@ -238,12 +260,22 @@ export class MemoryLease {
   constructor(
     private repo: MemoryRepository,
     private owner: string,
+    readonly startedAt: number,
   ) {}
   private async owned() {
     const current = await this.repo.control();
     if (current.value.lease?.owner !== this.owner || current.value.lease.until <= this.repo.clock())
       throw new Error("lease_lost");
     return current;
+  }
+  async release() {
+    const current = await this.owned();
+    await this.repo.store.write(
+      CONTROL,
+      JSON.stringify({ ...current.value, lease: null }),
+      current.etag,
+      2,
+    );
   }
   async reserve(
     hash: string,
@@ -300,8 +332,20 @@ export class MemoryLease {
     if (!parsed.generated_at || Date.parse(parsed.generated_at) > this.repo.clock())
       throw new Error("invalid_snapshot_clock");
     if (Buffer.byteLength(text) > MAX_SNAPSHOT_BYTES) throw new Error("snapshot_too_large");
-    const path = `newsbeat/core/v1/snapshots/${this.owner}.json`;
-    await this.repo.store.write(path, text, null, 1);
+    // Do not upload a half-megabyte snapshot for a heartbeat. Rotate the file
+    // at least once per ten-minute window, well within its one-day storage TTL.
+    const hash = createHash("sha256")
+      .update(JSON.stringify({ ...parsed, generated_at: null }))
+      .digest("hex");
+    const previous = current.value;
+    const reused =
+      previous.snapshot_hash === hash &&
+      previous.snapshot &&
+      Math.floor(previous.published_bucket) === Math.floor(previous.bucket)
+        ? previous.snapshot
+        : null;
+    const path = reused ?? `newsbeat/core/v1/snapshots/${this.owner}.json`;
+    if (!reused) await this.repo.store.write(path, text, null, 1);
     try {
       // Recheck ownership after upload. The conditional pointer write fences a timed-out worker.
       const latest = await this.owned();
@@ -310,6 +354,7 @@ export class MemoryLease {
         JSON.stringify({
           ...latest.value,
           snapshot: path,
+          snapshot_hash: hash,
           published_bucket: latest.value.bucket,
           last_success_at: parsed.generated_at,
           lease: null,
@@ -320,10 +365,11 @@ export class MemoryLease {
     } catch (error) {
       // Publication can have succeeded despite a network error. Do not delete the live snapshot.
       const check = await this.repo.control().catch(() => null);
-      if (check?.value.snapshot !== path) {
+      if (check?.value.snapshot !== path || check.value.published_bucket !== current.value.bucket) {
         // Unknown publication outcome: leave the provisional file for TTL cleanup.
         // Deleting it after a failed status read could delete the committed snapshot.
-        if (check) await this.repo.store.remove(path).catch(() => {});
+        if (check && !reused && check.value.snapshot !== path)
+          await this.repo.store.remove(path).catch(() => {});
         throw error;
       }
     }
@@ -374,12 +420,17 @@ export function blobConfigured(env: Record<string, string | undefined> = process
   );
 }
 
+// Align the worker, regional and CDN reads. No layer can extend a previous
+// cache window beyond :15 or :45, ahead of the terminal check at :50.
+export const readCacheUntil = (now: number) => now + 30_000 - ((now + 15_000) % 30_000);
 let cached: { until: number; task: Promise<Memory> } | undefined;
 /** Read coalescing is an optimization, never a lock, ledger or source of truth. */
 export async function readMemory(): Promise<Memory> {
   const now = Date.now();
   if (process.env.VERCEL_ENV && !blobConfigured()) return emptyMemory();
   if (!cached || cached.until <= now) {
+    const until = readCacheUntil(now);
+    const key = "memory:" + until;
     const task = (async () => {
       // Regional read-through cache. Eviction or cache failure only costs a Blob read; it cannot start a collector.
       let regional: ReturnType<typeof getCache> | null = null;
@@ -389,16 +440,16 @@ export async function readMemory(): Promise<Memory> {
       } catch {
         /* Blob remains authoritative. */
       }
-      const entry = await regional?.get("memory").catch(() => null);
+      const entry = await regional?.get(key).catch(() => null);
       if (entry) {
         const parsed = MemorySchema.safeParse(entry);
         if (parsed.success) return parsed.data;
       }
       const memory = await new MemoryRepository().read();
-      if (memory.generated_at) await regional?.set("memory", memory, { ttl: 30 }).catch(() => {});
+      if (memory.generated_at) await regional?.set(key, memory, { ttl: 30 }).catch(() => {});
       return memory;
     })();
-    cached = { until: now + 30_000, task };
+    cached = { until, task };
     task.catch(() => {
       if (cached?.task === task) cached = undefined;
     });

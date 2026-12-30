@@ -7,7 +7,8 @@ import HeadlineTape from "./headline-tape";
 import { Icon } from "./icons";
 import { currentQuote, price, quoteIndex } from "./stock-observation";
 import { usePublishedFeed } from "./use-published-feed";
-import { FRESH_MS, REFRESH_MS, STOCKS, type Feed, type Signal } from "@rarebird/contracts";
+import { wireState } from "./wire-status";
+import { STOCKS, type Feed, type Signal } from "@rarebird/contracts";
 import { companies } from "@/lib/report-companies";
 
 const label = { developing: "Developing", market_move: "Measured move", news_watch: "News watch" };
@@ -113,7 +114,8 @@ export default function NewsDesk() {
     setInitialized(true);
     return () => searchController.current?.abort();
   }, []);
-  const { feed, loading, failed, now, refresh, available } = usePublishedFeed(stock, initialized);
+  const wire = usePublishedFeed(stock, initialized);
+  const { feed, loading, failed, now, refresh, available } = wire;
   const scopedQuote = stock
     ? [...quoteIndex(feed?.quotes ?? [], available, now).values()].find((q) => q.symbol === stock)
     : null;
@@ -123,7 +125,7 @@ export default function NewsDesk() {
     [feed, now],
   );
   const hasScores = reports.some((r) => Object.keys(r.scores).length > 0);
-  const reportingOnly = !loading && !failed && reports.length > 0 && !available.length;
+  const reportingOnly = !loading && reports.length > 0 && !available.length;
   const publishers = useMemo(
     () => (reportingOnly ? groupPublishers(reports) : []),
     [reportingOnly, reports],
@@ -162,10 +164,9 @@ export default function NewsDesk() {
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [selected]);
-  const snapshotCurrent =
-    !!feed?.generated_at &&
-    Date.parse(feed.generated_at) <= now &&
-    now - Date.parse(feed.generated_at) < FRESH_MS;
+  const pauseAction = wire.paused
+    ? "Resume automatic news updates"
+    : "Pause automatic news updates";
   function selectPublisher(name: string) {
     setPublisher(name);
     if (window.matchMedia("(max-width:720px)").matches) {
@@ -283,17 +284,27 @@ export default function NewsDesk() {
         </div>
         <div className="desk-status" role="status">
           <span>
-            {loading
-              ? "Reading the saved feed"
-              : failed
-                ? "Snapshot unavailable"
-                : feed?.generated_at
-                  ? `${snapshotCurrent ? "Updated" : "Last update"} · ${time(feed.generated_at)}`
-                  : "No collection published"}
+            {wireState(wire)}
+            {feed?.generated_at && (
+              <time dateTime={feed.generated_at} title={time(feed.generated_at)}>
+                {feed.generated_at.slice(11, 16)} UTC
+              </time>
+            )}
+            {feed?.coverage.collection_enabled && (
+              <button
+                type="button"
+                className="desk-refresh"
+                aria-label={pauseAction}
+                title={pauseAction}
+                onClick={wire.togglePause}
+              >
+                <Icon name={wire.paused ? "play" : "pause"} size={14} />
+              </button>
+            )}
             <button
               className="desk-refresh"
               title="Check for a newer edition"
-              disabled={loading}
+              disabled={loading || wire.refreshing || wire.offline}
               onClick={() => {
                 setSelected(null);
                 refresh();
@@ -305,9 +316,7 @@ export default function NewsDesk() {
           </span>
           {feed && (
             <span>
-              {feed.coverage.collection_enabled
-                ? `Checks every ${REFRESH_MS / 60_000} min`
-                : "Manual collection"}
+              {feed.coverage.collection_enabled ? "Checks every minute" : "Manual collection"}
               {feed.coverage.scoring_enabled ? " · AI scoring enabled" : " · AI scoring off"}
             </span>
           )}
@@ -373,7 +382,7 @@ export default function NewsDesk() {
             <div className="desk-empty">
               <h3>Loading reports…</h3>
             </div>
-          ) : failed ? (
+          ) : failed && !feed ? (
             <div className="desk-empty">
               <h3>The snapshot could not be read.</h3>
               <p>Refresh to try the saved feed again.</p>
@@ -389,7 +398,7 @@ export default function NewsDesk() {
                 {!feed?.coverage.collection_enabled
                   ? "An editor publishes each edition manually. Refresh to check for a new one."
                   : feed.coverage.scoring === "disabled"
-                    ? "AI scoring is off. Refresh to check for new headlines."
+                    ? "AI scoring is off. New headlines appear automatically."
                     : "A signal needs accepted company evidence. Missing scores or market observations are shown as gaps."}
               </p>
               <a href="/developers#example">See a sample signal →</a>

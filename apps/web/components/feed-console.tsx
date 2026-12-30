@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { REFRESH_MS, type Feed } from "@rarebird/contracts";
+import type { Feed } from "@rarebird/contracts";
 import { SITE_ORIGIN } from "@/lib/site";
 import { Icon } from "./icons";
 
@@ -38,7 +38,7 @@ function ResponsePreview({ feed }: { feed: Feed }) {
       {feed.status === "unavailable" ? (
         <p>
           {feed.coverage.collection_enabled
-            ? `Newsbeat checks sources every ${REFRESH_MS / 60_000} minutes. `
+            ? "Newsbeat checks a rotating set of sources every minute. "
             : "Collection is manual. "}
           The desk will show results once a snapshot is saved.{" "}
           <a href="#example">Explore the offline example →</a>

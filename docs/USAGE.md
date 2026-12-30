@@ -38,6 +38,7 @@ The repository is empty until a collection is published. A read returns an expli
 
 | Export                                             | Purpose                                                                                                                                   |
 | -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `collectMinuteNews(now, fetcher?)`                 | Read the one public source assigned to this UTC minute.                                                                                   |
 | `collectNews(round, now, fetcher?)`                | Read five public feeds only. Use `feed.coverage.news_round ?? 0` for the next round.                                                      |
 | `collectProviders(previous, now, fetcher?)`        | Collect bounded news, SEC filings and optional stock observations. Calling it deliberately starts provider reads.                         |
 | `matchStocks(title)`                               | Resolve company candidates from a headline.                                                                                               |

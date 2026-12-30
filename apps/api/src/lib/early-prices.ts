@@ -43,12 +43,19 @@ export function priceTargets(memory: Memory, now: number) {
     const eligible = eligibleForScoring(report, now);
     if (!lead && (!eligible || /\?|^(?:opinion|why |how |should )/i.test(report.title))) return [];
     const timelyLead = lead && eligible && age < EARLY_WINDOW;
+    // A just-discovered story is visible immediately. In a crowded batch,
+    // give scarce price slots to stories that can already have a full bar.
+    const ready =
+      Math.max(Date.parse(report.first_seen_at), Date.parse(report.published_at)) <=
+      Math.floor(now / MINUTE) * MINUTE - MINUTE;
     return report.candidates.flatMap((stockId) => {
       const symbol = stocks.get(stockId);
       const review = report.scores[stockId];
       if (!symbol || (review && !useful(review))) return [];
       const early = timelyLead && (!review || review.novelty >= 0.65);
-      const priority = early ? (review ? 0 : 1) : lead ? 2 : memory.quotes[stockId] ? 4 : 3;
+      let priority = memory.quotes[stockId] ? 5 : 4;
+      if (lead) priority = 3;
+      if (early) priority = !ready ? 2 : review ? 0 : 1;
       return [{ report, stockId, symbol, early, priority }];
     });
   });
@@ -63,7 +70,7 @@ export function priceTargets(memory: Memory, now: number) {
     // All qualifying issuers compete for the full batch. Cap incidental
     // transfer on long windows when filling the last slots with quotes only.
     const budget =
-      job.priority <= 2
+      job.priority <= 3
         ? MAX_PRICE_SYMBOLS
         : Math.min(MAX_PRICE_SYMBOLS, Math.max(24, Math.floor(1440 / minutes)));
     if (selected.size >= budget && !selected.has(job.symbol)) return false;

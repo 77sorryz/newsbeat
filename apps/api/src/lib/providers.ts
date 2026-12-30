@@ -1,4 +1,4 @@
-import { STOCKS, type Quote, type Report } from "@rarebird/contracts";
+import { NEWS_INTERVAL_MS, STOCKS, type Quote, type Report } from "@rarebird/contracts";
 import { boundedFetch } from "./bounded-fetch.js";
 import { iso, type Memory } from "./memory.js";
 import {
@@ -76,7 +76,6 @@ export function parseStockSnapshot(
     ];
   });
 }
-// Rotate on a published collection, so missed time slots never skip a company.
 // Different share classes can share the same search term.
 const labels = new Map(STOCKS.map((s) => [s.ticker, s.label]));
 const frequent = [
@@ -117,8 +116,8 @@ const companies = [...new Set(labels.values())].filter((name) => !frequent.inclu
 function rotate(names: string[], round: number, size: number) {
   return Array.from({ length: size }, (_, i) => names[(round * size + i) % names.length]!);
 }
-// Check urgent catalysts every round. Give other announcements two searches
-// per half hour without the generic NYSE/NASDAQ terms that also match recaps.
+// Check urgent catalysts on every event search. Most searches omit the generic
+// NYSE/NASDAQ terms that also match recaps.
 const recurringEvents = [
   "SEC filing",
   "raises guidance",
@@ -161,18 +160,56 @@ const eventTerms = [
 const companyTerms = (names: string[]) => names.map(companySearchTerm);
 const regularIds = new Set(STOCKS.filter((s) => !frequent.includes(s.label)).map((s) => s.beat_id));
 
-export function newsPlan(round: number) {
+const eventSearch = (round: number) => ({
+  keywords: [...recurringEvents, ...eventTerms[round % eventTerms.length]!],
+  hours: 1,
+});
+const issuerSearch = (group: number) => ({
+  keywords: companyTerms(rotate(companies, group, 28)),
+  hours: 5,
+});
+
+function rotatingSource(round: number) {
   const phase = round % 3;
   const publisher = phase === 0 ? MARKET_FEEDS[Math.floor(round / 3) % MARKET_FEEDS.length]! : null;
-  const searches = [{ keywords: [...recurringEvents, ...eventTerms[phase]!], hours: 1 }];
   // Keep the 32 busiest names out of five-hour result sets, where they
   // compete with smaller issuers. Both halves get a fresh check every 30 min.
-  if (!publisher)
-    searches.push({ keywords: companyTerms(rotate(frequent, phase - 1, 16)), hours: 1 });
-  // Two backfill groups every round preserve 168 regular names per half hour.
-  for (const offset of [0, 1])
-    searches.push({ keywords: companyTerms(rotate(companies, 2 * round + offset, 28)), hours: 5 });
+  const searches = publisher
+    ? []
+    : [{ keywords: companyTerms(rotate(frequent, phase - 1, 16)), hours: 1 }];
   return { searches, publisher };
+}
+
+export function newsPlan(round: number) {
+  const { searches, publisher } = rotatingSource(round);
+  return {
+    searches: [
+      eventSearch(round),
+      ...searches,
+      issuerSearch(2 * round),
+      issuerSearch(2 * round + 1),
+    ],
+    publisher,
+  };
+}
+
+// One public check per UTC minute. A failed provider cannot stall other
+// sources, and a delayed worker never tries to replay missed requests.
+function minutePlan(now: number) {
+  const minute = Math.floor(now / NEWS_INTERVAL_MS);
+  const cycle = Math.floor(minute / 10);
+  const slot = minute % 10;
+  if (slot === 9) return { ...rotatingSource(cycle), edgar: false };
+  if (slot === 1 || slot === 4 || slot === 7) return { searches: [], publisher: null, edgar: true };
+  const search =
+    slot === 2 || slot === 6
+      ? issuerSearch(2 * cycle + Number(slot === 6))
+      : eventSearch(4 * cycle + [0, 3, 5, 8].indexOf(slot));
+  return { searches: [search], publisher: null, edgar: false };
+}
+
+export function collectMinuteNews(now: number, fetcher: typeof fetch = fetch): Promise<Collection> {
+  return collectPlan(minutePlan(now), now, fetcher);
 }
 
 // Public feeds only, even when stock provider credentials exist.
@@ -181,8 +218,15 @@ export async function collectNews(
   now: number,
   fetcher: typeof fetch = fetch,
 ): Promise<Collection> {
+  return collectPlan({ ...newsPlan(round), edgar: true }, now, fetcher);
+}
+
+async function collectPlan(
+  { searches, publisher, edgar }: ReturnType<typeof newsPlan> & { edgar: boolean },
+  now: number,
+  fetcher: typeof fetch,
+): Promise<Collection> {
   const request = boundedFetch(fetcher, AbortSignal.timeout(45_000));
-  const { searches, publisher } = newsPlan(round);
   const tasks: Array<() => Promise<Report[]>> = searches.map(({ keywords, hours }) => async () => {
     const articles = await searchGoogleNews(
       keywords,
@@ -214,12 +258,13 @@ export async function collectNews(
     if (!response.ok) throw new Error("news_source_unavailable");
     return response.text();
   }
-  tasks.push(async () =>
-    parseFilings(await readXml(EDGAR_URL)).flatMap((a) => {
-      const row = makeReport(a.title, a.url, a.publisher, a.published_at, now);
-      return row ? [row] : [];
-    }),
-  );
+  if (edgar)
+    tasks.push(async () =>
+      parseFilings(await readXml(EDGAR_URL)).flatMap((a) => {
+        const row = makeReport(a.title, a.url, a.publisher, a.published_at, now);
+        return row ? [row] : [];
+      }),
+    );
   if (publisher)
     tasks.push(async () => {
       const xml = await readXml(publisher.url);
@@ -240,7 +285,11 @@ export async function collectNews(
   const notes: string[] = [];
   const sources_ok = results.filter((r) => r.status === "fulfilled").length;
   if (sources_ok < tasks.length)
-    notes.push(`${tasks.length - sources_ok} news sources were unavailable in this collection.`);
+    notes.push(
+      tasks.length === 1
+        ? "The scheduled news source was unavailable."
+        : `${tasks.length - sources_ok} news sources were unavailable in this collection.`,
+    );
   return { reports, quotes: [], source_checks: tasks.length, sources_ok, notes };
 }
 export async function collectProviders(

@@ -2,8 +2,8 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
-  FRESH_MS,
-  REFRESH_MS,
+  NEWS_FRESH_MS,
+  NEWS_INTERVAL_MS,
   STOCKS,
   type Report,
   type Quote,
@@ -689,7 +689,7 @@ export default function MarketFeed() {
     feed?.coverage.collection_enabled &&
     feed.status === "current" &&
     at <= now &&
-    now - at < FRESH_MS;
+    now - at < NEWS_FRESH_MS;
   // Discovery time belongs to the grouped story, even when viewing another publisher.
   const justIn = useMemo(
     () => new Set(reports.filter((r) => r.first_seen_at === collected).map((r) => r.id)),
@@ -1196,7 +1196,7 @@ export default function MarketFeed() {
                       : "Check your connection and try the published feed again."
                     : !reports.length
                       ? coverage?.collection_enabled
-                        ? "News updates every " + REFRESH_MS / 60_000 + " minutes."
+                        ? "Newsbeat checks for new stories every minute."
                         : "Waiting for the next edition."
                       : "Bookmark a headline to keep it here until it expires."}
                 </p>
@@ -1296,7 +1296,7 @@ export default function MarketFeed() {
                 </>
               )}
               {coverage.collection_enabled
-                ? REFRESH_MS / 60_000 + " min updates"
+                ? NEWS_INTERVAL_MS / 60_000 + " min updates"
                 : "Manual updates"}{" "}
               · 12h
             </>

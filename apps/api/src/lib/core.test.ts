@@ -1,7 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { STOCKS, FeedSchema, type Judgment } from "@rarebird/contracts";
+import {
+  NEWS_INTERVAL_MS,
+  NEWS_FRESH_MS,
+  STOCKS,
+  FeedSchema,
+  type Judgment,
+} from "@rarebird/contracts";
 import { createApi } from "../index.js";
 import { emptyMemory, iso, pruneMemory, RETENTION_MS, REFRESH_MS, type Memory } from "./memory.js";
 import { matchStocks, makeReport, deduplicate } from "./matching.js";
@@ -426,7 +432,7 @@ test("collection is disabled by default regardless of legacy pipeline flags", as
   }
 });
 
-test("scheduled checks use one public-only batch per ten minutes and recover after an outage", async () => {
+test("scheduled checks rotate one public source per UTC minute and recover after an outage", async () => {
   let now = NOW,
     down = false;
   const store = new TestStore();
@@ -451,27 +457,43 @@ test("scheduled checks use one public-only batch per ten minutes and recover aft
     scored_matches: 0,
     scoring: "disabled",
   });
-  now += 599_999;
+  const firstPath = (await repo.control()).value.snapshot;
+  assert.equal(NEWS_INTERVAL_MS, 60_000);
+  now += NEWS_INTERVAL_MS - 1;
   assert.equal((await run()).status, "already_checked");
-  assert.equal(calls.length, 5);
+  assert.equal(calls.length, 1);
   now++;
   assert.equal((await run()).status, "published");
-  assert.equal(calls.length, 10);
-  assert.notEqual(calls[1], calls[6]);
+  assert.equal(calls.length, 2);
+  assert.notEqual(calls[0], calls[1]);
+  assert.equal((await repo.control()).value.snapshot, firstPath);
+  assert.equal((await repo.workingRead()).generated_at, iso(now));
   const prior = await repo.read();
   assert.equal(prior.reports[0]?.first_seen_at, iso(NOW));
-  assert.equal(prior.coverage.news_round, 2);
+  assert.equal(prior.generated_at, iso(now));
+  assert.equal(prior.coverage.news_round, 1);
+  assert.equal(prior.coverage.news_requests, 1);
+  assert.equal(prior.coverage.news_sources, 1);
   down = true;
-  now += REFRESH_MS;
+  now += NEWS_INTERVAL_MS;
   await assert.rejects(run(), /news_sources_unavailable/);
   assert.equal((await run()).status, "already_checked");
   assert.deepEqual(await repo.read(), prior);
-  assert.equal(buildFeed(prior, now + 120_000).status, "stale");
+  assert.equal((await repo.control()).value.lease, null);
+  const flags = { collection: true, scoring: false };
+  assert.equal(NEWS_FRESH_MS, 180_000);
+  assert.equal(buildFeed(prior, now + 119_999, flags).status, "current");
+  assert.equal(buildFeed(prior, now + 120_000, flags).status, "stale");
   down = false;
-  now += REFRESH_MS;
+  now += NEWS_INTERVAL_MS;
   assert.equal((await run()).status, "published");
-  assert.equal((await repo.read()).coverage.news_round, 3);
-  assert.equal(calls.length, 20);
+  assert.equal((await repo.read()).coverage.news_round, 1);
+  assert.equal(calls.length, 4);
+  now = NOW + REFRESH_MS;
+  assert.equal((await run()).status, "published");
+  assert.equal((await repo.read()).coverage.news_round, 2);
+  assert.notEqual((await repo.control()).value.snapshot, firstPath);
+  assert.equal(calls.length, 5);
   assert.equal(store.rows.size, 3);
   assert.ok(
     calls.every((url) =>
@@ -644,7 +666,12 @@ test("signal phase enriches the published story once, preserves the edition, and
     assert.equal(buildFeed(changed, repo.clock()).signals[0]?.kind, "news_watch");
   }
   assert.equal(buildFeed(memory, repo.clock() + 12 * 60000).signals[0]?.kind, "news_watch");
-  advance(7 * 60000);
+  advance(NEWS_INTERVAL_MS);
+  await refreshNewsOnly(repo, async () => new Response("<rss><channel></channel></rss>"));
+  assert.equal((await repo.read()).generated_at, iso(repo.clock()));
+  assert.equal((await refreshSignals(repo, limits, dependencies)).status, "already_checked");
+  assert.equal(requests, 1);
+  advance(6 * 60000);
   assert.equal((await refreshSignals(repo, limits, dependencies)).status, "no_edition");
   await refreshNewsOnly(
     repo,
@@ -782,6 +809,13 @@ test("US session hours follow DST and filtering bounds new company lookups", asy
     candidates: [s.beat_id],
   }));
   assert.equal(priceTargets(memory, repo.clock()).symbols.length, 64);
+  const waiting = memory.reports[0]!;
+  waiting.first_seen_at = iso(repo.clock() - 59_999);
+  waiting.published_at = iso(repo.clock() - 60_000);
+  const batch = priceTargets(memory, repo.clock());
+  assert.equal(batch.eligible, 80);
+  assert.equal(batch.symbols.includes(STOCKS[0]!.ticker), false);
+  assert.equal(priceTargets(memory, repo.clock() + 60_000).symbols[0], STOCKS[0]!.ticker);
   memory.reports = [{ ...report, title: "Why Apple shares jump after earnings" }];
   assert.equal(priceTargets(memory, repo.clock()).symbols.length, 0);
   memory.reports = [
@@ -916,4 +950,47 @@ test("a larger batch prioritizes developments and uses only accrued TypeSafe que
     assert.equal(feed.signals.filter((s) => s.kind === "developing").length, expected - 2);
     assert.equal(feed.quotes?.length, 63);
   }
+});
+
+test("conditional feed reads send a heartbeat only for matching content and scope", async () => {
+  const memory = fixture();
+  memory.reports[0]!.scores = {};
+  let now = NOW;
+  const api = createApi({ read: async () => memory, clock: () => now });
+  const first = await api.request("/api/feed");
+  const revision = first.headers.get("X-NewsBeat-Revision");
+  assert.match(revision!, /^[0-9a-f]{24}$/);
+  const full = await first.text();
+  FeedSchema.parse(JSON.parse(full));
+  now += NEWS_INTERVAL_MS;
+  memory.generated_at = iso(now);
+  memory.coverage.news_round = 5;
+  const url = "/api/feed?since=" + revision;
+  const compact = await api.request(url);
+  const response = await compact.text();
+  assert.ok(response.length < full.length / 2);
+  assert.deepEqual(JSON.parse(response), {
+    unchanged: true,
+    generated_at: iso(now),
+    expires_at: iso(now + RETENTION_MS),
+    news_round: 5,
+  });
+  const scoped = await api.request(url + "&symbol=AAPL");
+  assert.notEqual(scoped.headers.get("X-NewsBeat-Revision"), revision);
+  FeedSchema.parse(await scoped.json());
+  memory.quotes[apple.beat_id]!.price += 1;
+  const updated = await api.request(url);
+  assert.notEqual(updated.headers.get("X-NewsBeat-Revision"), revision);
+  assert.equal(FeedSchema.parse(await updated.json()).quotes?.[0]?.price, 201.2);
+  memory.reports = [];
+  const expired = await api.request(url);
+  assert.deepEqual(FeedSchema.parse(await expired.json()).reports, []);
+});
+test("failed minute leases expire without blocking another minute or accepting late publication", async () => {
+  let now = NOW;
+  const repo = new MemoryRepository(new TestStore(), () => now);
+  const lost = await repo.acquire(undefined, true);
+  now += NEWS_INTERVAL_MS;
+  assert.ok(await repo.acquire(undefined, true));
+  await assert.rejects(lost!.publish(fixture()), /lease_lost/);
 });

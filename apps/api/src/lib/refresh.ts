@@ -3,7 +3,7 @@ import { applyPrices, priceTargets, sessionMinute } from "./early-prices.js";
 import { REFRESH_MS, useful } from "@rarebird/contracts";
 import { blobConfigured, MemoryRepository, type MemoryLease } from "./blob-memory.js";
 import { iso, pruneMemory, type Memory } from "./memory.js";
-import { collectNews, collectProviders, type Collection } from "./providers.js";
+import { collectMinuteNews, collectProviders, type Collection } from "./providers.js";
 import {
   deduplicate,
   developing,
@@ -78,20 +78,40 @@ async function scoreBatch(
   return false;
 }
 
-export async function refreshMemory(
+type RefreshDependencies = {
+  collect?: (previous: Memory, now: number) => Promise<Collection>;
+  evaluate?: Evaluate;
+};
+
+export function refreshMemory(
   repo: MemoryRepository,
   config: RefreshConfig,
-  dependencies: {
-    collect?: (previous: Memory, now: number) => Promise<Collection>;
-    evaluate?: Evaluate;
-  } = {},
+  dependencies: RefreshDependencies = {},
 ) {
-  const lease = await repo.acquire();
+  return publishCollection(repo, config, dependencies, false);
+}
+
+async function publishCollection(
+  repo: MemoryRepository,
+  config: RefreshConfig,
+  dependencies: RefreshDependencies,
+  minuteNews: boolean,
+) {
+  const lease = await repo.acquire(undefined, minuteNews);
   if (!lease) return { status: "already_checked" as const };
-  const before = await repo.workingRead(),
-    now = repo.clock();
-  const previous = pruneMemory(before, now),
-    collection = await (dependencies.collect ?? collectProviders)(previous, now);
+  const now = lease.startedAt;
+  const previous = pruneMemory(await repo.workingRead(), now);
+  const collection = await (dependencies.collect ?? collectProviders)(previous, now);
+  if (minuteNews && !collection.sources_ok) {
+    // The failed minute stays spent. Let the independent price pass use the
+    // preceding edition if it is still inside the current ten-minute window.
+    await lease.release();
+    throw new Error("news_sources_unavailable");
+  }
+  const newRound =
+    !minuteNews ||
+    !previous.generated_at ||
+    Math.floor(Date.parse(previous.generated_at) / REFRESH_MS) !== Math.floor(now / REFRESH_MS);
   const reports = deduplicate(screenPriorReports(previous.reports), collection.reports);
   const quotes = { ...previous.quotes },
     samples = { ...previous.samples };
@@ -115,7 +135,8 @@ export async function refreshMemory(
     samples,
     generated_at: iso(now),
     coverage: {
-      news_round: (previous.coverage.news_round ?? 0) + Number(collection.sources_ok > 0),
+      news_round:
+        (previous.coverage.news_round ?? 0) + Number(newRound && collection.sources_ok > 0),
       news_requests: collection.source_checks,
       news_sources: collection.sources_ok,
       stock_quotes: Object.keys(quotes).length,
@@ -168,17 +189,11 @@ const cap = (name: string, fallback: number, ceiling: number) => {
 };
 // The scheduled worker has no quote or inference path, even if credentials exist.
 export function refreshNewsOnly(repo: MemoryRepository, fetcher: typeof fetch = fetch) {
-  return refreshMemory(
+  return publishCollection(
     repo,
     { scoring: false, questionCap: 0, callCap: 0 },
-    {
-      collect: async (previous, now) => {
-        const batch = await collectNews(previous.coverage.news_round ?? 0, now, fetcher);
-        // Keep the last published timestamp on a complete upstream outage.
-        if (!batch.sources_ok) throw new Error("news_sources_unavailable");
-        return batch;
-      },
-    },
+    { collect: (_, now) => collectMinuteNews(now, fetcher) },
+    true,
   );
 }
 

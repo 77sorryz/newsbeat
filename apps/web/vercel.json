@@ -3,11 +3,11 @@
   "crons": [
     {
       "path": "/api/cron/refresh",
-      "schedule": "*/10 * * * *"
+      "schedule": "0-2,4-12,14-22,24-32,34-42,44-52,54-59 * * * *"
     },
     {
       "path": "/api/cron/signals",
-      "schedule": "3,13,23,33,43,53 13-20 * * 1-5"
+      "schedule": "3,13,23,33,43,53 * * * *"
     }
   ],
   "buildCommand": "cd ../.. && npm run build && node scripts/import-once.mjs",

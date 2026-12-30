@@ -404,7 +404,7 @@ test("pausing the live wire stops updates while prices and signals still age loc
     return route.fulfill({ json: snapshot });
   });
   await page.goto("/");
-  await expect(page.locator(".key-strip")).toContainText("10 min updates");
+  await expect(page.locator(".key-strip")).toContainText("1 min updates");
   await expect(page.locator(".snapshot")).toContainText("Live");
   await page.getByRole("button", { name: "Pause automatic news updates" }).click();
   await expect(page.locator(".snapshot")).toContainText("Paused");
@@ -413,8 +413,10 @@ test("pausing the live wire stops updates while prices and signals still age loc
   await expect(page.locator(".measured-reaction")).not.toContainText("+0.60%");
   await expect(page.locator(".board-signal")).toContainText("$200.20");
   await expect(page.locator(".story-quote")).toContainText("Observed");
-  await page.clock.fastForward(12 * 60_000 + 100);
+  await page.clock.fastForward(3 * 60_000 + 100);
   await expect(page.locator(".snapshot")).toContainText("Delayed");
+  await expect(page.locator(".story-finding b")).toContainText("Early watch");
+  await page.clock.fastForward(9 * 60_000);
   await expect(page.locator(".story-finding b")).toContainText("News watch");
   await expect(page.locator(".measured-reaction")).toHaveCount(0);
   await expect(page.locator(".wire-early")).toHaveCount(0);
@@ -440,24 +442,29 @@ test("the visible wire picks up an edition once, keeps the selected story and fi
   page,
 }) => {
   await page.clock.install({ time: NOW });
-  let reads = 0;
+  const paths: string[] = [];
+  const revision = "01ab".repeat(6);
   await page.route("**/api/**", (route) => {
-    expect(new URL(route.request().url()).pathname).toBe("/api/feed");
-    return route.fulfill({ json: scheduledEdition(reads++ ? NOW + 600000 : NOW) });
+    const url = new URL(route.request().url());
+    paths.push(url.pathname + url.search);
+    return route.fulfill({
+      headers: { "X-NewsBeat-Revision": paths.length === 1 ? revision : "b".repeat(24) },
+      json: scheduledEdition(paths.length === 1 ? NOW : NOW + 60_000),
+    });
   });
   await page.goto("/");
   const stories = page.getByRole("article");
   await expect(stories).toHaveCount(1);
   await expect(page.locator(".arrivals")).toHaveCount(0);
   await stories.first().locator("button.select-story").click();
-  await page.clock.fastForward(10 * 60_000);
-  expect(reads).toBe(1);
-  await page.clock.fastForward(91_000);
+  await page.clock.fastForward(60_000);
+  expect(paths).toEqual(["/api/feed"]);
+  await page.clock.fastForward(51_000);
   await expect(stories).toHaveCount(2);
   await expect(page.locator(".story-detail:visible")).toContainText("Apple raises guidance");
   if (page.viewportSize()!.width <= 720)
     await page.getByRole("button", { name: "Close story" }).click();
-  await expect(page.locator(".snapshot")).toContainText("12:10 UTC");
+  await expect(page.locator(".snapshot")).toContainText("12:01 UTC");
   const latest = page.locator(".arrivals");
   await expect(latest).toHaveText("1 new");
   await latest.click();
@@ -472,7 +479,58 @@ test("the visible wire picks up an edition once, keeps the selected story and fi
   await latest.click();
   await expect(stories).toHaveCount(2);
   await fits(page);
-  expect(reads).toBe(2);
+  expect(paths).toEqual(["/api/feed", "/api/feed?since=" + revision]);
+});
+
+test("ticker research follows minute editions with compact updates and keeps the selected finding", async ({
+  page,
+}) => {
+  await page.clock.install({ time: NOW });
+  const paths: string[] = [];
+  const revision = "1234567890abcdef12345678";
+  const headers = { "X-NewsBeat-Revision": revision };
+  await page.route("**/api/**", (route) => {
+    const url = new URL(route.request().url());
+    paths.push(url.pathname + url.search);
+    if (paths.length === 2) {
+      return route.fulfill({
+        headers,
+        json: {
+          unchanged: true,
+          generated_at: iso(NOW + 60_000),
+          expires_at: iso(NOW + 60_000 + RETENTION_MS),
+          news_round: 2,
+        },
+      });
+    }
+    if (paths.length === 3) return route.fulfill({ status: 429 });
+    return route.fulfill({ headers, json: url.search ? scheduledEdition(NOW) : feed() });
+  });
+  await page.goto("/app?stock=AAPL");
+  const status = page.locator(".desk-status");
+  const finding = page.getByRole("button", { name: /AAPL.*raises guidance/ });
+  await finding.click();
+  await page.clock.fastForward(111_000);
+  await expect(status).toContainText("12:01 UTC");
+  await expect(finding).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("complementary")).toContainText("Measured reaction +0.10%");
+  await page.getByRole("button", { name: "Close research view" }).click();
+  await page.getByRole("button", { name: "Pause automatic news updates" }).click();
+  await page.clock.fastForward(60_000);
+  await expect(status).toContainText("Paused");
+  const scoped = "/api/feed?symbol=AAPL";
+  const compact = scoped + "&since=" + revision;
+  expect(paths).toEqual([scoped, compact]);
+  await page.getByRole("button", { name: "Resume automatic news updates" }).click();
+  await expect(status).toContainText("Limited");
+  await expect(finding).toBeVisible();
+  await page.getByRole("button", { name: "Refresh saved snapshot" }).click();
+  await expect(status).toContainText("Live");
+  await page.getByRole("button", { name: "Show all companies" }).click();
+  await expect(status).toContainText("Manual collection");
+  await page.clock.fastForward(120_000);
+  expect(paths).toEqual([scoped, compact, compact, scoped, "/api/feed"]);
+  await fits(page);
 });
 
 test("the wire catches up once after sleep, retaining the edition on throttling", async ({
@@ -546,7 +604,7 @@ test("a same-edition price check updates the wire without a false news alert or 
   news.reports[0]!.scores = {};
   news.signals = [];
   news.quotes = [];
-  const checkedAt = iso(opening + 180_000);
+  const checkedAt = iso(opening + 60_000);
   const updated = structuredClone(news);
   updated.coverage.price_check = {
     checked_at: checkedAt,
@@ -566,7 +624,7 @@ test("a same-edition price check updates the wire without a false news alert or 
   await page.goto("/");
   const lead = page.locator(".board-signal");
   await expect(lead).toContainText("Apple raises");
-  await page.clock.fastForward(5 * 60_000 + 100);
+  await page.clock.fastForward(111_000);
   await expect(lead).toContainText("$200.20");
   await expect(page.locator(".edition-note")).toHaveCount(0);
   expect(reads).toBe(2);
@@ -577,8 +635,9 @@ test("a same-edition price check updates the wire without a false news alert or 
 });
 
 test("the feed console reads one saved snapshot only when requested", async ({ page }) => {
+  await page.clock.install({ time: NOW });
   const requests: string[] = [];
-  const snapshot = feed();
+  const snapshot = scheduledEdition(NOW);
   await page.route("**/api/**", (route) => {
     const request = route.request();
     const url = new URL(request.url());
@@ -603,6 +662,7 @@ test("the feed console reads one saved snapshot only when requested", async ({ p
   await panel.getByRole("button", { name: "Run request" }).click();
   await expect(panel).toContainText(snapshot.signals[0]!.ticker);
   await expect(panel).toContainText(snapshot.signals[0]!.headline);
+  await page.clock.fastForward(3 * 60_000);
   expect(requests).toEqual(["GET /api/feed"]);
   await fits(page);
 });
@@ -656,7 +716,7 @@ test("a news-only snapshot leads with reporting while scoring is paused", async 
   snapshot.coverage.collection_enabled = true;
   await page.route("**/api/feed**", (route) => route.fulfill({ json: snapshot }));
   await page.goto("/app");
-  await expect(page.locator(".desk-status")).toContainText("Checks every 10 min");
+  await expect(page.locator(".desk-status")).toContainText("Checks every minute");
   await expect(page.getByRole("heading", { name: "Collected reporting" })).toBeVisible();
   await expect(page.getByText("Unscored", { exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: /Apple raises guidance/ })).toHaveAttribute(
