@@ -14,7 +14,7 @@ import { matchStocks, makeReport, deduplicate } from "./matching.js";
 import { buildFeed } from "./signals.js";
 import { blobConfigured, MemoryRepository, type ObjectStore } from "./blob-memory.js";
 import { sessionMinute, priceTargets, earlyCandidate } from "./early-prices.js";
-import { refreshMemory, refreshNewsOnly, refreshSignals, runRefresh } from "./refresh.js";
+import { refreshMemory, refreshNewsOnly, refreshScheduledMinute, runRefresh } from "./refresh.js";
 import { collectProviders, parseStockSnapshot } from "./providers.js";
 import { scoringInput } from "./scoring.js";
 import type { TypeSafeUsageLedger } from "./typesafe-usage.js";
@@ -526,6 +526,17 @@ test("the web refresh is disabled outside production on Vercel", async () => {
   }
 });
 
+// All scheduled tests use a local empty news source unless intentionally overridden.
+function refreshSignals(
+  repo: MemoryRepository,
+  config: typeof limits,
+  dependencies: NonNullable<Parameters<typeof refreshScheduledMinute>[2]>,
+) {
+  return refreshScheduledMinute(repo, config, {
+    collect: async () => ({ reports: [], quotes: [], notes: [], source_checks: 1, sources_ok: 1 }),
+    ...dependencies,
+  });
+}
 const mockJudgment: NonNullable<
   NonNullable<Parameters<typeof refreshSignals>[2]>["evaluate"]
 > = async (input, ledger) => {
@@ -591,7 +602,7 @@ function minutes(now: number) {
   }));
 }
 
-test("signal phase enriches the published story once, preserves the edition, and frees the next news slot", async () => {
+test("scheduled collection and prices publish once per minute without repeating paid reviews", async () => {
   const { repo, report, advance } = await publishedEdition();
   let requests = 0;
   const dependencies = {
@@ -630,7 +641,7 @@ test("signal phase enriches the published story once, preserves the edition, and
   assert.equal(requests, 1);
   const memory = await repo.read();
   const feed = buildFeed(memory, repo.clock());
-  assert.equal(feed.generated_at, iso(edition));
+  assert.equal(feed.generated_at, iso(repo.clock()));
   assert.equal(feed.coverage.news_round, 12);
   assert.equal(feed.quotes?.[0]?.price, 100.1);
   const signal = feed.signals[0]!;
@@ -665,29 +676,27 @@ test("signal phase enriches the published story once, preserves the edition, and
     tweak(changed);
     assert.equal(buildFeed(changed, repo.clock()).signals[0]?.kind, "news_watch");
   }
-  assert.equal(buildFeed(memory, repo.clock() + 12 * 60000).signals[0]?.kind, "news_watch");
-  advance(NEWS_INTERVAL_MS);
-  await refreshNewsOnly(repo, async () => new Response("<rss><channel></channel></rss>"));
-  assert.equal((await repo.read()).generated_at, iso(repo.clock()));
-  assert.equal((await refreshSignals(repo, limits, dependencies)).status, "already_checked");
-  assert.equal(requests, 1);
-  advance(6 * 60000);
-  assert.equal((await refreshSignals(repo, limits, dependencies)).status, "no_edition");
-  await refreshNewsOnly(
-    repo,
-    async () =>
-      new Response("<rss><channel></channel></rss>", {
-        headers: { "Content-Type": "application/rss+xml" },
-      }),
-  );
-  const next = await repo.read();
-  assert.equal(next.coverage.news_round, 13);
-  assert.equal(buildFeed(next, repo.clock()).signals[0]?.kind, "developing");
-  advance(180000);
-  const second = await refreshSignals(repo, limits, dependencies);
-  assert.equal(second.price_check?.scored, 0);
+  assert.equal(buildFeed(memory, repo.clock() + 179_999).signals[0]?.kind, "developing");
+  assert.equal(buildFeed(memory, repo.clock() + 180_000).signals[0]?.kind, "news_watch");
+  for (let i = 0; i < 10; i++) {
+    advance(NEWS_INTERVAL_MS);
+    const next = await refreshSignals(repo, limits, dependencies);
+    assert.equal(next.status, "published");
+    assert.equal(next.price_check?.scored, 0);
+    assert.equal(next.price_check?.screen?.qualified, 1);
+    assert.equal(
+      (
+        await refreshNewsOnly(repo, async () => {
+          throw Error("unexpected");
+        })
+      ).status,
+      "already_checked",
+    );
+    assert.equal((await repo.read()).generated_at, iso(repo.clock()));
+  }
+  assert.equal((await repo.read()).coverage.news_round, 13);
   assert.equal((await repo.control()).value.attempts.length, 1);
-  assert.equal(requests, 2);
+  assert.equal(requests, 11);
 });
 test("no paid work on a spike and reversal, a boundary move, sparse bars, a late print, missing baseline or an outage", async () => {
   for (const scenario of [
@@ -725,7 +734,8 @@ test("no paid work on a spike and reversal, a boundary move, sparse bars, a late
               rows.splice(0, 14);
               break;
             case "noAfter":
-              rows.splice(-3);
+              rows.splice(-2);
+              rows.at(-1)!.end -= 1;
               break;
             case "outage":
               throw new Error("offline");
@@ -738,6 +748,7 @@ test("no paid work on a spike and reversal, a boundary move, sparse bars, a late
         },
       },
     );
+    assert.equal(run.status, "published");
     assert.equal(evaluations, 0, scenario);
     assert.equal(run.price_check?.quiet, scenario === "noBudget" ? 1 : 0, scenario);
     const counts = run.price_check!.screen!;
@@ -775,6 +786,7 @@ test("a failed reservation stays spent and the news remains readable", async () 
       throw new Error("timeout after sending");
     },
   });
+  assert.equal(run.status, "published");
   assert.equal(run.price_check?.status, "scoring_failed");
   const memory = await repo.read();
   assert.deepEqual(memory.reports[0]?.scores, {});
@@ -858,7 +870,7 @@ test("low identity is hidden on reads and a low novelty review retires developin
   assert.equal(report.candidates.length, 2);
 });
 
-test("price-only stories use a four-minute window and cannot displace a timely catalyst", async () => {
+test("routine stories never consume stock slots or a longer lookback", async () => {
   const { report, repo } = await publishedEdition();
   const memory = emptyMemory();
   memory.reports = STOCKS.filter((s) => s.ticker !== "AAPL")
@@ -873,7 +885,7 @@ test("price-only stories use a four-minute window and cannot displace a timely c
   const initial = priceTargets(memory, repo.clock());
   assert.equal(initial.eligible, 0);
   assert.equal(initial.minutes, 4);
-  assert.equal(initial.symbols.length, 64);
+  assert.equal(initial.symbols.length, 0);
   memory.reports.push(report);
   const next = priceTargets(memory, repo.clock());
   assert.equal(next.eligible, 1);
@@ -883,7 +895,7 @@ test("price-only stories use a four-minute window and cannot displace a timely c
   const oldest = priceTargets(memory, repo.clock());
   assert.equal(oldest.minutes, 64);
   assert.equal(oldest.symbols[0], "AAPL");
-  assert.equal(oldest.symbols.length, 24);
+  assert.equal(oldest.symbols.length, 1);
 });
 test("a larger batch prioritizes developments and uses only accrued TypeSafe questions", async () => {
   for (const hour of [0, 1, 5]) {
@@ -896,6 +908,7 @@ test("a larger batch prioritizes developments and uses only accrued TypeSafe que
     memory.reports = STOCKS.slice(0, 80).map((s, i) => ({
       ...base,
       id: "r" + i,
+      url: "https://example.test/issuer/" + i,
       title: s.label + " raises guidance",
       candidates: [s.beat_id],
       scores: {},
@@ -921,6 +934,7 @@ test("a larger batch prioritizes developments and uses only accrued TypeSafe que
         return output;
       },
     });
+    assert.equal(run.status, "published");
     const check = run.price_check!;
     const expected = hour === 0 ? 2 : 4;
     assert.equal(stockCalls, 1);
@@ -989,8 +1003,225 @@ test("conditional feed reads send a heartbeat only for matching content and scop
 test("failed minute leases expire without blocking another minute or accepting late publication", async () => {
   let now = NOW;
   const repo = new MemoryRepository(new TestStore(), () => now);
-  const lost = await repo.acquire(undefined, true);
+  const lost = await repo.acquire("minute");
   now += NEWS_INTERVAL_MS;
-  assert.ok(await repo.acquire(undefined, true));
+  assert.ok(await repo.acquire("minute"));
   await assert.rejects(lost!.publish(fixture()), /lease_lost/);
+});
+
+test("one minute reservation handles simultaneous news and price checks, including a failed quote", async () => {
+  const { repo, advance } = await publishedEdition();
+  let requests = 0;
+  let collections = 0;
+  const run = () =>
+    refreshSignals(repo, limits, {
+      collect: async () => {
+        collections++;
+        return { reports: [], quotes: [], notes: [], source_checks: 1, sources_ok: 1 };
+      },
+      bars: async () => {
+        requests++;
+        throw Error("offline");
+      },
+    });
+  const result = await Promise.all([run(), run()]);
+  assert.deepEqual(result.map((r) => r.status).sort(), ["already_checked", "published"]);
+  assert.equal(requests, 1);
+  assert.equal(collections, 1);
+  assert.equal((await repo.read()).coverage.price_check?.status, "unavailable");
+  assert.equal((await repo.read()).generated_at, iso(repo.clock()));
+  advance(60_000);
+  assert.equal((await run()).status, "published");
+  assert.equal(requests, 2);
+  assert.equal(collections, 2);
+});
+
+test("no stock or model requests for recaps, rejected matches, expired leads, weekends or after hours", async () => {
+  const { report } = await publishedEdition();
+  for (const [stamp, story] of [
+    [edition, { ...report, title: "Apple earnings recap" }],
+    [edition, { ...report, scores: { [apple.beat_id]: { ...judgment, novelty: 0.31 } } }],
+    [edition, { ...report, published_at: iso(edition - 3600_000) }],
+    [Date.parse("2026-12-30T21:00Z"), report],
+    [Date.parse("2027-01-02T15:40Z"), report],
+  ] as const) {
+    const repo = new MemoryRepository(new TestStore(), () => stamp);
+    let stocks = 0,
+      models = 0;
+    const run = await refreshSignals(repo, limits, {
+      collect: async () => ({
+        reports: [
+          {
+            ...story,
+            first_seen_at: iso(stamp),
+            published_at: iso(stamp - (edition - Date.parse(story.published_at))),
+          },
+        ],
+        quotes: [],
+        notes: [],
+        source_checks: 1,
+        sources_ok: 1,
+      }),
+      bars: async () => {
+        stocks++;
+        return new Map();
+      },
+      evaluate: async () => {
+        models++;
+        throw Error("unexpected");
+      },
+    });
+    assert.equal(run.status, "published");
+    assert.equal((await repo.read()).generated_at, iso(stamp));
+    assert.equal(stocks, 0);
+    assert.equal(models, 0);
+  }
+  const memory = emptyMemory();
+  const msft = STOCKS.find((s) => s.ticker === "MSFT")!;
+  memory.reports = [
+    {
+      ...report,
+      candidates: [apple.beat_id, msft.beat_id],
+      scores: { [msft.beat_id]: { ...judgment, novelty: 0.5 } },
+    },
+    { ...report, id: "different" },
+  ];
+  assert.deepEqual(priceTargets(memory, edition).symbols, ["AAPL"]);
+});
+
+test("a new story gets an immediate quote, a completed minute before review, then a short overlap", async () => {
+  let now = edition + 28_000;
+  const repo = new MemoryRepository(new TestStore(), () => now);
+  const { report } = await publishedEdition();
+  report.first_seen_at = iso(now);
+  let models = 0;
+  const windows: number[] = [];
+  const run = () =>
+    refreshSignals(repo, limits, {
+      collect: async () => ({
+        reports: [report],
+        quotes: [],
+        notes: [],
+        source_checks: 1,
+        sources_ok: 1,
+      }),
+      bars: async (symbols, at, _feed, _fetch, lookback) => {
+        assert.deepEqual(symbols, ["AAPL"]);
+        windows.push(lookback!);
+        return new Map([["AAPL", minutes(Math.floor(at / 60_000) * 60_000).slice(-lookback!)]]);
+      },
+      evaluate: async (input, ledger) => {
+        models++;
+        return mockJudgment(input, ledger);
+      },
+    });
+  for (let n = 0; n < 4; n++) {
+    const response = await run();
+    assert.equal(response.status, "published");
+    assert.equal(response.price_check?.received, 1);
+    assert.equal(response.price_check?.screen?.waiting, n < 2 ? 1 : 0);
+    assert.equal(response.price_check?.screen?.qualified, n >= 2 ? 1 : 0);
+    assert.equal(models, n < 2 ? 0 : 1);
+    now += 60_000;
+  }
+  assert.deepEqual(windows, [4, 4, 11, 4]);
+  const memory = await repo.read();
+  assert.equal(memory.price_checks![0]!.baseline_at, report.published_at);
+  assert.equal(memory.reports[0]?.first_seen_at, iso(edition + 28_000));
+  assert.equal((await repo.control()).value.attempts.length, 1);
+});
+
+test("incremental prices retain the full range and retire the specific story after a corrected spike", async () => {
+  const { repo, advance, report } = await publishedEdition();
+  let count = 0;
+  const run = () =>
+    refreshSignals(repo, limits, {
+      bars: async (_, at, _feed, _fetch, lookback) => {
+        count++;
+        const series = minutes(at).slice(-lookback!);
+        if (count === 1) series[5]!.low = 99.7;
+        if (count === 3) series.at(-2)!.high = 101;
+        return new Map([["AAPL", series]]);
+      },
+      evaluate: mockJudgment,
+    });
+  for (const peak of [0.3, 0.3, 1]) {
+    await run();
+    const memory = await repo.read();
+    assert.equal(memory.price_checks?.[0]?.peak_abs_percent, peak);
+    assert.equal(
+      buildFeed(memory, repo.clock()).signals[0]?.kind,
+      peak === 1 ? "news_watch" : "developing",
+    );
+    advance(60_000);
+  }
+  await run();
+  assert.equal(count, 3);
+  const memory = await repo.read();
+  assert.deepEqual(priceTargets(memory, repo.clock()).symbols, []);
+  memory.reports.push({
+    ...report,
+    id: "new-development",
+    published_at: iso(repo.clock() - 240_000),
+  });
+  const newLead = priceTargets(memory, repo.clock());
+  assert.deepEqual(newLead.symbols, ["AAPL"]);
+  assert.equal(newLead.jobs[0]?.prior, undefined);
+});
+
+test("an outage breaks the incremental comparison until the whole baseline is available again", async () => {
+  const { repo, advance } = await publishedEdition();
+  const windows: number[] = [];
+  const run = () =>
+    refreshSignals(repo, limits, {
+      bars: async (_, at, _feed, _fetch, lookback) => {
+        windows.push(lookback!);
+        if (windows.length === 2) throw Error("offline");
+        return new Map([["AAPL", minutes(at).slice(-lookback!)]]);
+      },
+      evaluate: mockJudgment,
+    });
+  await run();
+  const active = await repo.read();
+  assert.equal(priceTargets(active, repo.clock() + 60_000, "sip").jobs[0]?.prior, undefined);
+  assert.equal(priceTargets(active, repo.clock() + 240_000).jobs[0]?.prior, undefined);
+  advance(60_000);
+  await run();
+  const failed = await repo.read();
+  assert.deepEqual(failed.price_checks, []);
+  assert.equal(buildFeed(failed, repo.clock()).signals[0]?.kind, "news_watch");
+  advance(60_000);
+  await run();
+  assert.deepEqual(windows, [11, 4, 13]);
+  assert.equal(buildFeed(await repo.read(), repo.clock()).signals[0]?.kind, "developing");
+});
+
+test("a failed news minute can recheck recent evidence without resetting news freshness", async () => {
+  const { repo, advance } = await publishedEdition();
+  let prices = 0;
+  const bars = async (_: string[], at: number) => {
+    prices++;
+    return new Map([["AAPL", minutes(at)]]);
+  };
+  await refreshSignals(repo, limits, { bars, evaluate: mockJudgment });
+  const lastNews = iso(repo.clock());
+  for (let i = 1; i <= 3; i++) {
+    advance(60_000);
+    const run = () =>
+      refreshSignals(repo, limits, {
+        collect: async () => ({
+          reports: [],
+          quotes: [],
+          notes: [],
+          source_checks: 1,
+          sources_ok: 0,
+        }),
+        bars,
+        evaluate: mockJudgment,
+      });
+    await assert.rejects(run(), /news_sources_unavailable/);
+    assert.equal((await run()).status, "already_checked");
+    assert.equal((await repo.read()).generated_at, lastNews);
+    assert.equal(prices, Math.min(i + 1, 3));
+  }
 });

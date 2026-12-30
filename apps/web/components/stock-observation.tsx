@@ -1,4 +1,4 @@
-import { FRESH_MS, type Quote, type Report, type Signal } from "@rarebird/contracts";
+import { quoteFreshMs, type Quote, type Report, type Signal } from "@rarebird/contracts";
 import { companies } from "@/lib/report-companies";
 
 const usd = new Intl.NumberFormat("en-US", {
@@ -10,7 +10,7 @@ export const price = (quote: Quote) => usd.format(quote.price);
 export const reaction = (value: number) => (value > 0 ? "+" : "") + value.toFixed(2) + "%";
 export const currentQuote = (q: Quote, now: number) => {
   const age = now - Date.parse(q.observed_at);
-  return age >= 0 && age < FRESH_MS && q.kind !== "daily_close";
+  return age >= 0 && age < quoteFreshMs(q) && q.kind !== "daily_close";
 };
 
 export function quoteIndex(quotes: Quote[], signals: Signal[], now: number) {

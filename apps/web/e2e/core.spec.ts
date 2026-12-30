@@ -413,10 +413,10 @@ test("pausing the live wire stops updates while prices and signals still age loc
   await expect(page.locator(".measured-reaction")).not.toContainText("+0.60%");
   await expect(page.locator(".board-signal")).toContainText("$200.20");
   await expect(page.locator(".story-quote")).toContainText("Observed");
-  await page.clock.fastForward(3 * 60_000 + 100);
-  await expect(page.locator(".snapshot")).toContainText("Delayed");
+  await page.clock.fastForward(2 * 60_000);
   await expect(page.locator(".story-finding b")).toContainText("Early watch");
-  await page.clock.fastForward(9 * 60_000);
+  await page.clock.fastForward(60_000 + 100);
+  await expect(page.locator(".snapshot")).toContainText("Delayed");
   await expect(page.locator(".story-finding b")).toContainText("News watch");
   await expect(page.locator(".measured-reaction")).toHaveCount(0);
   await expect(page.locator(".wire-early")).toHaveCount(0);

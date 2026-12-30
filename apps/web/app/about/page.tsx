@@ -1,4 +1,4 @@
-import { FRESH_MS, REFRESH_MS } from "@rarebird/contracts";
+import { MINUTE_QUOTE_FRESH_MS } from "@rarebird/contracts";
 import type { Metadata } from "next";
 import { Icon } from "@/components/icons";
 import "./about.css";
@@ -118,12 +118,15 @@ export default function About() {
             <dl>
               <div>
                 <dt>Baseline</dt>
-                <dd>The last available quote in the 30 minutes up to publication.</dd>
+                <dd>
+                  The last one-minute close at or before publication, up to three minutes earlier.
+                </dd>
               </div>
               <div>
                 <dt>Follow-up</dt>
                 <dd>
-                  A quote taken at or after discovery, no more than {FRESH_MS / 60_000} minutes old.
+                  An early watch needs a full minute of trading after discovery. The latest close
+                  must be less than {MINUTE_QUOTE_FRESH_MS / 60_000} minutes old.
                 </dd>
               </div>
               <div>
@@ -208,10 +211,11 @@ export default function About() {
               <span aria-hidden>06 /</span> Evidence checks
             </h2>
             <p>
-              During US trading hours, Newsbeat checks one-minute Alpaca prices for selected
-              developing stories every {REFRESH_MS / 60_000} minutes. TypeSafe AI reviews a limited
-              number of stories where prices have stayed quiet. Missing or stale prices cannot
-              qualify for an early watch. These are the minimum scores for a signal.
+              On weekdays from 9:30 a.m. to 4 p.m. New York time, Newsbeat checks prices every
+              minute for stocks with qualifying developments from the past hour. One Alpaca request
+              covers the selected stocks. If none qualify, Newsbeat skips the request. TypeSafe AI
+              reviews a limited number of stories where prices stayed quiet. These are the minimum
+              scores for a signal.
             </p>
             <dl>
               <div>

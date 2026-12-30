@@ -1,6 +1,12 @@
 import { createHash } from "node:crypto";
 import { Hono } from "hono";
-import { FRESH_MS, NEWS_FRESH_MS, STOCKS, DEVELOPING_NEWS_MS } from "@rarebird/contracts";
+import {
+  quoteFreshMs,
+  FRESH_MS,
+  NEWS_FRESH_MS,
+  STOCKS,
+  DEVELOPING_NEWS_MS,
+} from "@rarebird/contracts";
 import { readMemory, readCacheUntil } from "./lib/blob-memory.js";
 import { buildFeed } from "./lib/signals.js";
 import { collectionEnabled, scoringEnabled } from "./lib/refresh.js";
@@ -70,13 +76,13 @@ export function createApi(options: { read?: () => Promise<Memory>; clock?: () =>
           .filter((r) => r.developing_news)
           .map((r) => Date.parse(r.published_at) + DEVELOPING_NEWS_MS),
         ...(feed.quotes ?? []).flatMap((q) =>
-          [FRESH_MS, 12 * 3600_000].map((age) => Date.parse(q.observed_at) + age),
+          [quoteFreshMs(q), 12 * 3600_000].map((age) => Date.parse(q.observed_at) + age),
         ),
         ...feed.signals.flatMap((s) => [
           Date.parse(s.published_at) + 3600_000,
           ...(s.market.quote
             ? [
-                Date.parse(s.market.quote.observed_at) + FRESH_MS,
+                Date.parse(s.market.quote.observed_at) + quoteFreshMs(s.market.quote),
                 Date.parse(s.market.quote.observed_at) + 12 * 3600_000,
               ]
             : []),

@@ -31,7 +31,6 @@ const ControlSchema = z.object({
   lease: z.object({ owner: z.string(), until: z.number() }).nullable(),
   snapshot: z.string().nullable(),
   published_bucket: z.number().default(-1),
-  signal_slot: z.number().optional(),
   snapshot_hash: z.string().optional(),
   last_success_at: z.string().nullable(),
   attempts: z
@@ -196,36 +195,22 @@ export class MemoryRepository {
     if (value.snapshot && value.last_success_at)
       await this.publishPointer(value.snapshot, value.published_bucket, value.last_success_at);
   }
-  async acquire(enrichEdition?: string, minuteNews = false): Promise<MemoryLease | null> {
+  async acquire(mode: "operator" | "minute" = "operator"): Promise<MemoryLease | null> {
     const now = this.clock(),
       current = await this.control(),
       value = current.value;
+    // Keep the existing monotonic pointer format across deployments. A single
+    // minute lease fences both the public source and its optional price batch.
     const slot = Math.floor(now / REFRESH_MS);
-    // Keep historical ten-minute pointer ordering. Each minute now has a tenth
-    // of a slot; the intermediate step is reserved for enrichment. The separate
-    // signal fence survives subsequent news writes and failed provider requests.
     const minute = Math.floor((now % REFRESH_MS) / NEWS_INTERVAL_MS);
-    const enriching = enrichEdition !== undefined;
-    if (
-      enriching &&
-      (value.last_success_at !== enrichEdition ||
-        Math.floor(Date.parse(enrichEdition) / REFRESH_MS) !== slot ||
-        (value.signal_slot ?? -1) >= slot ||
-        // Old workers used .5 to reserve a price pass.
-        (value.signal_slot === undefined &&
-          value.snapshot_hash === undefined &&
-          value.bucket === slot + 0.5))
-    )
-      return null;
-    const bucket = slot + (minuteNews || enriching ? minute / 10 : 0) + (enriching ? 0.05 : 0);
+    const bucket = slot + (mode === "minute" ? minute / 10 : 0);
     if (value.bucket >= bucket || (value.lease && value.lease.until > now)) return null;
     const next: Control = {
       ...value,
       bucket,
-      ...(enriching && { signal_slot: slot }),
       lease: {
         owner: randomUUID(),
-        until: now + (minuteNews ? 45_000 : enriching ? 90_000 : 240_000),
+        until: now + (mode === "minute" ? 50_000 : 240_000),
       },
       // Small cost receipts only; no source text or historical prices in the control document.
       attempts: value.attempts.filter(
@@ -241,7 +226,7 @@ export class MemoryRepository {
     };
     try {
       await this.store.write(CONTROL, JSON.stringify(next), current.etag, 2);
-      return new MemoryLease(this, next.lease!.owner, now);
+      return new MemoryLease(this, next.lease!.owner, now, next.attempts);
     } catch (error) {
       // Creation conflicts and lost acknowledgments are resolved by state, not by resending a write.
       const observed = await this.control().catch(() => null);
@@ -261,6 +246,7 @@ export class MemoryLease {
     private repo: MemoryRepository,
     private owner: string,
     readonly startedAt: number,
+    readonly attempts: Control["attempts"],
   ) {}
   private async owned() {
     const current = await this.repo.control();

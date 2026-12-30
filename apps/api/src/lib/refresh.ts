@@ -1,6 +1,6 @@
 import { fetchMinuteBars, stocksConfigured } from "./minute-bars.js";
 import { applyPrices, priceTargets, sessionMinute } from "./early-prices.js";
-import { REFRESH_MS, useful } from "@rarebird/contracts";
+import { NEWS_INTERVAL_MS, NEWS_FRESH_MS, REFRESH_MS, useful } from "@rarebird/contracts";
 import { blobConfigured, MemoryRepository, type MemoryLease } from "./blob-memory.js";
 import { iso, pruneMemory, type Memory } from "./memory.js";
 import { collectMinuteNews, collectProviders, type Collection } from "./providers.js";
@@ -78,9 +78,9 @@ async function scoreBatch(
   return false;
 }
 
-type RefreshDependencies = {
+type SignalDependencies = { bars?: typeof fetchMinuteBars; evaluate?: Evaluate };
+type RefreshDependencies = SignalDependencies & {
   collect?: (previous: Memory, now: number) => Promise<Collection>;
-  evaluate?: Evaluate;
 };
 
 export function refreshMemory(
@@ -88,24 +88,35 @@ export function refreshMemory(
   config: RefreshConfig,
   dependencies: RefreshDependencies = {},
 ) {
-  return publishCollection(repo, config, dependencies, false);
+  return publishCollection(repo, { type: "operator", config }, dependencies);
 }
 
 async function publishCollection(
   repo: MemoryRepository,
-  config: RefreshConfig,
+  mode: { type: "operator"; config: RefreshConfig } | { type: "minute"; signals?: RefreshConfig },
   dependencies: RefreshDependencies,
-  minuteNews: boolean,
 ) {
-  const lease = await repo.acquire(undefined, minuteNews);
+  const minuteNews = mode.type === "minute";
+  const config = mode.type === "operator" ? mode.config : undefined;
+  const lease = await repo.acquire(mode.type);
   if (!lease) return { status: "already_checked" as const };
   const now = lease.startedAt;
   const previous = pruneMemory(await repo.workingRead(), now);
-  const collection = await (dependencies.collect ?? collectProviders)(previous, now);
+  const collection = await (
+    dependencies.collect ??
+    (minuteNews ? (_: Memory, at: number) => collectMinuteNews(at) : collectProviders)
+  )(previous, now);
   if (minuteNews && !collection.sources_ok) {
-    // The failed minute stays spent. Let the independent price pass use the
-    // preceding edition if it is still inside the current ten-minute window.
-    await lease.release();
+    // Keep measuring recent evidence during a single missed source. The price
+    // timestamp may advance, but it must never make stale news look current.
+    const recent = previous.generated_at && now - Date.parse(previous.generated_at) < NEWS_FRESH_MS;
+    if (
+      recent &&
+      mode.signals &&
+      (await screenMinute(repo, lease, previous, mode.signals, dependencies))
+    )
+      await lease.publish(previous);
+    else await lease.release();
     throw new Error("news_sources_unavailable");
   }
   const newRound =
@@ -141,7 +152,7 @@ async function publishCollection(
       news_sources: collection.sources_ok,
       stock_quotes: Object.keys(quotes).length,
       ...(previous.coverage.price_check && { price_check: previous.coverage.price_check }),
-      scoring: config.scoring
+      scoring: config?.scoring
         ? "ready"
         : previous.coverage.price_check && scoringEnabled()
           ? "partial"
@@ -150,7 +161,7 @@ async function publishCollection(
       reports_truncated: previous.reports.length + collection.reports.length > 500,
     },
   };
-  if (config.scoring) {
+  if (config?.scoring) {
     const control = await repo.control(),
       attempted = new Set(control.value.attempts.flatMap((a) => a.jobs));
     const jobs: Mapping[] = reports
@@ -172,12 +183,17 @@ async function publishCollection(
     if (memory.reports.some((r) => r.candidates.some((id) => !r.scores[id])))
       memory.coverage.scoring = "partial";
   }
+  const priceCheck =
+    mode.type === "minute" && mode.signals
+      ? await screenMinute(repo, lease, memory, mode.signals, dependencies)
+      : undefined;
   memory = pruneMemory(memory, repo.clock());
   await lease.publish(memory);
   return {
     status: "published" as const,
     reports: memory.reports.length,
-    quotes: collection.quotes.length,
+    quotes: priceCheck?.received ?? collection.quotes.length,
+    ...(priceCheck && { price_check: priceCheck }),
     scored_matches: memory.reports.reduce((n, r) => n + Object.keys(r.scores).length, 0),
     scoring: memory.coverage.scoring,
   };
@@ -187,19 +203,22 @@ const cap = (name: string, fallback: number, ceiling: number) => {
   const value = Number(process.env[name]);
   return Number.isInteger(value) && value >= 0 ? Math.min(value, ceiling) : 0;
 };
-// The scheduled worker has no quote or inference path, even if credentials exist.
+// Authorized news-only refreshes and the scheduler share the minute reservation.
 export function refreshNewsOnly(repo: MemoryRepository, fetcher: typeof fetch = fetch) {
-  return publishCollection(
-    repo,
-    { scoring: false, questionCap: 0, callCap: 0 },
-    { collect: (_, now) => collectMinuteNews(now, fetcher) },
-    true,
-  );
+  return refreshScheduledMinute(repo, undefined, {
+    collect: (_, now) => collectMinuteNews(now, fetcher),
+  });
+}
+
+export function refreshScheduledMinute(
+  repo: MemoryRepository,
+  signals?: RefreshConfig,
+  dependencies: RefreshDependencies = {},
+) {
+  return publishCollection(repo, { type: "minute", signals }, dependencies);
 }
 
 export async function runRefresh(mode: "news" | "full" | "signals" = "full") {
-  if (mode === "signals" && process.env.NEWSBEAT_EARLY_SIGNALS_ENABLED !== "true")
-    return { status: "disabled" as const };
   if (!collectionEnabled()) return { status: "disabled" as const };
   if (process.env.VERCEL_ENV && process.env.VERCEL_ENV !== "production")
     return { status: "preview_disabled" as const };
@@ -208,8 +227,9 @@ export async function runRefresh(mode: "news" | "full" | "signals" = "full") {
   const repo = new MemoryRepository();
   if (mode === "news") return refreshNewsOnly(repo);
   if (mode === "signals") {
-    if (!stocksConfigured()) return { status: "stocks_not_configured" as const };
-    return refreshSignals(repo, {
+    if (process.env.NEWSBEAT_EARLY_SIGNALS_ENABLED !== "true" || !stocksConfigured())
+      return refreshNewsOnly(repo);
+    return refreshScheduledMinute(repo, {
       scoring: scoringEnabled() && typesafeConfigured(),
       questionCap: cap("NEWSBEAT_DAILY_QUESTION_CAP", 72, 72),
       callCap: cap("NEWSBEAT_DAILY_CALL_CAP", 6, 6),
@@ -222,29 +242,24 @@ export async function runRefresh(mode: "news" | "full" | "signals" = "full") {
   });
 }
 
-// One optional pass over a published edition. No new RSS fetches and no retries.
-export async function refreshSignals(
+// One price batch under the same reservation and publication as this minute's news.
+async function screenMinute(
   repo: MemoryRepository,
+  lease: MemoryLease,
+  memory: Memory,
   config: RefreshConfig,
-  dependencies: { bars?: typeof fetchMinuteBars; evaluate?: Evaluate } = {},
+  dependencies: SignalDependencies,
 ) {
-  const now = repo.clock(),
-    elapsed = sessionMinute(now);
-  if (elapsed < 0) return { status: "outside_session" as const };
-  const slot = Math.floor(now / REFRESH_MS);
-  if (now % REFRESH_MS >= 6 * 60_000) return { status: "late" as const };
-  const memory = await repo.read();
+  const now = lease.startedAt;
+  const elapsed = sessionMinute(now);
   if (
-    !memory.generated_at ||
-    Math.floor(Date.parse(memory.generated_at) / REFRESH_MS) !== slot ||
-    Date.parse(memory.generated_at) > now
+    elapsed < 0 ||
+    Math.floor(repo.clock() / NEWS_INTERVAL_MS) !== Math.floor(now / NEWS_INTERVAL_MS)
   )
-    return { status: "no_edition" as const };
-  const targets = priceTargets(memory, now);
-  if (!targets.symbols.length) return { status: "no_candidates" as const };
-  const lease = await repo.acquire(memory.generated_at);
-  if (!lease) return { status: "already_checked" as const };
+    return;
   const feed = process.env.NEWSBEAT_STOCK_FEED === "sip" ? "sip" : "iex";
+  const targets = priceTargets(memory, now, feed);
+  if (!targets.symbols.length) return;
   const bars = await (dependencies.bars ?? fetchMinuteBars)(
     targets.symbols,
     now,
@@ -252,15 +267,20 @@ export async function refreshSignals(
     undefined,
     targets.minutes,
   ).catch(() => null);
-  const { quiet, screen } = applyPrices(memory, targets, bars ?? new Map(), now, feed);
-  const received = Object.keys(memory.quotes).length;
-  memory.coverage.stock_quotes = received;
+  const { quiet, screen, received, comparable } = applyPrices(
+    memory,
+    targets,
+    bars ?? new Map(),
+    repo.clock(),
+    feed,
+  );
+  memory.coverage.stock_quotes = Object.keys(memory.quotes).length;
   memory.coverage.scoring = config.scoring ? "partial" : "disabled";
   const check: NonNullable<Memory["coverage"]["price_check"]> = {
     checked_at: iso(now),
     requested: targets.symbols.length,
     received,
-    comparable: memory.price_checks!.length,
+    comparable,
     quiet: quiet.length,
     screen,
     scored: 0,
@@ -273,10 +293,13 @@ export async function refreshSignals(
           : "checked",
   };
   memory.coverage.price_check = check;
-  if (config.scoring && quiet.some((j) => !j.report.scores[j.stockId])) {
-    const {
-      value: { attempts },
-    } = await repo.control();
+  // Allow for the model timeout and publishing, even on a slow source minute.
+  if (
+    config.scoring &&
+    repo.clock() - now < 15_000 &&
+    quiet.some((j) => !j.report.scores[j.stockId])
+  ) {
+    const attempts = lease.attempts;
     const attempted = new Set(attempts.flatMap((a) => a.jobs));
     const daily = attempts.filter((a) => iso(a.at).slice(0, 10) === iso(now).slice(0, 10));
     // Unlock a batch each session hour. Pending and failed attempts spend the same budget.
@@ -318,6 +341,5 @@ export async function refreshSignals(
   }
   if (config.scoring && memory.reports.every((r) => r.candidates.every((id) => r.scores[id])))
     memory.coverage.scoring = "ready";
-  await lease.publish(memory);
-  return { status: "published" as const, price_check: check };
+  return check;
 }

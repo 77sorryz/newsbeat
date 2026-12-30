@@ -68,6 +68,8 @@ The terminal and `feed.reports` put developing stories first. The optional `deve
 
 Every finding includes a ticker, company identity, headline, evidence, judgment and market context. The three finding kinds are `developing`, `market_move` and `news_watch`. Reaction percentages describe the supplied observation window. Semantic ratings describe the reporting. Validate forecasting hypotheses separately against observed outcomes.
 
+The optional minute screen covers qualifying stories under an hour old. Use `coverage.price_check.checked_at` on the unfiltered feed for the last batch time and each quote’s `observed_at` for the actual observation. A three-minute-old minute close can no longer support an early watch.
+
 Inspect `feed.status`, timestamps and `feed.coverage` before using a result. `unavailable` means no published snapshot. `stale` means the collection is older than its freshness window. An empty current feed can be a valid result. It can also have unscored reporting, which remains visible in the coverage counts.
 
 For detailed thresholds, timing and retention, see [architecture](ARCHITECTURE.md). For credentials, provider entitlements and hosting, see [development](DEVELOPMENT.md).

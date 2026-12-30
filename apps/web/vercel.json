@@ -2,12 +2,8 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "crons": [
     {
-      "path": "/api/cron/refresh",
-      "schedule": "0-2,4-12,14-22,24-32,34-42,44-52,54-59 * * * *"
-    },
-    {
       "path": "/api/cron/signals",
-      "schedule": "3,13,23,33,43,53 * * * *"
+      "schedule": "* * * * *"
     }
   ],
   "buildCommand": "cd ../.. && npm run build && node scripts/import-once.mjs",

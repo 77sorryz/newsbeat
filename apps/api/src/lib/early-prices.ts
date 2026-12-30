@@ -1,4 +1,10 @@
-import { STOCKS, type Quote, type Report, useful, DEVELOPING_NEWS_MS } from "@rarebird/contracts";
+import {
+  STOCKS,
+  type Quote,
+  type Report,
+  useful,
+  MINUTE_QUOTE_FRESH_MS,
+} from "@rarebird/contracts";
 import { eligibleForScoring } from "./matching.js";
 import { iso, type Memory } from "./memory.js";
 import { MAX_PRICE_SYMBOLS, MAX_LOOKBACK_MINUTES, type MinuteBar } from "./minute-bars.js";
@@ -33,60 +39,74 @@ export function earlyCandidate(report: Report, now: number) {
   );
 }
 
-// Prioritize active watches and fresh catalysts. For the remaining quote-only
-// slots, rotate past names priced on the previous pass in a busy edition.
-export function priceTargets(memory: Memory, now: number) {
+// Only a measurement for this exact story and venue can extend its range.
+// A new article for the same ticker starts with its own pre-publication close.
+function matchingCheck(memory: Memory, report: Report, stockId: string, feed: Quote["feed"]) {
+  const published = Date.parse(report.published_at);
+  return memory.price_checks?.find(
+    (c) =>
+      c.beat_id === stockId &&
+      c.report_id === report.id &&
+      c.feed === feed &&
+      c.published_at === report.published_at &&
+      Date.parse(c.baseline_at) <= published &&
+      published - Date.parse(c.baseline_at) <= 3 * MINUTE &&
+      Date.parse(c.observed_at) - MINUTE >= Math.max(published, Date.parse(report.first_seen_at)),
+  );
+}
+
+export function priceTargets(memory: Memory, now: number, feed: Quote["feed"] = "iex") {
+  const stop = Math.floor(now / MINUTE) * MINUTE;
   const candidates = memory.reports.flatMap((report) => {
-    const age = now - Date.parse(report.published_at);
-    if (age < 0 || age >= DEVELOPING_NEWS_MS) return [];
-    const lead = developingNews(report, now);
-    const eligible = eligibleForScoring(report, now);
-    if (!lead && (!eligible || /\?|^(?:opinion|why |how |should )/i.test(report.title))) return [];
-    const timelyLead = lead && eligible && age < EARLY_WINDOW;
-    // A just-discovered story is visible immediately. In a crowded batch,
-    // give scarce price slots to stories that can already have a full bar.
+    if (!earlyCandidate(report, now) || Date.parse(report.first_seen_at) > now) return [];
     const ready =
-      Math.max(Date.parse(report.first_seen_at), Date.parse(report.published_at)) <=
-      Math.floor(now / MINUTE) * MINUTE - MINUTE;
+      Math.max(Date.parse(report.first_seen_at), Date.parse(report.published_at)) <= stop - MINUTE;
     return report.candidates.flatMap((stockId) => {
       const symbol = stocks.get(stockId);
       const review = report.scores[stockId];
-      if (!symbol || (review && !useful(review))) return [];
-      const early = timelyLead && (!review || review.novelty >= 0.65);
-      let priority = memory.quotes[stockId] ? 5 : 4;
-      if (lead) priority = 3;
-      if (early) priority = !ready ? 2 : review ? 0 : 1;
-      return [{ report, stockId, symbol, early, priority }];
+      if (!symbol || (review && (!useful(review) || review.novelty < 0.65))) return [];
+      const check = matchingCheck(memory, report, stockId, feed);
+      // A reversal cannot undo a measured move. Stop spending requests on it.
+      if (check && check.peak_abs_percent >= QUIET_LIMIT) return [];
+      const quote = memory.quotes[stockId];
+      const prior =
+        check &&
+        quote?.symbol === symbol &&
+        quote.beat_id === stockId &&
+        quote.kind === "minute_close" &&
+        quote.feed === feed &&
+        quote.observed_at === check.observed_at &&
+        Date.parse(check.observed_at) <= stop &&
+        stop - Date.parse(check.observed_at) <= 3 * MINUTE
+          ? check
+          : undefined;
+      const priority = !ready ? 2 : review ? 0 : 1;
+      return [{ report, stockId, symbol, ready, prior, priority }];
     });
   });
   candidates.sort(
     (a, b) => a.priority - b.priority || b.report.published_at.localeCompare(a.report.published_at),
   );
   const selected = new Set<string>();
-  let eligible = 0,
-    minutes = 4;
-  const jobs = candidates.filter((job) => {
-    if (job.early) eligible++;
-    // All qualifying issuers compete for the full batch. Cap incidental
-    // transfer on long windows when filling the last slots with quotes only.
-    const budget =
-      job.priority <= 3
-        ? MAX_PRICE_SYMBOLS
-        : Math.min(MAX_PRICE_SYMBOLS, Math.max(24, Math.floor(1440 / minutes)));
-    if (selected.size >= budget && !selected.has(job.symbol)) return false;
-    selected.add(job.symbol);
-    // Only developing stories need historical bars. A quote alone needs four minutes.
-    if (job.early)
-      minutes = Math.max(
-        minutes,
-        Math.ceil((now - Date.parse(job.report.published_at)) / MINUTE) + 4,
-      );
-    return true;
-  });
+  let minutes = 4;
+  const jobs = candidates
+    .filter((job) => {
+      if (selected.size >= MAX_PRICE_SYMBOLS && !selected.has(job.symbol)) return false;
+      selected.add(job.symbol);
+      // New comparisons need a baseline. Subsequent minutes need only four
+      // overlapping bars, including the last measured minute for corrections.
+      if (job.ready && !job.prior)
+        minutes = Math.max(
+          minutes,
+          Math.ceil((now - Date.parse(job.report.published_at)) / MINUTE) + 4,
+        );
+      return true;
+    })
+    .slice(0, 500);
   return {
     symbols: [...selected],
     jobs,
-    eligible,
+    eligible: candidates.length,
     minutes: Math.min(minutes, MAX_LOOKBACK_MINUTES),
   };
 }
@@ -95,20 +115,24 @@ function measure(
   report: Report,
   quote: Quote,
   bars: MinuteBar[],
+  prior?: Check,
 ): Check | "waiting" | "missing_baseline" | "gaps" {
   const published = Date.parse(report.published_at);
   const firstSeen = Date.parse(report.first_seen_at);
   const last = bars.at(-1)!;
   // A full bar after discovery and an actual pre-publication close are required.
   if (last.end - MINUTE < Math.max(firstSeen, published)) return "waiting";
-  const baseline = bars.filter((b) => b.end <= published).at(-1);
+  if (prior && last.end < Date.parse(prior.observed_at)) return "gaps";
+  const baseline = prior
+    ? { end: Date.parse(prior.baseline_at), close: prior.baseline_price }
+    : bars.filter((b) => b.end <= published).at(-1);
   if (!baseline || published - baseline.end > 3 * MINUTE) return "missing_baseline";
-  let previous = baseline.end,
+  let previous = prior ? Date.parse(prior.observed_at) : baseline.end,
     peak = 0;
   for (const b of bars) {
     if (b.end <= baseline.end) continue;
     if (b.end - previous > 3 * MINUTE) return "gaps";
-    previous = b.end;
+    previous = Math.max(previous, b.end);
     peak = Math.max(peak, Math.abs(b.high - baseline.close), Math.abs(b.low - baseline.close));
   }
   return {
@@ -119,7 +143,10 @@ function measure(
     feed: quote.feed,
     baseline_at: iso(baseline.end),
     baseline_price: baseline.close,
-    peak_abs_percent: Number(((peak / baseline.close) * 100).toFixed(8)),
+    peak_abs_percent: Math.max(
+      prior?.peak_abs_percent ?? 0,
+      Number(((peak / baseline.close) * 100).toFixed(8)),
+    ),
   };
 }
 
@@ -146,13 +173,12 @@ export function applyPrices(
     low_novelty: 0,
     qualified: 0,
   };
-  for (const { report, stockId, symbol, early } of targets.jobs) {
-    const compare = early && checks.length < 500;
-    if (compare) screen.selected++;
+  for (const { report, stockId, symbol, prior } of targets.jobs) {
+    screen.selected++;
     const bars = bySymbol.get(symbol);
     const latest = bars?.at(-1);
-    if (!bars || !latest || latest.end > now || now - latest.end > 3 * MINUTE) {
-      if (compare) screen.missing_quote++;
+    if (!bars || !latest || latest.end > now || now - latest.end >= MINUTE_QUOTE_FRESH_MS) {
+      screen.missing_quote++;
       continue;
     }
     const quote: Quote = {
@@ -169,26 +195,32 @@ export function applyPrices(
       change_percent: null,
     };
     quotes[stockId] = quote;
-    // Other recent company headlines can use spare slots for prices only.
-    if (!compare) continue;
-    const check = measure(report, quote, bars);
+    const check = measure(report, quote, bars, prior);
     if (typeof check === "string") {
       screen[check]++;
       continue;
     }
-    const prior = memory.price_checks?.find(
-      (c) =>
-        c.beat_id === stockId &&
-        c.report_id === report.id &&
-        c.published_at === report.published_at &&
-        c.feed === feed,
-    );
-    if (prior) check.peak_abs_percent = Math.max(check.peak_abs_percent, prior.peak_abs_percent);
     checks.push(check);
     if (check.peak_abs_percent < QUIET_LIMIT) quiet.push({ report, stockId });
     else screen.moved++;
   }
+  const received = Object.keys(quotes).length;
+  const comparable = checks.length;
+  // Keep the stop condition across unrelated checks and provider outages.
+  // Never reuse an earlier quiet result after a missing or invalid quote.
+  for (const old of memory.price_checks ?? []) {
+    if (checks.length >= 500) break;
+    if (
+      old.feed !== feed ||
+      old.peak_abs_percent < QUIET_LIMIT ||
+      now - Date.parse(old.published_at) >= EARLY_WINDOW
+    )
+      continue;
+    checks.push(old);
+    const quote = memory.quotes[old.beat_id];
+    if (quote?.observed_at === old.observed_at) quotes[old.beat_id] ??= quote;
+  }
   memory.quotes = quotes;
   memory.price_checks = checks;
-  return { quiet, screen };
+  return { quiet, screen, received, comparable };
 }

@@ -6,6 +6,7 @@ import {
   NEWS_FRESH_MS,
   NEWS_INTERVAL_MS,
   DEVELOPING_NEWS_MS,
+  quoteFreshMs,
   type Feed,
 } from "@rarebird/contracts";
 import { currentQuote } from "./stock-observation";
@@ -223,7 +224,7 @@ export function usePublishedFeed(
       ...feed.signals.map((s) => new Date(Date.parse(s.published_at) + 3600_000).toISOString()),
       ...[...(feed.quotes ?? []), ...feed.signals.map((s) => s.market.quote)].flatMap((q) =>
         q
-          ? [FRESH_MS, 12 * 3600_000].map((age) =>
+          ? [quoteFreshMs(q), 12 * 3600_000].map((age) =>
               new Date(Date.parse(q.observed_at) + age).toISOString(),
             )
           : [],

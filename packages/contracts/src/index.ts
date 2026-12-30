@@ -1,7 +1,7 @@
 import { z } from "zod";
 export { STOCKS } from "./stocks.js";
 
-// RSS polling is independent of the slower price and operator windows.
+// The scheduled wire and price screen share a minute. Operator batches retain the longer window.
 export const NEWS_INTERVAL_MS = 60_000;
 export const NEWS_FRESH_MS = 3 * NEWS_INTERVAL_MS;
 export const REFRESH_MS = 10 * 60_000;
@@ -53,6 +53,9 @@ export const QuoteSchema = z.object({
   change_percent: z.number().finite().nullable(),
 });
 export type Quote = z.infer<typeof QuoteSchema>;
+export const MINUTE_QUOTE_FRESH_MS = 3 * NEWS_INTERVAL_MS;
+export const quoteFreshMs = (quote: Quote) =>
+  quote.kind === "minute_close" ? MINUTE_QUOTE_FRESH_MS : FRESH_MS;
 export const SignalSchema = z.object({
   id: z.string(),
   beat_id: z.string(),

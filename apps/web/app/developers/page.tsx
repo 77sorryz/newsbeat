@@ -1,4 +1,3 @@
-import { REFRESH_MS } from "@rarebird/contracts";
 import FeedConsole from "@/components/feed-console";
 import type { Metadata } from "next";
 import { Icon } from "@/components/icons";
@@ -56,9 +55,13 @@ export default function Developers() {
         </ul>
         <p>
           When automatic collection is on, Newsbeat checks a rotating set of news sources every
-          minute. Stock and AI checks run at most once every {REFRESH_MS / 60_000} minutes during US
-          trading hours. Check <code>generated_at</code> for the edition time. Stories expire 12
-          hours after publication.
+          minute. On weekdays from 9:30 a.m. to 4 p.m. New York time, Newsbeat makes at most one
+          shared price request per minute, only for stocks with qualifying developments from the
+          past hour. AI reviews have a separate daily limit.
+        </p>
+        <p>
+          Check <code>generated_at</code> for the edition time and <code>observed_at</code> on each
+          quote for the price timestamp. Stories expire 12 hours after publication.
         </p>
         <p>
           To save bandwidth, send the last <code>X-NewsBeat-Revision</code> header value as the{" "}

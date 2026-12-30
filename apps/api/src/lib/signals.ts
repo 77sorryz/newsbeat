@@ -2,6 +2,7 @@ import {
   STOCKS,
   FRESH_MS,
   NEWS_FRESH_MS,
+  quoteFreshMs,
   FeedSchema,
   useful,
   type Report,
@@ -104,7 +105,7 @@ export function buildFeed(
         : null;
     const at = quote ? Date.parse(quote.observed_at) : NaN;
     const currentQuote =
-      !!quote && quote.kind !== "daily_close" && at <= now && now - at < FRESH_MS;
+      !!quote && quote.kind !== "daily_close" && at <= now && now - at < quoteFreshMs(quote);
     const ranked = evidence
       .map((item) => {
         const { report, judgment } = item;
