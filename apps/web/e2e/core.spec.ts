@@ -510,6 +510,60 @@ test("a news-only snapshot leads with reporting while scoring is paused", async 
   await expect(page.getByRole("search")).toBeVisible();
   await fits(page);
 });
+test("the last screen explains zero early matches without fetching and stays out of ticker views", async ({
+  page,
+}) => {
+  const snapshot = feed();
+  snapshot.signals = [];
+  snapshot.reports[0]!.scores = {};
+  snapshot.coverage.scored_matches = 0;
+  snapshot.coverage.price_check = {
+    checked_at: iso(NOW - 90 * 60_000),
+    status: "checked",
+    requested: 64,
+    received: 55,
+    comparable: 4,
+    quiet: 2,
+    scored: 2,
+    screen: {
+      eligible: 5,
+      selected: 5,
+      missing_quote: 0,
+      missing_baseline: 1,
+      waiting: 0,
+      gaps: 0,
+      moved: 2,
+      unreviewed: 0,
+      rejected: 1,
+      low_novelty: 1,
+      qualified: 0,
+    },
+  };
+  let reads = 0;
+  await page.route("**/api/**", (route) => {
+    reads++;
+    return route.fulfill({ json: snapshot });
+  });
+  await page.goto("/app");
+  const check = page.locator(".last-screen");
+  const summary = check.locator("summary");
+  await expect(summary).toContainText("10:30 UTC");
+  await expect(summary).toContainText("55/64 tickers priced");
+  await expect(summary).toContainText("0 early matches");
+  await summary.press("Enter");
+  await expect(check.locator("p")).toContainText("4 had comparable prices");
+  await expect(check.getByText("Low novelty 1")).toBeVisible();
+  await expect(check.getByText("Moved at least 0.35% 2")).toBeVisible();
+  await expect(check).not.toContainText("No fresh quote");
+  await fits(page);
+  expect(reads).toBe(1);
+  await page.getByRole("button", { name: "AAPL", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Apple");
+  await expect(page.getByRole("link", { name: /Apple raises guidance/ })).toBeVisible();
+  await expect(check).toHaveCount(0);
+  await expect.poll(() => reads).toBe(2);
+});
+
 test("research links publishers, company counts and hourly volume without extra reads", async ({
   page,
 }) => {

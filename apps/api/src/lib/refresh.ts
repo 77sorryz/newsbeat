@@ -1,6 +1,6 @@
 import { fetchMinuteBars, stocksConfigured } from "./minute-bars.js";
 import { applyPrices, priceTargets, sessionMinute } from "./early-prices.js";
-import { REFRESH_MS } from "@rarebird/contracts";
+import { REFRESH_MS, useful } from "@rarebird/contracts";
 import { blobConfigured, MemoryRepository, type MemoryLease } from "./blob-memory.js";
 import { iso, pruneMemory, type Memory } from "./memory.js";
 import { collectNews, collectProviders, type Collection } from "./providers.js";
@@ -230,10 +230,14 @@ export async function refreshSignals(
   const lease = await repo.acquire(memory.generated_at);
   if (!lease) return { status: "already_checked" as const };
   const feed = process.env.NEWSBEAT_STOCK_FEED === "sip" ? "sip" : "iex";
-  const bars = await (dependencies.bars ?? fetchMinuteBars)(targets.symbols, now, feed).catch(
-    () => null,
-  );
-  const quiet = applyPrices(memory, targets, bars ?? new Map(), now, feed);
+  const bars = await (dependencies.bars ?? fetchMinuteBars)(
+    targets.symbols,
+    now,
+    feed,
+    undefined,
+    targets.minutes,
+  ).catch(() => null);
+  const { quiet, screen } = applyPrices(memory, targets, bars ?? new Map(), now, feed);
   const received = Object.keys(memory.quotes).length;
   memory.coverage.stock_quotes = received;
   memory.coverage.scoring = config.scoring ? "partial" : "disabled";
@@ -243,6 +247,7 @@ export async function refreshSignals(
     received,
     comparable: memory.price_checks!.length,
     quiet: quiet.length,
+    screen,
     scored: 0,
     status: !bars
       ? "unavailable"
@@ -265,9 +270,12 @@ export async function refreshSignals(
       callCap: Math.min(6, config.callCap, 1 + Math.floor(elapsed / 60)),
       questionCap: Math.min(72, config.questionCap),
     };
-    const left = capped.questionCap - daily.reduce((sum, a) => sum + a.questions, 0);
+    // Two pairs accrue each hour. Combine up to two hours of unused questions
+    // into one request when multiple issuers have new evidence at the same time.
+    const allowance = Math.min(capped.questionCap, capped.callCap * 2 * dimensions.length);
+    const left = allowance - daily.reduce((sum, a) => sum + a.questions, 0);
     const limit =
-      daily.length >= capped.callCap ? 0 : Math.min(2, Math.floor(left / dimensions.length));
+      daily.length >= capped.callCap ? 0 : Math.min(4, Math.floor(left / dimensions.length));
     const jobs: Mapping[] = [];
     for (const job of quiet) {
       const { report, stockId } = job;
@@ -285,6 +293,13 @@ export async function refreshSignals(
         check.scored = jobs.length;
       else check.status = "scoring_failed";
     }
+  }
+  for (const { report, stockId } of quiet) {
+    const judgment = report.scores[stockId];
+    if (!judgment) screen.unreviewed++;
+    else if (!useful(judgment)) screen.rejected++;
+    else if (judgment.novelty < 0.65) screen.low_novelty++;
+    else screen.qualified++;
   }
   if (config.scoring && memory.reports.every((r) => r.candidates.every((id) => r.scores[id])))
     memory.coverage.scoring = "ready";

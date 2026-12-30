@@ -38,10 +38,10 @@ test("27 checks cover every company search term from every starting phase", () =
     const names = new Set<string>();
     for (let round = start; round < start + 27; round++) {
       const plan = newsPlan(round);
-      const group = plan.searches.slice(1).flat();
-      assert.equal(new Set(group).size, plan.publisher ? 48 : 72);
+      const group = plan.searches.slice(1).flatMap((q) => q.keywords);
+      assert.equal(new Set(group).size, plan.publisher ? 56 : 72);
       assert.equal(plan.searches.length + Number(!!plan.publisher) + 1, 5);
-      assert.ok(plan.searches[0]!.includes("SEC filing"));
+      assert.ok(plan.searches[0]!.keywords.includes("SEC filing"));
       for (const term of group) {
         assert.ok(searchable.has(term), term);
         names.add(term);
@@ -63,6 +63,39 @@ test("27 checks cover every company search term from every starting phase", () =
   }
   assert.notEqual(newsPlan(3).publisher!.url, newsPlan(0).publisher!.url);
   assert.equal(newsPlan(6).publisher!.url, newsPlan(0).publisher!.url);
+});
+
+test("each half hour separates fast-moving issuers from the longer rotation and keeps event coverage", () => {
+  for (const start of [0, 1, 2, 26, 513]) {
+    const frequent = new Set<string>(),
+      regular = new Set<string>();
+    let exchanges = 0;
+    for (let i = 0; i < 3; i++) {
+      const { searches, publisher } = newsPlan(start + i);
+      const [market, ...issuers] = searches;
+      assert.equal(market!.hours, 1);
+      for (const phrase of [
+        "raises guidance",
+        "cuts guidance",
+        "FDA approval",
+        "agrees to acquire",
+        "wins contract",
+      ])
+        assert.ok(market!.keywords.includes(phrase), phrase);
+      if (market!.keywords.includes("NYSE")) exchanges++;
+      assert.equal(issuers.filter((q) => q.hours === 1).length, publisher ? 0 : 1);
+      for (const { keywords, hours } of issuers) {
+        assert.equal(keywords.length, hours === 1 ? 16 : 28);
+        for (const term of keywords) (hours === 1 ? frequent : regular).add(term);
+      }
+    }
+    assert.equal(exchanges, 1);
+    assert.equal(frequent.size, 32);
+    assert.equal(regular.size, 168);
+    for (const name of ["Google", "Ford Motor", "Tesla", "NVIDIA"])
+      assert.ok(frequent.has(name), name);
+    for (const name of frequent) assert.ok(!regular.has(name), name);
+  }
 });
 
 test("older reports only fill gaps for less frequent issuers with concrete developments", async () => {
@@ -88,8 +121,10 @@ test("older reports only fill gaps for less frequent issuers with concrete devel
         ];
     return new Response("<rss><channel>" + items.join("") + "</channel></rss>");
   });
-  assert.equal(calls.filter((q) => q.startsWith("when:1h")).length, 1);
-  assert.equal(calls.filter((q) => q.startsWith("when:5h")).length, 3);
+  assert.equal(calls.filter((q) => q.startsWith("when:1h")).length, 2);
+  assert.equal(calls.filter((q) => q.startsWith("when:5h")).length, 2);
+  assert.ok(calls.some((q) => q.startsWith("when:1h") && q.includes('"Tesla"')));
+  assert.ok(!calls.some((q) => q.startsWith("when:5h") && q.includes('"Tesla"')));
   assert.deepEqual(
     result.reports.map((r) => r.title),
     ["Boston Scientific announces approval", "Insulet announces a supply agreement"],

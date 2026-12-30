@@ -200,3 +200,80 @@ test("a recap cannot take the developing slot from a concrete update", () => {
     [headline.id, roundup.id],
   );
 });
+test("signed agreements, official decisions and new operational facts can lead before any quote", () => {
+  for (const title of [
+    "Ford says it signed a long-term supply agreement with a battery maker",
+    "Ford awarded $2 billion fleet contract",
+    "Supply contract signed by Ford and battery maker",
+    "Michigan battery plant: Ford asks to build early",
+    "Ford reaches $300 million settlement with regulators",
+    "Federal probe expands into defective Ford door handles",
+    "Ford concealed a brake defect, new lawsuit alleges",
+    "Ford asks to build battery factory ahead of schedule",
+    "Ford seeks $2 billion from suppliers for battery plant",
+    "Ford authorizes $1 billion share repurchase program",
+    "Ford prices $500 million senior notes",
+    "Driver credentials exposed in Ford data breach",
+    "Ford warns of security flaw affecting connected vehicles",
+    "Microsoft warns of browser feature bypassing web protection",
+    "FDA grants priority review to new treatment",
+    "New drug misses primary endpoint in Phase 3 trial",
+    "Ford names Casey Lee as its new CFO",
+  ]) {
+    const item = story(title);
+    const result = feed([item]);
+    assert.equal(result.reports[0]?.developing_news, true, title);
+    assert.deepEqual(result.signals, []);
+  }
+});
+
+test("stock recaps and previews do not become catalysts by mentioning the same actions", () => {
+  for (const title of [
+    "Ford (NYSE:F) slips 4% after signing battery agreement",
+    "Ford jumps after winning new supply deal",
+    "Ford shares edge up after signing agreement",
+    "Ford Stock Sees Elevated Volume: Company signed delivery contract",
+    "Heavy volume in Ford stock as federal probe expands",
+    "Ford signed agreement last year, here’s what happened",
+    "Ford quarterly results preview: Company raises guidance",
+    "Ford launches new savings deal for truck shoppers",
+    "Analyst raises Ford price target after automaker reaches settlement",
+    "How a new agreement could change Ford production",
+    "Ford investigation notice: Law firm announces lawsuit",
+    "Ford names top five factories for quality awards",
+    "Ford is in focus after winning battery deal",
+    "Ford CEO says rising energy costs could affect earnings",
+    "Ford prices new Mustang at $42,000",
+  ]) {
+    assert.equal(feed([story(title)]).reports[0]?.developing_news, undefined, title);
+  }
+});
+
+test("a reviewed issuer cannot suppress a pending peer's development or supply its score", () => {
+  const joint = story("Ford signed a new supply contract with Tesla");
+  const ford = joint.candidates[0]!,
+    tesla = STOCKS.find((s) => s.ticker === "TSLA")!.beat_id;
+  joint.candidates.push(tesla);
+  const review = {
+    identity: 0.99,
+    relevance: 0.87,
+    novelty: 0.2,
+    materiality: 0.77,
+    favorable: 0.3,
+    adverse: 0.4,
+    model: "test",
+    request_hash: "test",
+    scored_at: iso(now),
+    sequence: 1,
+  };
+  joint.scores[ford] = review;
+  const partial = feed([joint]);
+  assert.equal(partial.reports[0]?.developing_news, true);
+  assert.equal(partial.reports[0]?.scores[tesla], undefined);
+  assert.deepEqual(
+    partial.signals.map((s) => [s.ticker, s.kind]),
+    [["F", "news_watch"]],
+  );
+  joint.scores[tesla] = { ...review, sequence: 2 };
+  assert.equal(feed([joint]).reports[0]?.developing_news, undefined);
+});

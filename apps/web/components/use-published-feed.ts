@@ -58,6 +58,9 @@ export function usePublishedFeed(
     if (!feed) return;
     const deadlines = [
       feed.expires_at,
+      feed.coverage.price_check
+        ? new Date(Date.parse(feed.coverage.price_check.checked_at) + 12 * 3600_000).toISOString()
+        : null,
       feed.generated_at ? new Date(Date.parse(feed.generated_at) + FRESH_MS).toISOString() : null,
       ...feed.reports.flatMap((r) => [
         ...(r.developing_news

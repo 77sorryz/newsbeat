@@ -1,5 +1,6 @@
 import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
+import { STOCKS } from "@rarebird/contracts";
 import { fetchMinuteBars, stocksConfigured } from "./minute-bars.js";
 
 const stop = Date.parse("2026-12-30T16:10:00Z");
@@ -54,7 +55,7 @@ test("one stock request uses exact catalog symbols, bounded time and completed m
     assert.ok(init?.signal);
     return Response.json({
       bars: {
-        AAPL: [bar(1), bar(70), bar(71), bar(0), bar(-1)],
+        AAPL: [bar(1), bar(64), bar(65), bar(0), bar(-1)],
         "BRK.B": [bar(2)],
         IBM: [bar(1)],
         GOOG: [bar(1)],
@@ -66,19 +67,19 @@ test("one stock request uses exact catalog symbols, bounded time and completed m
   const url = calls[0]!;
   assert.equal(url.origin + url.pathname, "https://data.alpaca.markets/v2/stocks/bars");
   assert.deepEqual(Object.fromEntries(url.searchParams), {
-    symbols: "AAPL,BRK.B,F,TSLA,MSFT,AMZN,NVDA,PFE,WMT,V,DIS,META",
+    symbols: "AAPL,BRK.B,F,TSLA,MSFT,AMZN,NVDA,PFE,WMT,V,DIS,META,IBM",
     feed: "iex",
     timeframe: "1Min",
     adjustment: "raw",
     asof: "-",
-    start: bar(70).t,
+    start: bar(64).t,
     end: bar(1).t,
     sort: "asc",
-    limit: "1000",
+    limit: "833",
   });
-  assert.deepEqual([...rows.keys()], ["AAPL", "BRK.B"]);
+  assert.deepEqual([...rows.keys()], ["AAPL", "BRK.B", "IBM"]);
   assert.deepEqual(rows.get("AAPL"), [
-    { end: stop - 69 * 60_000, close: 101, high: 102, low: 99 },
+    { end: stop - 63 * 60_000, close: 101, high: 102, low: 99 },
     { end: stop, close: 101, high: 102, low: 99 },
   ]);
 });
@@ -133,4 +134,43 @@ test("no request for unmatched symbols or missing credentials and no retry on in
   assert.equal(stocksConfigured(), false);
   assert.equal((await fetchMinuteBars(["AAPL"], now, "iex", fail)).size, 0);
   assert.equal(calls, 3);
+});
+
+test("64 fully traded tickers fit one bounded page and short editions request only needed minutes", async (t) => {
+  setup(t);
+  const symbols = STOCKS.slice(0, 70).map((s) => s.ticker);
+  const queries: URLSearchParams[] = [];
+  for (const window of [64, 11, 4]) {
+    const results = await fetchMinuteBars(
+      symbols,
+      now,
+      "iex",
+      async (input) => {
+        const params = new URL(String(input)).searchParams;
+        queries.push(params);
+        const bundle = Object.fromEntries(
+          params
+            .get("symbols")!
+            .split(",")
+            .map((symbol) => [
+              symbol,
+              Array.from({ length: window }, (_, i) => ({
+                ...bar(i + 1),
+                n: 35,
+                v: 200000,
+                vw: 100.6623,
+              })),
+            ]),
+        );
+        return Response.json({ bars: bundle, next_page_token: null });
+      },
+      window,
+    );
+    assert.equal(results.size, 64);
+    assert.equal(results.get(symbols[63]!)?.length, window);
+    const query = queries.at(-1)!;
+    assert.equal(query.get("start"), bar(window).t);
+    assert.equal(query.get("limit"), String(window * 64 + 1));
+  }
+  assert.equal(queries.length, 3);
 });

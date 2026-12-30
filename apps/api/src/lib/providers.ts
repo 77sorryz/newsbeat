@@ -117,40 +117,45 @@ const companies = [...new Set(labels.values())].filter((name) => !frequent.inclu
 function rotate(names: string[], round: number, size: number) {
   return Array.from({ length: size }, (_, i) => names[(round * size + i) % names.length]!);
 }
-// The news budget is five requests. EDGAR and a market-wide search run
-// every time. Each half hour includes one publisher read and two extra
-// company groups. Alternate publishers, so each is read once per hour.
+// Check urgent catalysts every round. Give other announcements two searches
+// per half hour without the generic NYSE/NASDAQ terms that also match recaps.
+const recurringEvents = [
+  "SEC filing",
+  "raises guidance",
+  "cuts guidance",
+  "agrees to acquire",
+  "FDA approval",
+  "wins contract",
+];
 const eventTerms = [
   [
-    "FDA",
-    "guidance",
-    "merger agreement",
-    "awarded contract",
-    "buyback",
-    "acquisition",
-    "appoints",
+    "NYSE",
+    "NASDAQ",
+    "appoints CEO",
     "quarterly results",
-    "stock offering",
+    "announces offering",
+    "withdraws guidance",
+    "announces buyback",
   ],
   [
-    "FDA approval",
+    "FDA approves",
     "clinical trial",
-    "wins contract",
     "recall",
     "data breach",
-    "agrees to acquire",
-    "supply agreement",
-    "investigation",
+    "launches investigation",
+    "files for bankruptcy",
+    "suspends production",
+    "settles lawsuit",
   ],
   [
-    "raises guidance",
-    "cuts guidance",
-    "buyback",
-    "appoints CEO",
+    "merger agreement",
     "announces acquisition",
-    "enters into",
-    "announces offering",
-    "layoffs",
+    "in talks to acquire",
+    "awarded contract",
+    "supply agreement",
+    "announces partnership",
+    "raises dividend",
+    "cuts jobs",
   ],
 ];
 const companyTerms = (names: string[]) => names.map(companySearchTerm);
@@ -159,21 +164,15 @@ const regularIds = new Set(STOCKS.filter((s) => !frequent.includes(s.label)).map
 export function newsPlan(round: number) {
   const phase = round % 3;
   const publisher = phase === 0 ? MARKET_FEEDS[Math.floor(round / 3) % MARKET_FEEDS.length]! : null;
-  // Advance exactly by the number of regular issuers already searched.
-  // Never skip names when the publisher takes the fifth slot.
-  const cursor = 168 * Math.floor(round / 3) + [0, 40, 104][phase]!;
-  const focus = rotate(frequent, round, 8);
-  const rest = Array.from(
-    { length: publisher ? 40 : 64 },
-    (_, i) => companies[(cursor + i) % companies.length]!,
-  );
-  const groups = [
-    companyTerms([...focus.slice(0, 4), ...rest.slice(0, 20)]),
-    companyTerms([...focus.slice(4), ...rest.slice(20, 40)]),
-  ];
-  if (!publisher) groups.push(companyTerms(rest.slice(40)));
-  const events = ["NYSE", "NASDAQ", "SEC filing", ...eventTerms[phase]!];
-  return { searches: [events, ...groups], publisher };
+  const searches = [{ keywords: [...recurringEvents, ...eventTerms[phase]!], hours: 1 }];
+  // Keep the 32 busiest names out of five-hour result sets, where they
+  // compete with smaller issuers. Both halves get a fresh check every 30 min.
+  if (!publisher)
+    searches.push({ keywords: companyTerms(rotate(frequent, phase - 1, 16)), hours: 1 });
+  // Two backfill groups every round preserve 168 regular names per half hour.
+  for (const offset of [0, 1])
+    searches.push({ keywords: companyTerms(rotate(companies, 2 * round + offset, 28)), hours: 5 });
+  return { searches, publisher };
 }
 
 // Public feeds only, even when stock provider credentials exist.
@@ -184,8 +183,7 @@ export async function collectNews(
 ): Promise<Collection> {
   const request = boundedFetch(fetcher, AbortSignal.timeout(45_000));
   const { searches, publisher } = newsPlan(round);
-  const tasks: Array<() => Promise<Report[]>> = searches.map((keywords, index) => async () => {
-    const hours = index === 0 ? 1 : 5;
+  const tasks: Array<() => Promise<Report[]>> = searches.map(({ keywords, hours }) => async () => {
     const articles = await searchGoogleNews(
       keywords,
       { when: hours + "h", maxAttempts: 1, requestTimeoutMs: 6000 },

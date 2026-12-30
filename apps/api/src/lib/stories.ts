@@ -3,11 +3,29 @@ import { EDGAR_SOURCE } from "./providers/edgar.js";
 
 // This is editorial ordering of headlines. It does not assert a market reaction.
 const commentary = [
+  /\b(?:earnings|results?) (?:preview|recap|roundup)\b|\b(?:last (?:year|quarter)['’]s|what happened|a look back|investigation notice|class action reminder|law firm announces)\b/i,
+  /\b(?:heavy volume in|in focus (?:as|after)|stock sees (?:elevated|heavy) volume|shares? edge[sd]? (?:up|down))\b/i,
+  /\b(?:rallies|jumps?|slips?|slides?|surges?|soars?|sinks?|plunges?|climbs?|edges? (?:up|lower|higher|down))\s+(?:[\d.]+%|(?:as|after|on|amid|following)\b)/i,
   /\b(?:stock (?:in play today|draws trading attention|(?:among|one of) today['’]s most active|sees unusual volume|actively traded today)|busy (?:trading )?session)\b/i,
   /\?|^(?:opinion|analysis|explainer|reminder|how |why |what |should |is |will |can |could |top \d+)|\b(?:explained|here['’]s (?:why|how|where|when)|what (?:to know|it means)|predictions?|price targets?|investor alerts?|deadline alert|lead plaintiff|lawsuit investigation|reminds investors|ex[- ]dividend|years? ago|insider trading|stocks? to buy)\b/i,
   /\b(?:stocks?|shares?) (?:are |have )?(?:up|down|rall\w*|jump\w*|soar\w*|slide\w*|fell|fall\w*|ris\w*|rose|surge\w*|gain\w*|slip\w*|drop\w*|hold\w*)\b/i,
 ];
 const actions = [
+  // Require a specific action. A bare contract or lawsuit mention often comes from a recap.
+  /\b(?:signed|secured|awarded|terminated|entered into|reaches|reached|renewed)\b.{0,50}\b(?:contract|agreement|settlement|license|pact|merger|partnership|order)\b/i,
+  /\b(?:contract|settlement|agreement|pact) (?:was |is |has been )?(?:signed|reached|awarded|terminated|renewed)\b/i,
+  /\b(?:probe|investigation|inquiry) (?:opens|begins|expands|widens|ends)\b/i,
+  /\blawsuit (?:alleges|claims|accuses)\b|\b(?:court|judge)\b.{0,35}\b(?:dismisses|overturns|blocks|orders|rules)\b/i,
+  /\b(?:FDA|regulators?)\b.{0,35}\b(?:grants?|clears?|authorizes?|places? .{0,30}on hold)\b/i,
+  /\b(?:meets?|met|misses?|missed|fails? to meet)\b.{0,25}\bprimary (?:trial )?endpoints?\b/i,
+  /\b(?:authorizes?|authorized|expands?|launches?)\b.{0,35}\b(?:share repurchase|stock buyback|buyback program)\b/i,
+  /\b(?:prices?|issues?|offers?|files for)\s+(?:a )?[$£€][\d.,]+.{0,35}\b(?:notes|bonds|offering)\b/i,
+  /\b(?:seeks?|raises?) (?:up to )?[$£€][\d.,]+.{0,22}\b(?:funding|financing|from|loan)\b/i,
+  /\b(?:factory|plant|facility)\b.{0,35}\b(?:asks?|applies?|gets? approval) to build|\b(?:asks?|applies?) to build\b.{0,30}\b(?:factory|plant|facility)\b/i,
+  /\b(?:seeks?|files for|gets?) (?:a )?(?:permit|approval) to (?:build|expand|open)\b/i,
+  /\b(?:credentials?|records?|data|accounts?)\b.{0,20}\b(?:leaked|exposed|stolen)\b.{0,30}\b(?:breach|hack|cyberattack)\b/i,
+  /\bwarns? of\b.{0,30}\b(?:security flaw|data leak|vulnerability|bypass(?:es|ing) (?:web |security )?protection)\b/i,
+  /\b(?:names|hires|elects|promotes)\b.{1,55}\bas (?:its )?(?:new |interim )?(?:CEO|CFO|COO|president|chief (?:executive|financial|operating) officer)\b/i,
   /\b(?:approved|cleared|authorized|banned)\s+(?:in|by|for)\b/i,
   /\b(?:cut\w*|rais\w*|slash\w*|lower\w*|withdraw\w*|boost\w*|suspend\w*|revis\w*|updat\w*)\b.{0,32}\b(?:outlook|forecast|guidance|jobs?|workforce|dividend|production)\b/i,
   /\b(?:reports?|releases?|posts?|announces?|declares?)\b.{0,35}\b(?:results|earnings|sales|revenues?|profits?|loss|layoffs?|closure|buyback|dividend|merger|offering)\b/i,
@@ -22,7 +40,6 @@ const actions = [
 export function developingNews(report: Report, now: number) {
   const age = now - Date.parse(report.published_at);
   if (age < 0 || age >= DEVELOPING_NEWS_MS) return false;
-  if (report.source === EDGAR_SOURCE) return true;
   if (
     report.candidates.every((id) => {
       const judgment = report.scores[id];
@@ -30,6 +47,7 @@ export function developingNews(report: Report, now: number) {
     })
   )
     return false;
+  if (report.source === EDGAR_SOURCE) return true;
   return (
     !commentary.some((pattern) => pattern.test(report.title)) &&
     actions.some((pattern) => pattern.test(report.title))

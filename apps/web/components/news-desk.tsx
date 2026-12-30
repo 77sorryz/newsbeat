@@ -7,7 +7,7 @@ import HeadlineTape from "./headline-tape";
 import { Icon } from "./icons";
 import { currentQuote, price, quoteIndex } from "./stock-observation";
 import { usePublishedFeed } from "./use-published-feed";
-import { FRESH_MS, REFRESH_MS, STOCKS, type Signal } from "@rarebird/contracts";
+import { FRESH_MS, REFRESH_MS, STOCKS, type Feed, type Signal } from "@rarebird/contracts";
 import { companies } from "@/lib/report-companies";
 
 const label = { developing: "Developing", market_move: "Measured move", news_watch: "News watch" };
@@ -22,6 +22,71 @@ const time = (value: string) =>
 const changeTone = (value: number | null) =>
   value === null || value === 0 ? undefined : value > 0 ? "gain" : "loss";
 const signed = (value: number) => `${value >= 0 ? "+" : ""}${value.toFixed(2)}%`;
+type PriceCheck = NonNullable<Feed["coverage"]["price_check"]>;
+function LastScreen({ check, now }: { check: PriceCheck; now: number }) {
+  const { screen } = check;
+  const age = now - Date.parse(check.checked_at);
+  if (!screen || age < 0 || age >= 12 * 3600_000) return null;
+  const reasons = [
+    ["Outside this batch", screen.eligible - screen.selected],
+    ["No fresh quote", screen.missing_quote],
+    ["No pre-report price", screen.missing_baseline],
+    ["Waiting for a full minute", screen.waiting],
+    ["Gaps in price data", screen.gaps],
+    ["Moved at least 0.35%", screen.moved],
+    ["No AI review", screen.unreviewed],
+    ["Failed evidence checks", screen.rejected],
+    ["Low novelty", screen.low_novelty],
+  ] as const;
+  const notice = {
+    checked: "",
+    no_data: "No recent stock prices were available.",
+    unavailable: "The stock feed was unavailable.",
+    scoring_off: "AI scoring was off.",
+    scoring_failed: "The AI review could not finish.",
+    budget_limit: "The AI review limit was reached.",
+  }[check.status];
+  return (
+    <details className="last-screen">
+      <summary>
+        <span>Last screen</span>
+        <time dateTime={check.checked_at}>{time(check.checked_at)}</time>
+        <span>
+          <b>
+            {check.received}/{check.requested}
+          </b>{" "}
+          tickers priced
+        </span>
+        <span>
+          <b>{screen.qualified}</b> early {screen.qualified === 1 ? "match" : "matches"}
+        </span>
+      </summary>
+      <p>
+        {screen.eligible ? (
+          <>
+            Of {screen.eligible} story and ticker {screen.eligible === 1 ? "pair" : "pairs"},{" "}
+            {check.comparable} had comparable prices. In {check.quiet} of those, the stock moved
+            less than 0.35% from its pre-report price.
+          </>
+        ) : (
+          "No developing stories met the screening criteria."
+        )}{" "}
+        {notice}
+      </p>
+      <ul>
+        {reasons.map(
+          ([label, count]) =>
+            count > 0 && (
+              <li key={label}>
+                {label} <b>{count}</b>
+              </li>
+            ),
+        )}
+      </ul>
+    </details>
+  );
+}
+
 type StockResult = { beat_id: string; ticker: string; label: string };
 export default function NewsDesk() {
   const [publisher, setPublisher] = useState("");
@@ -248,6 +313,9 @@ export default function NewsDesk() {
           )}
         </div>
       </div>
+      {!stock && !source && feed?.coverage.price_check && (
+        <LastScreen check={feed.coverage.price_check} now={now} />
+      )}
       {reportingOnly && <HeadlineTape reports={visibleReports} />}
       <div className="filter-tabs" hidden={reportingOnly} role="group" aria-label="Filter signals">
         {[

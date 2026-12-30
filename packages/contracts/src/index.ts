@@ -101,6 +101,22 @@ export const FeedSchema = z.object({
         comparable: z.number().int().nonnegative(),
         quiet: z.number().int().nonnegative(),
         scored: z.number().int().nonnegative(),
+        // Counts of story/company pairs at checked_at, distinct from quote counts.
+        screen: z
+          .object({
+            eligible: z.number().int().nonnegative(),
+            selected: z.number().int().nonnegative(),
+            missing_quote: z.number().int().nonnegative(),
+            missing_baseline: z.number().int().nonnegative(),
+            waiting: z.number().int().nonnegative(),
+            gaps: z.number().int().nonnegative(),
+            moved: z.number().int().nonnegative(),
+            unreviewed: z.number().int().nonnegative(),
+            rejected: z.number().int().nonnegative(),
+            low_novelty: z.number().int().nonnegative(),
+            qualified: z.number().int().nonnegative(),
+          })
+          .optional(),
         status: z.enum([
           "checked",
           "unavailable",

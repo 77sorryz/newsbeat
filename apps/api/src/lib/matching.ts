@@ -327,6 +327,7 @@ export function makeReport(
 }
 // Cheap triage only. A matching verb isn't a judgment about market impact.
 const events = [
+  /\b(?:primary (?:trial )?endpoints?|priority review|share repurchase|senior notes|bond offering|loan agreement|financing|permits?|security flaw|vulnerability|data leak|inquiry|judge)\b/i,
   /\b(?:earnings|guidance|quarterly results|buyback|dividends?|offering|bankruptcy|refinanc\w*|merger|acquir\w*|acquisition|takeover)\b/i,
   /\b(?:FDA|approv\w*|recalls?|clinical trial|lawsuit|sues?|investigat\w*|probe|settlement|files?|filing|ruling)\b/i,
   /\b(?:launch\w*|announc\w*|wins?|appoint\w*|resign\w*|layoffs?|cuts? jobs|agreement|partnership|contracts?|outage|cyberattacks?|breach|halts?|suspends?)\b/i,

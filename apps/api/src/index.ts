@@ -58,6 +58,9 @@ export function createApi(options: { read?: () => Promise<Memory>; clock?: () =>
       );
       // CDN caching ends before any evidence or market-state transition in this result.
       const deadlines = [
+        ...(feed.coverage.price_check
+          ? [Date.parse(feed.coverage.price_check.checked_at) + 12 * 3600_000]
+          : []),
         ...(feed.generated_at ? [Date.parse(feed.generated_at) + FRESH_MS] : []),
         ...feed.reports.map((r) => Date.parse(r.published_at) + 12 * 3600_000),
         ...feed.reports

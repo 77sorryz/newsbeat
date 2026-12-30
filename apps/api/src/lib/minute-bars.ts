@@ -5,6 +5,9 @@ import { boundedFetch } from "./bounded-fetch.js";
 export type MinuteBar = { end: number; close: number; high: number; low: number };
 
 const MINUTE = 60_000;
+export const MAX_PRICE_SYMBOLS = 64;
+// Under one hour of news plus a pre-publication close and three minutes of slack.
+export const MAX_LOOKBACK_MINUTES = 64;
 const tickers = new Set(STOCKS.map((s) => s.ticker));
 const price = z.number().finite().positive();
 const candle = z.object({ t: z.string().datetime(), o: price, h: price, l: price, c: price });
@@ -46,15 +49,17 @@ export async function fetchMinuteBars(
   now: number,
   feed: "iex" | "sip",
   fetcher: typeof fetch = fetch,
+  minutes = MAX_LOOKBACK_MINUTES,
 ): Promise<Map<string, MinuteBar[]>> {
   const result = new Map<string, MinuteBar[]>();
   const headers = credentials();
-  const requested = [...new Set(symbols.filter((s) => tickers.has(s)))].slice(0, 12);
+  const requested = [...new Set(symbols.filter((s) => tickers.has(s)))].slice(0, MAX_PRICE_SYMBOLS);
   if (!headers || !requested.length) return result;
   try {
     // Alpaca timestamps bars by start. The last requested bar must already have ended.
     const stop = Math.floor(now / MINUTE) * MINUTE;
-    const start = stop - 70 * MINUTE;
+    const lookback = Math.min(MAX_LOOKBACK_MINUTES, Math.max(4, Math.ceil(minutes)));
+    const start = stop - lookback * MINUTE;
     const params = new URLSearchParams({
       symbols: requested.join(","),
       feed,
@@ -64,9 +69,10 @@ export async function fetchMinuteBars(
       start: new Date(start).toISOString(),
       end: new Date(stop - MINUTE).toISOString(),
       sort: "asc",
-      limit: "1000", // 12 tickers × 70 minutes fit on one page.
+      // One page across all tickers, even on a fully traded tape. No pagination or retries.
+      limit: String(requested.length * lookback + 1),
     });
-    const request = boundedFetch(fetcher, AbortSignal.timeout(6000), 256_000);
+    const request = boundedFetch(fetcher, AbortSignal.timeout(6000), 800_000);
     const response = await request("https://data.alpaca.markets/v2/stocks/bars?" + params, {
       headers: { ...headers, Accept: "application/json" },
     });
