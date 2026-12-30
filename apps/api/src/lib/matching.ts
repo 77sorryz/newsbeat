@@ -4,30 +4,98 @@ import { EDGAR_SOURCE, filingStocks } from "./providers/edgar.js";
 import { RETENTION_MS, iso } from "./memory.js";
 
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const ordinary = new Set([
-  "apple",
-  "ball",
-  "bill",
-  "block",
-  "box",
-  "city",
-  "gap",
-  "match",
-  "people",
-  "post",
-  "target",
+// Use the same qualified names for RSS queries and identity matching. These
+// short catalog labels can refer to an acronym, a person or a common noun.
+const qualified = new Map<string, string[]>([
+  ["APi", ["APi Group"]],
+  ["Employers", ["Employers Holdings"]],
+  ["Northern", ["Northern Trust"]],
+  ["Cooper", ["CooperCompanies", "Cooper Companies"]],
+  ["Crown", ["Crown Holdings"]],
+  ["Dana", ["Dana Incorporated", "Dana Inc"]],
+  ["City", ["City Holding Company", "City Holding Co"]],
+  ["Hub", ["Hub Group"]],
+  ["Fox", ["Fox Corp", "Fox Corporation"]],
+  ["Ball", ["Ball Corporation", "Ball Corp"]],
+  ["Bill", ["BILL Holdings"]],
+  ["Block", ["Block Inc"]],
+  ["Box", ["Box Inc"]],
+  [
+    "Carnival",
+    [
+      "Carnival Corp",
+      "Carnival Corporation",
+      "Carnival Cruise Line",
+      "Carnival Cruise Lines",
+      "Carnival plc",
+    ],
+  ],
+  ["Gap", ["Gap Inc"]],
+  ["Match", ["Match Group"]],
+  ["Post", ["Post Holdings"]],
+  ["Snap", ["Snap Inc", "Snapchat"]],
+  ["Target", ["Target Corp", "Target Corporation"]],
 ]);
-const aliases = STOCKS.flatMap((stock) =>
-  [...new Set([stock.label, ...stock.keywords])]
+const searchTerms = new Map([
+  ["Alphabet", "Google"],
+  ["Ford", "Ford Motor"],
+  ["AMD", "Advanced Micro Devices"],
+  ["Dow", "Dow Inc"],
+  ["Visa", "Visa Inc"],
+  ["Reliance", "Reliance Steel"],
+  ["Nasdaq", "Nasdaq Inc"],
+]);
+export const companySearchTerm = (label: string) =>
+  qualified.get(label)?.[0] ?? searchTerms.get(label) ?? label;
+
+// A word like "guidance" elsewhere in a headline cannot identify the company.
+// Only accept a short form when issuer language directly follows the name.
+const shortForms = new Set([
+  "Apple",
+  "Ball",
+  "Bill",
+  "Block",
+  "Box",
+  "Carnival",
+  "Fox",
+  "Gap",
+  "Match",
+  "People",
+  "Snap",
+  "Target",
+]);
+const issuerContext = String.raw`(?=(?:['’]s|,)?\s+(?:Inc(?:orporated)?|Corp(?:oration)?|shares|stock|earnings|CEO|CFO|dividend|buyback|revenue|guidance|acquires|reports|announces|(?:raises|cuts|withdraws) (?:its )?(?:guidance|outlook|dividend))\b)`;
+const appleProducts = /\b(?:iPhones?|iPads?|macOS|App Store|Tim Cook)\b/i;
+const aliases = STOCKS.flatMap((stock) => {
+  const fullNames = qualified.get(stock.label) ?? stock.keywords;
+  const names = new Set(fullNames);
+  if (!qualified.has(stock.label) || shortForms.has(stock.label)) names.add(stock.label);
+  return [...names]
     .filter((name) => name.length > 2 && !/^[A-Z0-9]{1,6}$/.test(name))
-    .map((name) => ({
-      stock,
-      name,
-      lower: name.toLowerCase(),
-      pattern: new RegExp(`\\b${escape(name)}\\b`, "i"),
-    })),
-).sort((a, b) => b.name.length - a.name.length);
+    .map((name) => {
+      const suffix =
+        name === stock.label && name !== "Apple" && shortForms.has(name) ? issuerContext : "";
+      const literal = escape(name).replace(/ (Inc|Corp|Incorporated|Corporation)$/, ",? $1");
+      return {
+        stock,
+        name,
+        lower: name.toLowerCase(),
+        pattern: new RegExp("\\b" + literal + "\\b" + suffix, "i"),
+      };
+    });
+}).sort((a, b) => b.name.length - a.name.length);
+const appleIssuer = new RegExp("\\bApple\\b" + issuerContext, "i");
 const symbols = new Map(STOCKS.map((s) => [s.ticker.toUpperCase(), s]));
+const ambiguousSymbols = new Set(["LPG", "COO", "HR", "IT", "ON", "ALL", "ICE"]);
+const reviewIds = new Set(
+  STOCKS.filter(
+    (s) =>
+      qualified.has(s.label) ||
+      shortForms.has(s.label) ||
+      ambiguousSymbols.has(s.ticker) ||
+      ["V", "RS", "NDAQ", "DOW", "KO", "GOOGL", "GOOG"].includes(s.ticker),
+  ).map((s) => s.beat_id),
+);
 export function matchStocks(title: string): Stock[] {
   const matches = new Map<string, Stock>();
   for (const match of title.matchAll(
@@ -39,6 +107,7 @@ export function matchStocks(title: string): Stock[] {
   // Remove only the incidental phrase from the alias search. Keep explicit
   // tickers, other companies and the original reporting intact.
   let remaining = title
+    .replace(/\bCoca[- ]Cola (?:HBC|Europacific Partners|FEMSA|Bottling)\b/gi, " ")
     .replace(/\bAmazon (?:lakes?|river|rainforest|basin)\b/gi, " ")
     .replace(/\b(?:price targets?|target cuts?(?=\s*(?:$|[.,:;!?]|by\b|from\b|to\b)))\b/gi, " ")
     .replace(/\bSeth Rollins\b/gi, " ")
@@ -60,8 +129,10 @@ export function matchStocks(title: string): Stock[] {
       /\b(?:from|by) (?:a )?Walmart (?:worker|employee|cashier)\b/gi,
       " ",
     );
-  const normalized = remaining.toLowerCase();
-  for (const { stock, name, lower, pattern } of aliases) {
+  const normalized = remaining.toLowerCase().replace(/, /g, " ");
+  // An explicit share class takes precedence over a generic issuer name.
+  const identified = new Set([...matches.values()].map((s) => s.label));
+  for (const { stock, lower, pattern } of aliases) {
     if (!normalized.includes(lower) || !pattern.test(remaining)) continue;
     // Immigration updates and overseas namesakes routinely share these names.
     // Require issuer context for a bare name. Explicit symbols were matched above.
@@ -95,28 +166,25 @@ export function matchStocks(title: string): Stock[] {
       continue;
     if (
       stock.ticker === "AAPL" &&
-      /\b(?:apple[- ](?:snails?|soda|juice|pie|orchards?|cider|trees?)|golden apple)\b/i.test(
-        title,
-      ) &&
-      !/\b(?:AAPL|Apple Inc|iPhones?|iPads?|macOS|App Store|Tim Cook)\b/i.test(title)
+      !appleProducts.test(title) &&
+      (!appleIssuer.test(title) ||
+        /\b(?:apple[- ](?:snails?|soda|juice|pie|orchards?|cider|trees?)|golden apple)\b/i.test(
+          title,
+        ))
     )
       continue;
-    if (
-      ordinary.has(name.toLowerCase()) &&
-      !(stock.ticker === "BILL" && /\bBILL Holdings\b/i.test(title)) &&
-      !/\b(?:stock|shares|earnings|CEO|CFO|Inc|Corp|dividend|buyback|revenue|guidance|acquire|acquisition|merger)\b/i.test(
-        title,
-      )
-    )
-      continue;
-    matches.set(stock.beat_id, stock);
     remaining = remaining.replace(pattern, " ");
+    if (identified.has(stock.label)) continue;
+    identified.add(stock.label);
+    matches.set(stock.beat_id, stock);
     if (matches.size >= 4) break;
   }
   // Ticker-led releases are common in first reports, while arbitrary uppercase words are not identities.
   for (const match of title.matchAll(
     /\b([A-Z][A-Z0-9.\-]{1,5})\s+(?:announces|reports|raises guidance|cuts guidance|wins|agrees|acquires|files|recalls|halts|appoints|launches|SEC filing)\b/gi,
   )) {
+    // An acronym inside another issuer's name or a job title isn't a ticker.
+    if (ambiguousSymbols.has(match[1]!) && match.index !== 0) continue;
     // Event verbs may be title-cased, but a ticker must be uppercase.
     const stock = symbols.get(match[1]!);
     if (stock) matches.set(stock.beat_id, stock);
@@ -234,7 +302,7 @@ export function screenPriorReports(reports: Report[]) {
   return reports.flatMap((report) => {
     if (report.source === EDGAR_SOURCE || Object.keys(report.scores).length) return [report];
     if (noise.some((pattern) => pattern.test(report.title))) return [];
-    if (!/\b(?:Visa|Reliance|Nasdaq)\b/i.test(report.title)) return [report];
+    if (!report.candidates.some((id) => reviewIds.has(id))) return [report];
     const valid = new Set(matchStocks(report.title).map((s) => s.beat_id));
     const candidates = report.candidates.filter((id) => valid.has(id));
     return candidates.length ? [{ ...report, candidates }] : [];

@@ -1,7 +1,13 @@
 import { STOCKS, type Quote, type Report } from "@rarebird/contracts";
 import { boundedFetch } from "./bounded-fetch.js";
 import { iso, type Memory } from "./memory.js";
-import { makeReport, deduplicate, developing, isCompanyNews } from "./matching.js";
+import {
+  companySearchTerm,
+  makeReport,
+  deduplicate,
+  developing,
+  isCompanyNews,
+} from "./matching.js";
 import { searchGoogleNews } from "./providers/googlenews.js";
 import { EDGAR_URL, parseFilings } from "./providers/edgar.js";
 import { assertFeedXml, parseFeed } from "./providers/rss.js";
@@ -147,21 +153,7 @@ const eventTerms = [
     "layoffs",
   ],
 ];
-const searchTerms = new Map([
-  ["Alphabet", "Google"],
-  ["Ford", "Ford Motor"],
-  ["AMD", "Advanced Micro Devices"],
-  ["Dow", "Dow Inc"],
-  ["Visa", "Visa Inc"],
-  ["Reliance", "Reliance Steel"],
-  ["Nasdaq", "Nasdaq Inc"],
-  ["Hub", "Hub Group"],
-  ["Bill", "BILL Holdings"],
-  ["Target", "Target Corp"],
-  ["Block", "Block Inc"],
-  ["Fox", "Fox Corp"],
-]);
-const companyTerms = (names: string[]) => names.map((name) => searchTerms.get(name) ?? name);
+const companyTerms = (names: string[]) => names.map(companySearchTerm);
 const regularIds = new Set(STOCKS.filter((s) => !frequent.includes(s.label)).map((s) => s.beat_id));
 
 export function newsPlan(round: number) {

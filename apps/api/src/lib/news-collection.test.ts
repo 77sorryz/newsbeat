@@ -12,6 +12,20 @@ test("27 checks cover every company search term from every starting phase", () =
     "Visa Inc",
     "Reliance Steel",
     "Nasdaq Inc",
+    "APi Group",
+    "Employers Holdings",
+    "Northern Trust",
+    "CooperCompanies",
+    "Crown Holdings",
+    "Dana Incorporated",
+    "City Holding Company",
+    "Ball Corporation",
+    "Box Inc",
+    "Carnival Corp",
+    "Gap Inc",
+    "Match Group",
+    "Post Holdings",
+    "Snap Inc",
     "Hub Group",
     "BILL Holdings",
     "Target Corp",
@@ -32,6 +46,18 @@ test("27 checks cover every company search term from every starting phase", () =
         names.add(term);
       }
     }
+    for (const label of [
+      "APi",
+      "Employers",
+      "Northern",
+      "Cooper",
+      "Snap",
+      "Crown",
+      "Gap",
+      "Box",
+      "Carnival",
+    ])
+      assert.ok(!names.has(label), label);
     assert.equal(names.size, new Set(STOCKS.map((s) => s.label)).size);
   }
   assert.notEqual(newsPlan(3).publisher!.url, newsPlan(0).publisher!.url);
@@ -188,9 +214,19 @@ test("publication removes old unscored mistakes and preserves identity, discover
       },
     },
   };
-  assert.deepEqual(screenPriorReports([base, immigration, split, judged]), [
+  const api = STOCKS.find((s) => s.ticker === "APG")!.beat_id;
+  const mixed = {
+    ...base,
+    title: "Microsoft updates its Windows API",
+    candidates: [...base.candidates, api],
+  };
+  const acronym = { ...base, title: "New API launches for developers", candidates: [api] };
+  const filing = { ...acronym, source: EDGAR_SOURCE };
+  assert.deepEqual(screenPriorReports([base, immigration, split, judged, mixed, acronym, filing]), [
     base,
     { ...split, candidates: base.candidates },
     judged,
+    { ...mixed, candidates: base.candidates },
+    filing,
   ]);
 });

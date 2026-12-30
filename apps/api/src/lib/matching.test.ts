@@ -104,3 +104,59 @@ test("broad searches skip shopping ads, recaps and stock predictions", () => {
   assert.equal(isCompanyNews("Microsoft acquires software partner for just $500 million"), true);
   assert.equal(isCompanyNews("Intel cuts its revenue forecast"), true);
 });
+
+test("financial words elsewhere do not turn ordinary nouns into issuers", () => {
+  for (const [title, expected] of [
+    ["Guidance For Employers And Statement For Workers", []],
+    ["Microsoft exec says the old API can do it all", ["MSFT"]],
+    ["API reports an oil inventory build", []],
+    ["Intel (INTC) eyes startup acquisition to close tech gap", ["INTC"]],
+    ["Airbus caps its buyback tranche below target", []],
+    ["Novo Nordisk lost its crown and launched a new pill", ["NVO"]],
+    ["Israeli strike said to target a bus in northern Lebanon", []],
+    ["Party suggests snap presidential election", []],
+    ["Cooper Health gets court blessing for data breach settlement", []],
+    ["The Supreme Court rules out DANA investigation", []],
+    ["Artist wins Bilbao Carnival poster contest", []],
+    ["Marvel box office earnings beat expectations", []],
+    ["Companies post earnings ahead of the holiday", []],
+    ["A Microsoft takeover target near build cost", ["MSFT"]],
+    ["Crown princess takes a city break", []],
+    ["Burshane LPG appoints a new registrar", []],
+    ["Microsoft COO announces hiring plans", ["MSFT"]],
+    ["Coca-Cola HBC unit accepts bond buyback", []],
+    ["Coca-Cola Europacific Partners: Invesco falls below 5% of votes", ["IVZ"]],
+    ["Alphabet Class C (NASDAQ:GOOG) fell on the Nasdaq index", ["GOOG"]],
+  ] as const)
+    assert.deepEqual(tickers(title), expected, title);
+});
+
+test("qualified company names, local issuer context and explicit symbols survive", () => {
+  for (const [title, symbol] of [
+    ["APi Group launches a service", "APG"],
+    ["Apple unveils a new iPhone", "AAPL"],
+    ["Post Holdings reports earnings", "POST"],
+    ["Employers Holdings, Inc. reports earnings", "EIG"],
+    ["Northern Trust announces leadership changes", "NTRS"],
+    ["CooperCompanies raises guidance", "COO"],
+    ["The Cooper Companies announces a recall", "COO"],
+    ["Crown Holdings board announces dividend", "CCK"],
+    ["Crown Castle reports earnings", "CCI"],
+    ["Dana Incorporated wins a contract", "DAN"],
+    ["Carnival Cruise Line launches a ship", "CCL"],
+    ["Snap shares fall after earnings", "SNAP"],
+    ["Snap Inc. appoints a director", "SNAP"],
+    ["Box, Inc. acquires a startup", "BOX"],
+    ["Gap cuts guidance as sales fall", "GAP"],
+    ["Gap Inc. announces store openings", "GAP"],
+    ["Dorian LPG appoints a new CFO", "LPG"],
+    ["LPG announces dividend", "LPG"],
+    ["Investors see a tech gap at $GAP", "GAP"],
+    ["Coca-Cola Consolidated reports earnings", "COKE"],
+    ["Coca-Cola announces a dividend", "KO"],
+    ["Google and Alphabet announce new investment", "GOOGL"],
+  ] as const)
+    assert.deepEqual(tickers(title), [symbol], title);
+  assert.deepEqual(tickers("Alphabet ($GOOG, $GOOGL) issues shares"), ["GOOG", "GOOGL"]);
+  assert.deepEqual(tickers("Microsoft and APi Group announce new API").sort(), ["APG", "MSFT"]);
+});
