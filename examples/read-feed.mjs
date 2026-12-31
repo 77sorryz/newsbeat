@@ -45,10 +45,15 @@ export function describeFeed(feed) {
     lines.push(`${signal.ticker} · ${signal.kind} · ${signal.headline}`);
     lines.push(`  ${signal.evidence[0]?.source} · ${signal.evidence[0]?.url}`);
   }
-  if (!feed.signals.length)
-    lines.push(
-      "No accepted findings in this snapshot. Inspect reports and coverage for unscored or missing evidence.",
-    );
+  if (!feed.signals.length) {
+    if (!feed.reports.length) lines.push("No reports for this symbol in the current snapshot.");
+    else {
+      lines.push("Collected headlines without an accepted signal (up to five):");
+      for (const report of feed.reports.slice(0, 5)) {
+        lines.push(`  ${report.title} · ${report.source} · ${report.url}`);
+      }
+    }
+  }
   return lines.join("\n");
 }
 
@@ -65,6 +70,10 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     console.log(values.json ? JSON.stringify(feed, null, 2) : describeFeed(feed));
   } catch (error) {
     console.error("Feed read failed. " + error.message);
+    if (error.cause?.code === "ECONNREFUSED")
+      console.error(
+        "Start the local terminal with npm run dev or pass --base-url for a running server.",
+      );
     process.exitCode = 1;
   }
 }

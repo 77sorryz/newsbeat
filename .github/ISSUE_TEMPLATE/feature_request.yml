@@ -1,21 +1,16 @@
-name: Feature request
-description: Propose a capability, an endpoint or a surface.
+name: Suggest an improvement
+description: Show how a change would help you use the terminal, feed or code.
 labels: ["enhancement"]
 body:
   - type: textarea
     id: problem
     attributes:
-      label: What are you trying to build?
-      description: Describe the agent or product, not the API shape. The shape is easier to agree on once the goal is clear.
+      label: What are you trying to do?
+      description: A specific example helps us understand where you got stuck.
     validations:
       required: true
   - type: textarea
-    id: today
-    attributes:
-      label: What do you do today instead?
-      description: The workaround you are replacing tells us how much the feature is worth.
-  - type: textarea
     id: proposal
     attributes:
-      label: Proposed shape, if you have one
-      render: json
+      label: What small change would help?
+      description: Describe the result you would want to see. A sketch or sample output is welcome.

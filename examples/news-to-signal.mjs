@@ -1,6 +1,6 @@
 /**
  * Offline walkthrough using explicit synthetic news, judgments and observations.
- * No provider is contacted and no state is written. Run after npm run build:core.
+ * No provider is contacted and no state is written. Run with npm run demo.
  */
 import { parseArgs } from "node:util";
 import { fileURLToPath } from "node:url";
@@ -77,9 +77,9 @@ export function printDemo(json = false) {
     return;
   }
   const signal = result.feed.signals[0];
-  console.log("Newsbeat · offline walkthrough");
+  console.log("NewsBeat · offline walkthrough");
   console.log(
-    "All news, judgments and prices below are synthetic fixtures. No network calls or writes.",
+    "All news, judgments and prices below are synthetic fixtures. No provider calls or saved feed.",
   );
   console.log();
   if (!signal) {

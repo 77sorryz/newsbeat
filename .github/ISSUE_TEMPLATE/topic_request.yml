@@ -1,33 +1,22 @@
-name: Topic request
-description: Request a company for the Newsbeat catalog.
-labels: ["topic", "good first issue"]
+name: Add or correct a company
+description: Suggest a missing US stock or a correction to a company listing.
 body:
-  - type: markdown
-    attributes:
-      value: |
-        Include the issuer or project name and ticker. For tickers shared by
-        multiple assets, include an exchange or network so we can identify it.
   - type: input
-    id: label
+    id: company
     attributes:
-      label: Asset name and ticker
-      placeholder: NVIDIA (NVDA)
+      label: Company, ticker and exchange
+      placeholder: Example Corp (EXMP), Nasdaq
     validations:
       required: true
   - type: textarea
-    id: why
+    id: change
     attributes:
-      label: What company development would you follow?
-      description: What decision does it feed, and how often would it change?
+      label: What should change?
+      description: Mention a missing listing, name change, ticker change or alternate company name.
     validations:
       required: true
   - type: input
-    id: concepts
+    id: source
     attributes:
-      label: Official website or listing
-      placeholder: https://www.nvidia.com/
-  - type: input
-    id: sources
-    attributes:
-      label: Sources you would trust for it
-      placeholder: Reuters, Bloomberg, TrendForce
+      label: Public source
+      description: A company investor page, exchange listing or SEC filing helps confirm the identity.

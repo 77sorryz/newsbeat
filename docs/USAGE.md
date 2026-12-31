@@ -12,7 +12,7 @@ The frontend is one consumer of the core. You can also read a saved feed over HT
 | An API server without the frontend     | `npm run start:api`         |
 | Direct access to the engine            | `@rarebird/api/core`        |
 
-Build the core with `npm run build:core` before running examples or starting the standalone server. The repository's workspace packages are used locally. They are not published as a standalone npm SDK.
+The npm commands build the core automatically. Run `npm run build:core` first if you import it directly. The engine is a local workspace package with the original `@rarebird` import path.
 
 ## Read without starting collection
 

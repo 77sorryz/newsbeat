@@ -1,7 +1,9 @@
-## Change
+## What changed?
 
-Describe the concrete behavior and the problem it solves.
+<!-- Give one example of the problem and how this change affects the result. -->
 
-## Verification
+## How did you check it?
 
-List the checks run and any material limitations. Confirm whether collection switches or paid usage changed.
+<!-- List the tests you ran and anything you couldn't verify. For UI changes, a screenshot with sample data helps. -->
+
+<!-- If this affects collection, timing or paid requests, describe the impact. -->

@@ -6,6 +6,6 @@
       "schedule": "* * * * *"
     }
   ],
-  "buildCommand": "cd ../.. && npm run build && node scripts/import-once.mjs",
+  "buildCommand": "cd ../.. && npm run build",
   "regions": ["iad1"]
 }

@@ -44,6 +44,17 @@ test("the feed client validates one scoped read and preserves original evidence"
   assert.match(describeFeed(feed), /NVDA · developing/);
 });
 
+test("the read-only example shows collected headlines separately from accepted signals", () => {
+  const { feed } = createDemo();
+  const reports = feed.reports.map((report) => ({ ...report, scores: {} }));
+  const result = describeFeed({ ...feed, reports, signals: [] });
+  assert.ok(result.includes("without an accepted signal"));
+  assert.ok(result.includes(reports[0].title));
+  assert.ok(result.includes(reports[0].url));
+  assert.ok(!result.includes("· developing"));
+  assert.match(describeFeed({ ...feed, reports: [], signals: [] }), /No reports for this symbol/);
+});
+
 test("the client explains failed HTTP, checkpoints and invalid feeds without dumping response bodies", async () => {
   await assert.rejects(
     readFeed({ fetcher: async () => new Response("restricted", { status: 403 }) }),

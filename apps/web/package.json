@@ -1,7 +1,7 @@
 {
   "name": "rarebird-web",
   "version": "0.2.0",
-  "description": "Newsbeat news desk and basic landing page.",
+  "description": "NewsBeat stock news terminal and company research desk.",
   "private": true,
   "scripts": {
     "dev": "next dev",

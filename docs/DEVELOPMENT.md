@@ -1,15 +1,14 @@
 # Development and operation
 
-Use Node.js 22+ and npm workspaces from the repository root.
+Use Node.js 22.9 or later and npm from the repository root. If you use nvm, run `nvm install` to select the version in `.nvmrc`.
 
 ```sh
 npm ci
-npm run build:core
 npm run demo
 npm run dev
 ```
 
-The web app normally uses port 3000. The offline demo works without the web app and uses explicit synthetic fixtures. No secrets are required to build, test or run that example. `.env.example` lists supported variables. Keep actual credentials in the root `.env.local` or the deployment's secret settings.
+The [local terminal](http://localhost:3000) starts with an empty feed. The demo prints a synthetic example in your shell and keeps it out of the terminal’s saved data. You can run both without credentials. `.env.example` lists supported variables. Keep actual credentials in the root `.env.local` or the deployment's secret settings.
 
 Run `npm run check` for formatting, production builds and behavior checks. `npm run format` applies the repository's formatter. `npm run build:core` builds only the contracts and engine when working without the frontend. `npm run start:api` serves the standalone API on port 3013 after building the core.
 
@@ -17,7 +16,7 @@ The [usage guide](USAGE.md) documents the reusable engine entry point. The [exam
 
 ## One local collection
 
-Copy `.env.example` to `.env.local`. Set `NEWSBEAT_COLLECTION_ENABLED=true`. Leave `NEWSBEAT_SCORING_ENABLED=false` to collect public RSS without paid inference.
+Copy `.env.example` to `.env.local`. Set `NEWSBEAT_COLLECTION_ENABLED=true`. For public news only, keep scoring off and leave stock credentials unset, including any shell variables named `APCA_API_KEY_ID` and `APCA_API_SECRET_KEY`. With stock credentials configured, a manual collection also requests quotes. The early signals switch controls scheduled runs.
 
 ```sh
 npm run collect
@@ -31,17 +30,9 @@ Enable TypeSafe only when intended. Set `TYPESAFE_API_KEY`, `NEWSBEAT_SCORING_EN
 
 ## Vercel
 
-The project root is `apps/web`, with the build and install commands running at the monorepo root. The root build command is `npm run build`. The install command is `npm ci`. The repository keeps the existing technical workspace names.
+Set the Vercel root directory to `apps/web`. Use `cd ../.. && npm ci` for the install command. The checked-in [Vercel configuration](../apps/web/vercel.json) builds from the workspace root with `cd ../.. && npm run build`.
 
 Connect an existing private Vercel Blob store to the deployment. The SDK uses `BLOB_STORE_ID` and the deployment’s OIDC identity. Legacy `BLOB_READ_WRITE_TOKEN` credentials still work. A store ID alone leaves local collection on disk. There is no Neon or Supabase runtime dependency. A deployment without storage shows an unavailable feed rather than starting an alternative service.
-
-### One-time news check
-
-Save the current `/api/feed` JSON outside the repository. After committing the release and running `npm run build:core`, run `node scripts/prepare-reporting.mjs /path/to/feed.json /path/to/new-batch.b64`. This makes five news requests and skips all quotes and model calls. It uses the saved round to rotate issuers, skips headlines already visible and prioritizes fresh developments across companies before repeats. The command creates a new local file only. It stops if no new reports qualify.
-
-For a deployment whose private store accepts only hosted identities, `scripts/import-once.mjs` can publish a recent local RSS check after the production build. Leave `NEWSBEAT_RSS_IMPORT` unset for normal deployments. For a single release, supply base64-encoded JSON with the full Git SHA in `commit`, collection time in milliseconds in `checkedAt`, request counts in `checks` and `successful`, and up to 50 `articles` containing only `title`, `url`, `source` and `published_at`. Remove the temporary input after deployment. Never commit news batches or credentials.
-
-The importer ignores other commits, previews, batches aged ten minutes or more and snapshots already published. It rechecks article URLs and company matches locally and uses the existing publication lease. It makes no news, stock or model requests. The usual 12-hour evidence window applies.
 
 ### Scheduled collection
 
@@ -51,10 +42,22 @@ Each scheduled news run reads a single public source. That allows 1,440 schedule
 
 Optional early watches use `GET /api/cron/signals` with the same cron authorization. Set `NEWSBEAT_EARLY_SIGNALS_ENABLED=true` with collection and Alpaca credentials to check one batch of up to 64 stocks with eligible developing news each minute during weekday US trading hours. The cap is 390 Alpaca requests per weekday, with none during empty minutes. The number of readers does not change it. Enable the separate scoring switch and TypeSafe key for at most six calls and 72 questions per UTC day. The example environment sets these limits for operator runs too. Zero caps disable paid work. Turn off the early signals switch and redeploy to stop scheduled provider calls while keeping news. The public feed exposes the latest attempt under `coverage.price_check` and prices under `quotes`. The unfiltered response includes the screening breakdown under `coverage.price_check.screen`.
 
-Pushing the rebuilt main branch may deploy through the existing Vercel Git integration. The news schedule operates independently of optional local scoring. Hosting plans, old resources and integrations are managed separately. This cleanup does not cancel paid service subscriptions.
-
 ## Browser checks
 
-Install Chromium once with `npm exec -w rarebird-web -- playwright install chromium`. Start a local production build on port 3012 and run `PLAYWRIGHT_BASE_URL=http://127.0.0.1:3012 npm run test:ui` in another terminal. Fixtures block external requests and test desktop, 390-pixel phones and 320-pixel phones.
+Run the following from the root with collection and provider credentials off.
+
+```sh
+npm exec -w rarebird-web -- playwright install chromium
+npm run build
+npm run start -w rarebird-web -- --hostname 127.0.0.1 --port 3012
+```
+
+In a second terminal, run the browser tests.
+
+```sh
+PLAYWRIGHT_BASE_URL=http://127.0.0.1:3012 npm run test:ui
+```
+
+Fixtures block external requests and test desktop, 390-pixel phones and 320-pixel phones.
 
 `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` can reuse an existing browser. `PLAYWRIGHT_OUTPUT_DIR` changes the temporary diagnostics destination.

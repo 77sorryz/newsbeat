@@ -1195,9 +1195,11 @@ export default function MarketFeed() {
                       ? "The host limited this request. Wait a moment, then try again."
                       : "Check your connection and try the published feed again."
                     : !reports.length
-                      ? coverage?.collection_enabled
-                        ? "Newsbeat checks for new stories every minute."
-                        : "Waiting for the next edition."
+                      ? process.env.NODE_ENV === "development"
+                        ? "To load a local edition, set NEWSBEAT_COLLECTION_ENABLED=true in the root .env.local and run npm run collect."
+                        : coverage?.collection_enabled
+                          ? "Newsbeat checks for new stories every minute."
+                          : "Waiting for the next edition."
                       : "Bookmark a headline to keep it here until it expires."}
                 </p>
                 {savedView && !failed ? (

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-31 · News terminal and contributor quickstart
+
+The terminal groups repeated coverage, surfaces developing stories and links reports to stock observations. The Vercel job checks one rotating news source each minute when enabled. Optional price checks share that job and target stocks with developing stories.
+
+The demo, web app and standalone API now build the engine automatically. Git hooks are opt-in. The scheduled collector replaces the old deployment-time import.
+
 ## Developer workflow and original project idea
 
 Restored the original October emphasis on source-linked answers and November's evidence and freshness principles in the README. Added a public engine entry point, a fully offline news-to-signal example, a validated feed client and an embedding guide. Local web and collector commands now share the root configuration. Formatting commands and example checks make the core easier to read, run and extend.

@@ -1,33 +1,38 @@
 {
-  "name": "rarebird",
+  "name": "newsbeat",
   "version": "0.2.0",
   "private": true,
-  "description": "Open-source market intelligence connecting developing company news to stock signals and traceable evidence.",
+  "description": "An open-source stock news terminal that links developing stories to measured market reactions.",
   "license": "MIT",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.9.0"
   },
   "workspaces": [
     "apps/*",
     "packages/*"
   ],
   "scripts": {
-    "build": "npm run build:core && npm run build -w rarebird-web",
-    "build:packages": "npm run build -w @rarebird/contracts",
-    "test": "npm run build:core && node --test packages/contracts/dist/*.test.js apps/api/dist/lib/*.test.js apps/api/dist/lib/providers/*.test.js examples/*.test.mjs scripts/*.test.mjs",
-    "dev": "npm run dev -w rarebird-web",
-    "check": "npm run format:check && npm run build && npm test",
-    "prepare": "git config core.hooksPath .githooks || true",
-    "collect": "npm run build:core && node --env-file-if-exists=.env.local apps/api/dist/collect.js",
-    "test:ui": "npm run test:ui -w rarebird-web",
-    "build:core": "npm run build:packages && npm run build -w @rarebird/api",
-    "start:api": "node --env-file-if-exists=.env.local apps/api/dist/server.js",
+    "predev": "npm run build:core",
+    "dev": "npm run dev -w rarebird-web --",
+    "predemo": "npm run --silent build:core",
     "demo": "node examples/news-to-signal.mjs",
+    "collect": "npm run build:core && node --env-file-if-exists=.env.local apps/api/dist/collect.js",
+    "prestart:api": "npm run build:core",
+    "start:api": "node --env-file-if-exists=.env.local apps/api/dist/server.js",
+    "build": "npm run build:core && npm run build -w rarebird-web",
+    "build:core": "npm run build:packages && npm run build -w @rarebird/api",
+    "build:packages": "npm run build -w @rarebird/contracts",
+    "check": "npm run format:check && npm run build && npm run test:built",
+    "test": "npm run build:core && npm run test:built",
+    "test:built": "node --test packages/contracts/dist/*.test.js apps/api/dist/lib/*.test.js apps/api/dist/lib/providers/*.test.js examples/*.test.mjs scripts/*.test.mjs",
+    "test:ui": "npm run test:ui -w rarebird-web",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "hooks:install": "git config --local core.hooksPath .githooks"
   },
   "allowScripts": {
-    "esbuild@0.28.2": true
+    "esbuild@0.28.2": true,
+    "fsevents@2.3.3": false
   },
   "keywords": [
     "news",
@@ -37,12 +42,15 @@
     "typesafe-ai",
     "research"
   ],
-  "homepage": "https://www.rarebird.network",
+  "homepage": "https://news-beat.vercel.app/",
   "repository": {
     "type": "git",
     "url": "https://github.com/thepeternemec/newsbeat.git"
   },
   "devDependencies": {
     "prettier": "3.10.3"
+  },
+  "bugs": {
+    "url": "https://github.com/thepeternemec/newsbeat/issues"
   }
 }

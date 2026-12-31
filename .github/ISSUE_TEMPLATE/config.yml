@@ -1,5 +1,8 @@
 blank_issues_enabled: true
 contact_links:
-  - name: Core architecture and limits
+  - name: Report a security issue privately
+    url: https://github.com/thepeternemec/newsbeat/blob/main/SECURITY.md
+    about: Find the private reporting instructions for vulnerabilities.
+  - name: Understand the feed
     url: https://github.com/thepeternemec/newsbeat/blob/main/docs/ARCHITECTURE.md
-    about: Read the current collector, scoring and stock signal rules.
+    about: See how NewsBeat matches companies, groups stories and measures price moves.

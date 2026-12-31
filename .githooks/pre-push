@@ -1,15 +1,5 @@
 #!/bin/sh
-#
-# Refuse to rewrite published history on main.
-#
-# This exists because it happened: a commit was amended after it had been pushed,
-# which rewrites history for everyone. Nothing was lost that time — the
-# contribution below it survived — but the window was real and the mistake was
-# one `--amend` away from erasing somebody else's work.
-#
-# Branch protection on GitHub blocks this server-side. This blocks it before the
-# push leaves the machine, which also covers forks and anyone working offline.
-
+# Refuse non-fast-forward pushes to main.
 protected="refs/heads/main"
 
 while read -r local_ref local_sha remote_ref remote_sha; do

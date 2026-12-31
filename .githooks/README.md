@@ -1,17 +1,10 @@
-# Local Git hooks
+# Optional Git hooks
 
-Newsbeat installs these hooks through the root `prepare` script during `npm ci` or `npm install`.
+To enable both hooks for this clone, run `npm run hooks:install` from the repository root. This sets the local Git `core.hooksPath` to `.githooks`. If you already use custom hooks, review the scripts before switching.
 
-| Hook                     | Purpose                                                                        |
-| ------------------------ | ------------------------------------------------------------------------------ |
-| [pre-commit](pre-commit) | Builds the shared packages and API to catch compilation errors before a commit |
-| [pre-push](pre-push)     | Rejects non-fast-forward updates to `main` to protect published history        |
+- [pre-commit](pre-commit) builds the shared contracts and API.
+- [pre-push](pre-push) blocks pushes that would rewrite the history of `main`.
 
-Run commands from the repository root. The full build and tests remain separate checks:
+To go back to Git's default hooks, run `git config --local --unset core.hooksPath`. If you used a custom local path, restore that value instead.
 
-```bash
-npm run build
-npm test
-```
-
-See [Contributing](../CONTRIBUTING.md) for the pull-request workflow and [Development](../docs/DEVELOPMENT.md) for local setup.
+See [Contributing](../CONTRIBUTING.md) for the full checks.

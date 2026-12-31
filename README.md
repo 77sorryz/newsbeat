@@ -1,130 +1,90 @@
-<h1 align="center">newsbeat.</h1>
-<p align="center"><strong>Ask what happened. Know what matters.</strong></p>
-<p align="center">An open-source engine connecting developing company news to stock market signals.</p>
-<p align="center"><a href="examples/README.md">Run an example</a> · <a href="docs/USAGE.md">Use the engine</a> · <a href="docs/ARCHITECTURE.md">Architecture</a> · <a href="https://news-beat.vercel.app/">Market news</a> · <a href="https://news-beat.vercel.app/developers">Feed API</a></p>
-<p align="center"><a href="https://github.com/thepeternemec/newsbeat/actions/workflows/ci.yml"><img src="https://github.com/thepeternemec/newsbeat/actions/workflows/ci.yml/badge.svg" alt="Core checks" /></a> · <a href="LICENSE">MIT licensed</a></p>
+<h1 align="center">NewsBeat</h1>
 
-A company changes its guidance. A product is recalled. A major contract is announced. The useful question is what that development means for the company and how the market is responding.
+<p align="center"><strong>What changed at a company, and has the stock moved yet?</strong></p>
 
-Newsbeat collects reporting, identifies the companies involved, uses **TypeSafe AI** to assess the evidence, and connects it to stock observations. The result is a structured finding with the original sources, timestamps and market context attached.
+<p align="center">
+  <a href="https://github.com/thepeternemec/newsbeat/actions/workflows/ci.yml"><img alt="Core checks" src="https://github.com/thepeternemec/newsbeat/actions/workflows/ci.yml/badge.svg?branch=main" /></a>
+  <a href="https://nodejs.org/en/download"><img alt="Node.js 22.9+" src="https://img.shields.io/badge/Node.js-22.9%2B-238553?logo=nodedotjs&amp;logoColor=white&amp;labelColor=202B38" /></a>
+  <a href="packages/contracts/src"><img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&amp;logoColor=white" /></a>
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-F7AE24?labelColor=202B38" /></a>
+  <a href="CONTRIBUTING.md"><img alt="Contributions welcome" src="https://img.shields.io/badge/PRs-welcome-17B7CE?labelColor=202B38" /></a>
+</p>
 
-The goal is to help researchers notice material developments early and build market hypotheses they can test. You can use the engine in a research tool, read its feed from another application, or explore findings in the included news desk.
+<p align="center">
+  <a href="https://news-beat.vercel.app/"><strong>Open the terminal</strong></a> ·
+  <a href="#quickstart">Quickstart</a> ·
+  <a href="https://news-beat.vercel.app/developers">Feed API</a> ·
+  <a href="docs/README.md">Developer guide</a> ·
+  <a href="CONTRIBUTING.md">Contribute</a>
+</p>
 
-## From a report to a finding
+**NewsBeat is an open-source stock news terminal.** It groups coverage of the same event, matches stories to US-listed stocks and shows how prices moved around publication. Each finding links to the original report and records when NewsBeat first saw it.
 
-```mermaid
-flowchart LR
-  News[Google News, SEC filings and publisher feeds] --> Match[Company matching and deduplication]
-  Match --> Evidence[TypeSafe AI evidence checks]
-  Evidence --> Signal[Source-linked stock findings]
-  Market[Stock price observations] --> Signal
-  Signal --> Use[News desk or your application]
-```
+[![NewsBeat terminal showing a fictional NVIDIA guidance update, the early watch, a company monitor and the news timeline](docs/terminal.png)](https://news-beat.vercel.app/)
 
-Each finding answers three questions.
+_The terminal above uses fictional headlines and prices. [See the latest edition →](https://news-beat.vercel.app/)_
 
-1. **What changed?** The original report, publisher and publication time.
-2. **Why does it matter?** Checks for company identity, relevance, novelty, materiality and the direction of the development.
-3. **Has the market responded?** Available observations from before and after the report, with their actual timestamps.
+## Quickstart
 
-Findings are grouped into **developing news**, **measured market moves** and **news watches**. A developing finding requires a recent, novel report and a small measured reaction across a valid observation window. When measurements are missing, the engine preserves that gap.
-
-The current engine supports a catalog of **1,528 US-listed companies**. Collection is bounded and coverage varies. Evidence ratings describe the reporting. Forecast accuracy and profitable trading performance have not been established.
-
-## Run it in a few commands
-
-Use Node.js 22+ and npm.
+Install [Node.js 22.9 or later](https://nodejs.org/en/download) with npm. The first example runs offline after installation. You can try it without API keys, a database or a hosting account.
 
 ```sh
 git clone https://github.com/thepeternemec/newsbeat.git
 cd newsbeat
 npm ci
-npm run build:core
 npm run demo
 ```
 
-The offline walkthrough shows a fictional NVIDIA report moving through company matching, evidence checks and a measured price response. **All demo news, scores and prices are clearly marked synthetic.** It uses no credentials, network requests or stored data.
+The [example](examples/news-to-signal.mjs) sends a fictional guidance update through the company matcher and signal rules.
 
-Read the complete validated output with one more command.
-
-```sh
-npm run --silent demo -- --json
+```text
+NVDA · NVIDIA
+NVIDIA raises revenue guidance after new orders
+Finding: developing
+Measured reaction: 0.10%
 ```
 
-Then open the optional frontend.
+The story appeared at 14:20 UTC. NewsBeat first saw it at 14:21. The sample price went from $100.00 before publication to $100.10 at 14:30. Run `npm run --silent demo -- --json` to inspect the timestamps, evidence and simulated scores.
 
-```sh
-npm run dev
-```
+## Run your own terminal
 
-Visit `http://localhost:3000`. The website opens with the saved feed available on your machine, or an explicit empty state until you collect data. The offline demo stays separate from the app's feed.
+You can open the interface immediately with `npm run dev`. The demo keeps its fictional data separate, so the local wire starts empty.
 
-Use **Get the feed** on the home page to copy a cURL, JavaScript (Node.js) or Python request for the current host. **Run request** reads the saved snapshot once. If a hosted deployment limits automated requests, use the local app’s examples.
-
-## Collect real reporting
-
-Create a root `.env.local` from [.env.example](.env.example). Enable `NEWSBEAT_COLLECTION_ENABLED=true` and run one collection.
+For **real news without API keys**, copy [`.env.example`](.env.example) to `.env.local` in the project root. Set `NEWSBEAT_COLLECTION_ENABLED=true` and leave provider credentials blank. With the dev server stopped, run these commands from the root.
 
 ```sh
 npm run collect
+npm run dev
 ```
 
-Google News RSS needs no API key. Existing Alpaca credentials add stock observations. TypeSafe scoring needs its own API key and `NEWSBEAT_SCORING_ENABLED=true`. Collection and scoring are separate switches. Collected reporting remains available when AI scoring is off.
+Open [localhost:3000](http://localhost:3000). Each manual run checks five public feeds. Reports stay visible for up to 12 hours. Run `npm run collect` again to refresh.
 
-**The live terminal checks news every minute.** The collector rotates one public request per UTC minute. It looks for breaking company developments every two to three minutes and SEC filings every three to four minutes. Other slots search groups of issuers or check CNBC and MarketWatch. The full name rotation takes four and a half hours. The schedule uses at most 60 public requests an hour, regardless of how many people open the terminal. The manual operator command still uses a five-request batch.
+The [hosted terminal](https://news-beat.vercel.app/) checks one rotating news source per minute. Its optional price screen checks up to 64 stocks with developing stories in a single request and skips empty minutes. [Configure your own schedule and providers](docs/DEVELOPMENT.md).
 
-With `NEWSBEAT_EARLY_SIGNALS_ENABLED=true`, Newsbeat checks prices every minute during weekday US trading hours for stocks with qualifying developments from the past hour. One Alpaca request covers up to 64 distinct tickers. A story drops out once it has moved 0.35% or more. No candidates means no request. The first comparison uses a pre-publication close. Follow-ups typically need only four recent bars.
+## How to read a signal
 
-TypeSafe AI reviews up to four distinct issuers in a batch when the hourly allowance permits. Each story must be under an hour old and observed prices must have stayed within 0.35% of the pre-report close. Open **Last screen** in Research to see which checks ruled stories out. The scheduled limit is six calls and 72 questions per UTC day, including failures and unresolved attempts. Missing prices never count as a quiet market. The terminal and research desk follow new editions while visible. A compact response confirms an unchanged feed. A news lead can appear immediately. An early watch needs at least one full minute of price data after discovery. Select **Live** to pause or resume. The green **new** count filters to stories first seen in that edition. Pages read saved data and never start collection or model requests. Local snapshots use JSON files. Production can use an existing private Vercel Blob store. The evidence window is twelve hours.
+A new headline can be worth reading even when no signal qualifies. NewsBeat matches reports from Google News RSS, SEC filings and publishers against **1,528 stock symbols**. Coverage varies by source. Optional **TypeSafe AI** scoring checks company identity, relevance, novelty and materiality. Optional **Alpaca** observations supply the price comparison.
 
-[Configuration and deployment](docs/DEVELOPMENT.md) · [Collection, scoring and timing rules](docs/ARCHITECTURE.md)
+| Finding                     | What the evidence shows                                                                                                             |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Early watch · `developing`  | A fresh, material story passed the novelty check. The scheduled screen measured a peak move below 0.35% across the observed window. |
+| Market move · `market_move` | The stock moved at least 0.5% in either direction between comparable observations.                                                  |
+| News watch · `news_watch`   | The report passed the evidence checks. The price evidence is missing or meets neither movement rule.                                |
 
-## Use it in your own workflow
+Missing prices stay unknown. A measured move alone tells you neither what caused it nor what the stock will do next. [Read the timing and freshness rules](docs/ARCHITECTURE.md).
 
-| Your workflow                            | Start here                                                                                        |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| Inspect how a report becomes a finding   | [Offline walkthrough](examples/news-to-signal.mjs)                                                |
-| Consume a saved company feed             | [Read-only feed client](examples/read-feed.mjs)                                                   |
-| Use the engine without the website       | [Reusable core module](apps/api/src/core.ts) and [usage guide](docs/USAGE.md)                     |
-| Add a source or improve company matching | [Provider collection](apps/api/src/lib/providers.ts) and [matching](apps/api/src/lib/matching.ts) |
-| Change the evidence questions            | [TypeSafe scoring criteria](apps/api/src/lib/scoring.ts)                                          |
+## Build with NewsBeat
 
-The core module is available as `@rarebird/api/core` inside the cloned workspace. It exposes collection, matching, snapshot storage and signal selection independently of the frontend.
+The terminal and the API read the same saved edition. Public reads never trigger collection or paid inference.
 
-For a local API server after building the core, run `npm run start:api`. It serves three read endpoints on port 3013.
+- **Read a company feed** with [`/api/feed?symbol=NVDA`](https://news-beat.vercel.app/api/feed?symbol=NVDA) or the [validated JavaScript client](examples/README.md#read-a-saved-feed).
+- **Run just the API** with `npm run start:api`. Check [local health](http://127.0.0.1:3013/api/health) and [search for a company](http://127.0.0.1:3013/api/search?q=NVIDIA).
+- **Use the engine directly** in a TypeScript project. The [embedding guide](docs/USAGE.md) shows how to read a snapshot or supply your own news and price providers.
 
-```sh
-curl 'http://localhost:3013/api/search?q=NVIDIA'
-curl 'http://localhost:3013/api/feed?symbol=NVDA'
-curl 'http://localhost:3013/api/health'
-```
+## Help improve one story
 
-The same endpoints are mounted in the web app. Every feed includes its coverage and freshness state, including an explicit unavailable state before a collection has been published.
+Found a headline matched to the wrong company? Saw five publishers repeat the same story? [Send us the public link and ticker](https://github.com/thepeternemec/newsbeat/issues/new/choose). One good example can become a regression test.
 
-## Work on the code
+Small pull requests are welcome. Try a matching test, improve a keyboard shortcut or fix a setup step that slowed you down. Start with the [contributing guide](CONTRIBUTING.md) and [code map](docs/README.md#code-map). Run `npm run check` before opening a PR.
 
-| Location                       | Responsibility                                      |
-| ------------------------------ | --------------------------------------------------- |
-| `apps/api/src/core.ts`         | Public entry point for the reusable engine          |
-| `apps/api/src/lib/providers/`  | Google News, SEC filings and publisher feeds        |
-| `apps/api/src/lib/matching.ts` | Company identity candidates and duplicate filtering |
-| `apps/api/src/lib/scoring.ts`  | The questions sent to TypeSafe AI                   |
-| `apps/api/src/lib/signals.ts`  | Finding selection and measured market context       |
-| `packages/contracts/src/`      | Validated feed schemas and company catalog          |
-| `apps/web/`                    | News feed, company research and API examples        |
-| `examples/`                    | Runnable examples and behavior checks               |
-
-```sh
-npm run check
-npm run format
-```
-
-The checks cover source parsing, matching, duplicates, observation timing, expiry, usage reservations and runnable examples. Separate browser fixtures cover desktop and phones. [Contributing](CONTRIBUTING.md) explains the workflow.
-
-## The original idea, kept focused
-
-The [October version](https://github.com/thepeternemec/newsbeat/blob/b46287397914953c867a4b7f9b32e34053c8fb1f/README.md) described short, source-linked updates that research tools could use. [November's feed work](https://github.com/thepeternemec/newsbeat/blob/794e35e5bc9c85fa3c5c91c140d1107f0a3f9f44/README.md) emphasized dependable collection, exact identities, provenance and freshness. Those principles shape the current core.
-
-The former product remains available in the [legacy archive](docs/LEGACY.md). Technical workspace names keep `rarebird` for compatibility. The active project remains Newsbeat.
-
-[Documentation](docs/README.md) · [Report an issue](https://github.com/thepeternemec/newsbeat/issues) · [Security](SECURITY.md) · [License](LICENSE)
+[MIT license](LICENSE) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md) · [Project history](docs/LEGACY.md)
