@@ -933,7 +933,10 @@ test("evidence expires locally without polling or paid requests", async ({ page 
 });
 test("the public sitemap and links expose only the core product", async ({ page, request }) => {
   await page.goto("/about");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("How Newsbeat works");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("How NewsBeat works");
+  const story = page.getByRole("region", { name: "Why we built a terminal" });
+  await expect(story).toContainText("NewsBeat is independent of Bloomberg");
+  await expect(story).toContainText("does not sponsor or endorse");
   await fits(page);
   const map = await request.get("/sitemap.xml");
   expect(map.status()).toBe(200);

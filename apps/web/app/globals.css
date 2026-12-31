@@ -22,10 +22,8 @@
   --title-bar: linear-gradient(#9d261e, #7d1715);
   --active: #0b3d79;
   --ui: Tahoma, Arial, Helvetica, sans-serif;
-  --mono:
-    "Bloomberg Fixed Unicode N", "Bloomberg Fixed Unicode", "Lucida Console", Consolas,
-    "Geist Mono", monospace;
-  --text: "Bloomberg Prop Unicode N", "Bloomberg Prop Unicode", Arial, Helvetica, sans-serif;
+  --mono: "Lucida Console", Consolas, "Geist Mono", monospace;
+  --text: Arial, Helvetica, sans-serif;
   font-synthesis: none;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;

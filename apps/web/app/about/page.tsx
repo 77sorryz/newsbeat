@@ -4,9 +4,9 @@ import { Icon } from "@/components/icons";
 import "./about.css";
 
 export const metadata: Metadata = {
-  title: "How Newsbeat works",
+  title: "How NewsBeat works",
   description:
-    "How Newsbeat matches company headlines to U.S. stocks and measures market reactions.",
+    "How NewsBeat matches company headlines to U.S. stocks and measures market reactions.",
   alternates: { canonical: "/about" },
 };
 
@@ -14,7 +14,7 @@ export default function About() {
   return (
     <main id="main" className="shell method">
       <header className="method-head">
-        <h1>How Newsbeat works</h1>
+        <h1>How NewsBeat works</h1>
         <div>
           <a href="/">
             Market news <Icon name="arrow" size={14} />
@@ -79,7 +79,7 @@ export default function About() {
               <div>
                 <dt>Ticker</dt>
                 <dd>
-                  Newsbeat matches company names and symbols, then groups duplicate reports. Check
+                  NewsBeat matches company names and symbols, then groups duplicate reports. Check
                   the original source if a match looks wrong.
                 </dd>
               </div>
@@ -211,9 +211,9 @@ export default function About() {
               <span aria-hidden>06 /</span> Evidence checks
             </h2>
             <p>
-              On weekdays from 9:30 a.m. to 4 p.m. New York time, Newsbeat checks prices every
+              On weekdays from 9:30 a.m. to 4 p.m. New York time, NewsBeat checks prices every
               minute for stocks with qualifying developments from the past hour. One Alpaca request
-              covers the selected stocks. If none qualify, Newsbeat skips the request. TypeSafe AI
+              covers the selected stocks. If none qualify, NewsBeat skips the request. TypeSafe AI
               reviews a limited number of stories where prices stayed quiet. These are the minimum
               scores for a signal.
             </p>
@@ -232,6 +232,29 @@ export default function About() {
               </div>
             </dl>
             <p>Scores describe the reporting. They do not predict returns.</p>
+          </section>
+          <section id="story" aria-labelledby="story-title">
+            <h2 id="story-title">
+              <span aria-hidden>07 /</span> Why we built a terminal
+            </h2>
+            <p>
+              It’s the opening bell. Four headlines repeat the same earnings numbers. The fifth says
+              the company just cut its outlook. That fifth headline is why we built NewsBeat.
+            </p>
+            <p>
+              NewsBeat started as a feed of links to original reporting. As the feed grew, we wanted
+              to see the new detail, the ticker and the stock’s reaction on one screen.
+            </p>
+            <p>
+              We love how the Bloomberg Terminal lets traders scan a busy screen without losing
+              their bearings. That idea inspired our compact rows, consistent columns and keyboard
+              shortcuts. Our thanks to the team at Bloomberg.
+            </p>
+            <p>
+              NewsBeat is independent of Bloomberg, which does not sponsor or endorse the project.
+              Bloomberg and Bloomberg Terminal are trademarks of Bloomberg Finance L.P. or its
+              subsidiaries.
+            </p>
           </section>
         </div>
       </div>

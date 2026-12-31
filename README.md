@@ -20,11 +20,23 @@
   <a href="CONTRIBUTING.md">Contribute</a>
 </p>
 
-**NewsBeat is an open-source stock news terminal.** It groups coverage of the same event, matches stories to US-listed stocks and shows how prices moved around publication. Each finding links to the original report and records when NewsBeat first saw it.
+**NewsBeat is an open-source stock news terminal.** It matches stories to US-listed stocks, groups repeat coverage and links each headline to its source. When quotes are available, you can compare prices before and after publication.
 
 [![NewsBeat terminal showing a fictional NVIDIA guidance update, the early watch, a company monitor and the news timeline](docs/terminal.png)](https://news-beat.vercel.app/)
 
 _The terminal above uses fictional headlines and prices. [See the latest edition →](https://news-beat.vercel.app/)_
+
+## Why we built a terminal
+
+It’s the opening bell. Four headlines repeat the same earnings numbers. The fifth says the company just cut its outlook. **That fifth headline is why we built NewsBeat.**
+
+We started with a [feed of links to original reporting](docs/LEGACY.md). As the feed grew, we wanted to see the new detail, the ticker and the stock’s reaction on one screen.
+
+What we love about the Bloomberg Terminal is how quickly a trader can pick up where they left off. A dozen headlines can arrive while you’re reading a filing, and you still know where to look. That idea inspired NewsBeat’s compact rows, consistent columns and keyboard shortcuts.
+
+Our thanks to the team at Bloomberg for the inspiration, and to everyone [building NewsBeat in the open](CONTRIBUTING.md).
+
+_NewsBeat is independent of Bloomberg, which does not sponsor or endorse the project. Bloomberg and Bloomberg Terminal are trademarks of Bloomberg Finance L.P. or its subsidiaries._
 
 ## Try it in your browser
 
