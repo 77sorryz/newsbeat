@@ -4,6 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/thepeternemec/newsbeat/actions/workflows/ci.yml"><img alt="Core checks" src="https://github.com/thepeternemec/newsbeat/actions/workflows/ci.yml/badge.svg?branch=main" /></a>
+  <a href="https://github.com/thepeternemec/newsbeat/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22"><img alt="Good first issues" src="https://img.shields.io/github/issues/thepeternemec/newsbeat/good%20first%20issue?label=good%20first%20issues&amp;color=8250df&amp;labelColor=202B38" /></a>
   <a href="https://nodejs.org/en/download"><img alt="Node.js 22.9+" src="https://img.shields.io/badge/Node.js-22.9%2B-238553?logo=nodedotjs&amp;logoColor=white&amp;labelColor=202B38" /></a>
   <a href="packages/contracts/src"><img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&amp;logoColor=white" /></a>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-F7AE24?labelColor=202B38" /></a>
