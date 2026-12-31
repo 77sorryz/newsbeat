@@ -1,35 +1,51 @@
 # Contributing to NewsBeat
 
-A single headline can make the feed better. If you see the wrong ticker, two reports about the same event, or a stale quote marked current, [open an issue](https://github.com/thepeternemec/newsbeat/issues/new/choose). Include the public source, the time you saw it with a time zone, and what you expected. A short example is enough.
+A single headline can help us catch a bad company match. You can contribute an example, test a fix or improve the docs. Please follow our [code of conduct](CODE_OF_CONDUCT.md).
 
-For suspected vulnerabilities, follow the [private reporting instructions](SECURITY.md). Keep credentials, private snapshots and full articles out of issues and pull requests.
+## Try a headline without installing anything
+
+Open the [playground](https://news-beat.vercel.app/playground) and try these fictional headlines.
+
+| Headline                                             | Expected match |
+| ---------------------------------------------------- | -------------- |
+| Apple raises guidance after strong iPhone sales      | `AAPL`         |
+| Apple juice maker raises guidance after strong sales | None           |
+
+Try changing a few words. If a match surprises you, [send a fictional example](https://github.com/thepeternemec/newsbeat/issues/new?template=headline_example.yml) with the ticker you expected or “none”. A contributor can turn it into a test. No coding experience needed.
+
+For a [bug in the live feed](https://github.com/thepeternemec/newsbeat/issues/new?template=bug_report.yml), include the public link and the time you saw it with a time zone. Leave out credentials, private snapshots and full articles. [Report security issues privately](SECURITY.md).
 
 ## Pick a first change
 
-| What you noticed                              | Where to start                                              |
-| --------------------------------------------- | ----------------------------------------------------------- |
-| A company name matched the wrong stock        | [Company matching tests](apps/api/src/lib/matching.test.ts) |
-| A second publisher made an old story look new | [Story grouping tests](apps/api/src/lib/stories.test.ts)    |
-| A headline got the wrong topic                | [Terminal topic tests](apps/web/e2e/news-topic.spec.ts)     |
-| A setup step was unclear                      | [Development guide](docs/DEVELOPMENT.md)                    |
+Browse [all good first issues](https://github.com/thepeternemec/newsbeat/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22) or [just those without an assignee or linked pull request](https://github.com/thepeternemec/newsbeat/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22%20no%3Aassignee%20-linked%3Apr). Check the [open pull requests](https://github.com/thepeternemec/newsbeat/pulls) for an existing fix and leave a comment if you want to coordinate with others.
 
-For a matching fix, try a pair of examples. “Dow and S&P 500 slide” refers to the index. “Dow Inc cuts guidance” should match `DOW`. A test for both protects the useful match while removing the false one.
+| What you noticed                              | Where to start                                                                                                      |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| A company name matched the wrong stock        | [Matching rules](apps/api/src/lib/company-matcher.ts) · [Company matching tests](apps/api/src/lib/matching.test.ts) |
+| A second publisher made an old story look new | [Story grouping tests](apps/api/src/lib/stories.test.ts)                                                            |
+| A headline got the wrong topic                | [Terminal topic tests](apps/web/e2e/news-topic.spec.ts)                                                             |
+| A setup step was unclear                      | [Development guide](docs/DEVELOPMENT.md)                                                                            |
+
+## Add a test from your browser
+
+1. [Edit the list of examples](https://github.com/thepeternemec/newsbeat/edit/main/examples/headlines.json) on GitHub. Copy an entry, give it a new fictional headline and list the tickers it should match. Use `[]` for no match. [See the format](examples/README.md#add-a-matching-example).
+2. Propose the change from your fork. Open a pull request and explain which mistake your example guards against. GitHub Actions checks your example with the same matcher that runs in the playground.
+3. If the example exposes a bug, keep the expected result, share it in a [headline issue](https://github.com/thepeternemec/newsbeat/issues/new?template=headline_example.yml) and link your draft pull request. Someone else can work on the fix with you.
 
 ## Run locally
 
-Use Node.js 22.9 or later and npm. From the root of your fork, run the offline example with synthetic news and prices.
+[Fork NewsBeat](https://github.com/thepeternemec/newsbeat/fork), clone your fork and create a branch. Use Node.js 22.9 or later and npm. From the repository root, run the offline example.
 
 ```sh
 npm ci
 npm run demo
 ```
 
-Run `npm run dev`, then open the [local terminal](http://localhost:3000). The [development guide](docs/DEVELOPMENT.md) covers browser tests and optional data sources. [Git hooks](.githooks/README.md) are optional.
+Run `npm run dev` to open the [local app](http://localhost:3000) or [local playground](http://localhost:3000/playground). For a focused check, run `npm run test:one -- matching` or replace `matching` with `headlines`, `rss` or `stories`. Run `npm run test:one` to list the available test suites. The [development guide](docs/DEVELOPMENT.md) covers browser tests and optional data sources. [Git hooks](.githooks/README.md) are optional.
 
-## Send a pull request
+## Get your first pull request reviewed
 
-1. Make one focused change on a branch of your fork. For a bug fix, add a small example that reproduces the failure.
-2. Run `npm run check` for formatting, builds and tests. For terminal changes, run the [local browser checks](docs/DEVELOPMENT.md#browser-checks) too.
-3. [Open a pull request](https://github.com/thepeternemec/newsbeat/compare) with the before and after behavior, what you tested and any limits you found.
-
-Use synthetic test data. Keep live collection, stock requests and paid inference off during tests. If you change the signal engine, check the [timing and evidence rules](docs/ARCHITECTURE.md) and update the [usage guide](docs/USAGE.md) for any public interface changes.
+1. Make one focused change. For a bug fix, include a small test that reproduces the problem. Use fictional data and keep live collection, stock requests and paid inference off.
+2. Run `npm run check`. For terminal changes, run the [browser checks](docs/DEVELOPMENT.md#browser-checks) too. Check the [signal rules](docs/ARCHITECTURE.md) for engine changes and update the [usage guide](docs/USAGE.md) if a public interface changes.
+3. Push your branch and [open a pull request](https://github.com/thepeternemec/newsbeat/compare) against `thepeternemec/newsbeat:main`. Link the issue, show what changed and say which checks you ran. If you're stuck, a draft with one specific question helps reviewers.
+4. Mark the pull request ready for review when you're happy with it. Check the GitHub Actions results and push any follow-up changes to the same branch.

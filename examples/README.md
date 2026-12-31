@@ -15,6 +15,20 @@ The dataset is marked `synthetic_offline_example`. The example never reaches the
 
 To understand the result, change the fixture's identity rating below 0.90 or remove the pre-report sample. Re-run the command to see rejected evidence or an unconfirmed market reaction.
 
+## Add a matching example
+
+The [playground](https://news-beat.vercel.app/playground) and the [matching checks](headlines.test.mjs) both read [headlines.json](headlines.json). Add one object to the array, separating entries with commas.
+
+```json
+{ "headline": "Microsoft and NVIDIA expand cloud partnership", "expected": ["MSFT", "NVDA"] }
+```
+
+Use a new fictional headline of 12–500 characters. List each expected ticker once, in any order. Use `[]` for a headline that refers to no listed company. Run just the headline checks with one command.
+
+```sh
+npm run test:one -- headlines
+```
+
 ## Read a saved feed
 
 Start the local API in a separate terminal.

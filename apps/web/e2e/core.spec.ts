@@ -938,7 +938,8 @@ test("the public sitemap and links expose only the core product", async ({ page,
   const map = await request.get("/sitemap.xml");
   expect(map.status()).toBe(200);
   const xml = await map.text();
-  expect(xml.match(/<loc>/g)).toHaveLength(4);
+  expect(xml.match(/<loc>/g)).toHaveLength(5);
+  expect(xml).toContain("/playground</loc>");
   expect(xml).toContain("/developers</loc>");
   for (const path of [
     "/app/markets",

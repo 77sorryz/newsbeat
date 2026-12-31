@@ -13,6 +13,7 @@
 
 <p align="center">
   <a href="https://news-beat.vercel.app/"><strong>Open the terminal</strong></a> ·
+  <a href="https://news-beat.vercel.app/playground"><strong>Try the playground</strong></a> ·
   <a href="#quickstart">Quickstart</a> ·
   <a href="https://news-beat.vercel.app/developers">Feed API</a> ·
   <a href="docs/README.md">Developer guide</a> ·
@@ -24,6 +25,12 @@
 [![NewsBeat terminal showing a fictional NVIDIA guidance update, the early watch, a company monitor and the news timeline](docs/terminal.png)](https://news-beat.vercel.app/)
 
 _The terminal above uses fictional headlines and prices. [See the latest edition →](https://news-beat.vercel.app/)_
+
+## Try it in your browser
+
+[Open the playground](https://news-beat.vercel.app/playground) and change “Apple raises guidance after strong iPhone sales” to “Apple juice maker raises guidance after strong sales”. Does the stock ticker disappear? Try a company with a name that means two things.
+
+Then compare **Quiet price** and **Spike and reversal**. Both finish up 0.10%. Only one qualifies for an early watch. The playground uses the real matcher and signal rules with fictional data. No setup, keys or account required.
 
 ## Quickstart
 
@@ -84,8 +91,10 @@ The terminal and the API read the same saved edition. Public reads never trigger
 
 ## Help improve one story
 
-Found a headline matched to the wrong company? Saw five publishers repeat the same story? [Send us the public link and ticker](https://github.com/thepeternemec/newsbeat/issues/new/choose). One good example can become a regression test.
+- **Have a tricky headline?** [Submit a fictional example](https://github.com/thepeternemec/newsbeat/issues/new?template=headline_example.yml) with the company you expected. No code needed.
+- **Want to add a test?** [Edit the headline examples on GitHub](https://github.com/thepeternemec/newsbeat/edit/main/examples/headlines.json). Each example runs in CI and appears in the playground once merged and deployed.
+- **Ready to code?** Start with [issues without an assignee or linked PR](https://github.com/thepeternemec/newsbeat/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22%20no%3Aassignee%20-linked%3Apr). Check [open pull requests](https://github.com/thepeternemec/newsbeat/pulls) for work in progress. Follow the [contributing guide](CONTRIBUTING.md) and [code map](docs/README.md#code-map).
 
-Small pull requests are welcome. Try a matching test, improve a keyboard shortcut or fix a setup step that slowed you down. Start with the [contributing guide](CONTRIBUTING.md) and [code map](docs/README.md#code-map). Run `npm run check` before opening a PR.
+Questions and ideas are welcome in [GitHub Discussions](https://github.com/thepeternemec/newsbeat/discussions). For problems with live coverage, [report a feed issue](https://github.com/thepeternemec/newsbeat/issues/new?template=bug_report.yml).
 
 [MIT license](LICENSE) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md) · [Project history](docs/LEGACY.md)

@@ -63,6 +63,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <div className="footer-links">
             <a href="/about">Methodology</a>
             <a href="/developers">Feed API</a>
+            <a href="/playground">Playground</a>
             <a href="mailto:hello@rarebird.network">Contact</a>
             <a href="https://github.com/thepeternemec/newsbeat" target="_blank" rel="noreferrer">
               Source code ↗

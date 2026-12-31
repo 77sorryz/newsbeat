@@ -29,6 +29,7 @@ export default function Developers() {
       <header className="api-intro">
         <h1>Newsbeat API</h1>
         <p>Read only · JSON · No API key</p>
+        <a href="/playground">Try the playground →</a>
       </header>
       <section className="api-section" id="feed" aria-labelledby="request-title">
         <h2 id="request-title">

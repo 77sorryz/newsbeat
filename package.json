@@ -24,6 +24,7 @@
     "build:packages": "npm run build -w @rarebird/contracts",
     "check": "npm run format:check && npm run build && npm run test:built",
     "test": "npm run build:core && npm run test:built",
+    "test:one": "npm run build:core && node scripts/test-one.mjs",
     "test:built": "node --test packages/contracts/dist/*.test.js apps/api/dist/lib/*.test.js apps/api/dist/lib/providers/*.test.js examples/*.test.mjs scripts/*.test.mjs",
     "test:ui": "npm run test:ui -w rarebird-web",
     "format": "prettier --write .",

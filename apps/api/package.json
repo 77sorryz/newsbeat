@@ -31,6 +31,10 @@
     "./core": {
       "types": "./dist/core.d.ts",
       "import": "./dist/core.js"
+    },
+    "./matcher": {
+      "types": "./dist/lib/company-matcher.d.ts",
+      "import": "./dist/lib/company-matcher.js"
     }
   },
   "files": [

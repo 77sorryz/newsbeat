@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { FeedSchema } from "@rarebird/contracts";
-import { createDemo } from "./news-to-signal.mjs";
+import { createDemo, createSignalExamples } from "./news-to-signal.mjs";
 import { readFeed, describeFeed } from "./read-feed.mjs";
 
 test("the public core produces a complete signal offline without providers, storage or keys", () => {
@@ -24,6 +24,29 @@ test("the public core produces a complete signal offline without providers, stor
   } finally {
     globalThis.fetch = original;
   }
+});
+
+test("the playground isolates the effects of price history and novelty on the same story", (t) => {
+  const requests = t.mock.method(globalThis, "fetch", () => {
+    throw new Error("The playground attempted a network request");
+  });
+  const examples = createSignalExamples();
+  const demo = createDemo().feed.signals[0];
+  assert.equal(requests.mock.callCount(), 0);
+  assert.deepEqual(JSON.parse(JSON.stringify(examples)), examples);
+  assert.ok(
+    examples.every((item) => item.headline === demo.headline && item.label && item.explanation),
+  );
+  assert.deepEqual(
+    examples.map(({ id, kind, reaction }) => [id, kind, reaction]),
+    [
+      ["quiet", "developing", 0.1],
+      ["move", "market_move", -1.2],
+      ["reversal", "news_watch", 0.1],
+      ["missing", "news_watch", null],
+      ["repeat", "news_watch", 0.1],
+    ],
+  );
 });
 
 test("the feed client validates one scoped read and preserves original evidence", async () => {

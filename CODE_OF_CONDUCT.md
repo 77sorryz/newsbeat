@@ -1,39 +1,16 @@
-# Code of conduct
+# NewsBeat community conduct
 
-## The short version
+Everyone is welcome here. This code applies to all participants, including maintainers, in project spaces and when representing NewsBeat in public. We can disagree about a headline, a stock match or a design while treating each other with respect.
 
-Be straightforward and be kind. Assume the person you are replying to is trying to help.
+- Give feedback on the work. Use an example, explain the impact and leave room for questions.
+- Be candid about what you verified and what remains uncertain. Corrections to overstated claims are welcome.
+- Welcome first-time contributors. Explain unfamiliar terms and credit the people whose examples or ideas helped.
+- Respect privacy. Ask before sharing someone else's private messages or personal information.
 
-## What is expected
+Harassment, discrimination, threats, personal attacks, sustained disruption and spam are unacceptable. Maintainers may remove content or restrict participation to keep project spaces safe.
 
-- **Criticise the code, not the person.** "This will race under concurrent writes" is useful;
-  "this is obviously wrong" is not.
-- **Say when you do not know.** In this repo especially, a guess presented as a fact is worse
-  than an admission of uncertainty, because the docs are what integrators build against.
-- **Respect the honesty rule.** Everyone here is asked not to describe the project as more
-  finished than it is. Pointing out an overclaim in a doc is a welcome contribution.
-- **Be patient with newcomers.** Most people arrive from a search result and have not read the
-  architecture doc. "See `docs/ARCHITECTURE.md`" is a fine answer; a link is better.
+## Report a concern
 
-## What is not acceptable
+Email [hello@rarebird.network](mailto:hello@rarebird.network) privately with a link if available and a short description of what happened. Include only details you feel comfortable sharing. Maintainers will treat reports confidentially and share details only as needed to address the concern.
 
-Harassment, personal attacks, discriminatory language, sustained disruption of a discussion, and
-publishing anyone's private information. This applies in issues, pull requests, commit messages,
-and anywhere the project is represented.
-
-## Scope
-
-This applies in all project spaces — issues, pull requests, discussions — and when representing
-the project in public.
-
-## Enforcement
-
-Report anything that concerns you to the maintainer via a private channel (the email on the
-GitHub profile, or a direct message). Reports are read and acted on. Depending on severity, the
-response may be a request to edit a message, a warning, or a permanent ban from the project
-spaces. Maintainers who do not follow this code will be held to it as well.
-
-## Attribution
-
-Inspired by the [Contributor Covenant](https://www.contributor-covenant.org/), kept short on
-purpose so it is actually read.
+Inspired by the [Contributor Covenant](https://www.contributor-covenant.org/).

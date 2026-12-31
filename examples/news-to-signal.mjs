@@ -9,6 +9,10 @@ import { STOCKS } from "@rarebird/contracts";
 import { emptyMemory, makeReport, buildFeed, iso } from "@rarebird/api/core";
 
 export function createDemo() {
+  return runFixture();
+}
+
+function runFixture({ change = 0.1, baseline = true, spike = false, novelty = 0.85 } = {}) {
   const now = Date.parse("2026-01-15T14:30:00.000Z");
   const company = STOCKS.find((stock) => stock.ticker === "NVDA");
   const snapshot = emptyMemory();
@@ -29,7 +33,7 @@ export function createDemo() {
   report.scores[company.beat_id] = {
     identity: 0.98,
     relevance: 0.93,
-    novelty: 0.85,
+    novelty,
     materiality: 0.82,
     favorable: 0.8,
     adverse: 0.1,
@@ -40,15 +44,17 @@ export function createDemo() {
   };
   snapshot.reports = [report];
 
-  // One observation before publication, one after discovery. Both are fictional.
-  snapshot.samples[company.beat_id] = [
-    [now - 15 * 60_000, 100],
-    [now, 100.1],
-  ];
+  // The fictional baseline is $100, so a $1 change is a 1% move.
+  const price = 100 + change;
+  const samples = [];
+  if (baseline) samples.push([now - 15 * 60_000, 100]);
+  if (spike) samples.push([now - 5 * 60_000, 101]);
+  samples.push([now, price]);
+  snapshot.samples[company.beat_id] = samples;
   snapshot.quotes[company.beat_id] = {
     beat_id: company.beat_id,
     symbol: company.ticker,
-    price: 100.1,
+    price,
     observed_at: iso(now),
     collected_at: iso(now),
     provider: "alpaca",
@@ -56,7 +62,7 @@ export function createDemo() {
     kind: "trade",
     feed: "iex",
     prior_close: 100,
-    change_percent: 0.1,
+    change_percent: change,
   };
   snapshot.coverage = {
     news_requests: 1,
@@ -68,6 +74,53 @@ export function createDemo() {
   };
   const feed = buildFeed(snapshot, now);
   return { data_source: "synthetic_offline_example", feed };
+}
+
+// Keep the headline fixed and let the real selector classify each scenario.
+export function createSignalExamples() {
+  const scenarios = [
+    {
+      id: "quiet",
+      label: "Quiet price",
+      explanation: "The story is new and the largest observed move stayed below 0.35%.",
+    },
+    {
+      id: "move",
+      label: "Price drop",
+      inputs: { change: -1.2 },
+      explanation:
+        "The stock fell from $100 to $98.80. A move of at least 0.5% in either direction qualifies.",
+    },
+    {
+      id: "reversal",
+      label: "Spike and reversal",
+      inputs: { spike: true },
+      explanation:
+        "The stock hit $101 before returning to $100.10. That earlier 1% move rules out an early watch.",
+    },
+    {
+      id: "missing",
+      label: "Missing baseline",
+      inputs: { baseline: false },
+      explanation: "The price before publication is missing, so we can’t measure the reaction.",
+    },
+    {
+      id: "repeat",
+      label: "Repeat news",
+      inputs: { novelty: 0.4 },
+      explanation: "The simulated novelty score is 0.40. An early watch requires at least 0.65.",
+    },
+  ];
+  return scenarios.map(({ inputs, ...scenario }) => {
+    const { headline, kind, market } = runFixture(inputs).feed.signals[0];
+    const reaction = market.reaction_percent;
+    return {
+      ...scenario,
+      headline,
+      kind,
+      reaction: reaction === null ? null : Number(reaction.toFixed(2)),
+    };
+  });
 }
 
 export function printDemo(json = false) {

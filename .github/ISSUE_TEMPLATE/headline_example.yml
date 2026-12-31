@@ -1,0 +1,33 @@
+name: Share a headline example
+description: Help test which companies a fictional headline should match. No code needed.
+title: "[Headline example] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Try an example in the [playground](https://news-beat.vercel.app/playground) or send one directly. This issue is public. Use a fictional headline and leave out personal details, article text and credentials.
+  - type: input
+    id: headline
+    attributes:
+      label: What fictional headline should we test?
+      placeholder: Apple juice maker raises guidance after strong sales
+    validations:
+      required: true
+  - type: input
+    id: expected
+    attributes:
+      label: Which stocks should match?
+      description: Enter one or more tickers or company names. Write “none” if no stock should match.
+      placeholder: None
+    validations:
+      required: true
+  - type: input
+    id: observed
+    attributes:
+      label: What did NewsBeat show?
+      description: Leave this blank if you haven't tried the headline yet.
+  - type: textarea
+    id: reason
+    attributes:
+      label: What makes this example tricky?
+      placeholder: The headline refers to a fruit juice producer. “Apple raises guidance after strong iPhone sales” should still match AAPL.

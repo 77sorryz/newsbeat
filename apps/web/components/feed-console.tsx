@@ -178,10 +178,7 @@ export default function FeedConsole() {
         {result === "blocked" && (
           <p className="result-notice">
             The host limited this request. Try again later or{" "}
-            <a href="https://github.com/thepeternemec/newsbeat#run-it-in-a-few-commands">
-              run Newsbeat locally
-            </a>
-            .
+            <a href="https://github.com/thepeternemec/newsbeat#quickstart">run Newsbeat locally</a>.
           </p>
         )}
         {result === "failure" && (
